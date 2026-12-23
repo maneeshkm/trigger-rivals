@@ -39,8 +39,35 @@
     dualies: { name: 'Twin Sidekicks', slot: 'secondary', dmg: 19, rate: 9.5, mag: 24, reload: 1, spread: 0.03, adsMul: 0.7, auto: true, range: 70, pellets: 1, zoom: 1.1, head: 1.4, kick: 0.012, snd: 'pistol', far: [14, 40], best: 10, kind: 'Dual pistols', tip: 'A pistol in each hand' },
     hammer: { name: 'Big Bonk', slot: 'melee', melee: true, dmg: 115, rate: 0.95, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 3.1, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'punch', far: [9, 9], best: 1.5, move: 0.92, kind: 'Hammer', tip: 'Very slow, very heavy hit' },
     spear: { name: 'Long Poke', slot: 'melee', melee: true, dmg: 58, rate: 1.8, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 4.3, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, kind: 'Spear', tip: 'The longest reach of all' },
-    grenade: { name: 'Boom ball', slot: 'grenade', throw: true, dmg: 120, rate: 1, mag: 1, reload: 1, spread: 0, adsMul: 1, auto: false, range: 0, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'throw', far: [9, 9], best: 9, kind: 'Grenade', tip: 'Hold click to wind up, let go to throw. The blast launches you' }
+    tommy: { name: 'Drum Roll', slot: 'primary', dmg: 15, rate: 12.5, mag: 50, reload: 1, spread: 0.034, adsMul: 0.55, auto: true, range: 85, pellets: 1, zoom: 1.2, head: 1.4, kick: 0.009, snd: 'smg', far: [14, 44], best: 12, kind: 'Drum SMG', tip: 'A 50 round drum that keeps on going' },
+    scout: { name: 'Quickscope', slot: 'primary', dmg: 68, rate: 1.5, mag: 6, reload: 1, spread: 0.03, adsMul: 0.02, auto: false, range: 150, pellets: 1, zoom: 2.6, head: 2, kick: 0.04, snd: 'sniper', far: [200, 300], best: 28, move: 1.06, scope: true, kind: 'Scout rifle', tip: 'A light sniper you can run with' },
+    flamer: { name: 'Dragon Breath', slot: 'primary', flame: true, dmg: 8, rate: 16, mag: 80, reload: 1, spread: 0.09, adsMul: 0.9, auto: true, range: 11, pellets: 2, zoom: 1.05, head: 1, kick: 0, snd: 'flame', far: [9, 11], best: 5, kind: 'Flamethrower', tip: 'A short cone of fire. Deadly up close' },
+    railgun: { name: 'Rail Lance', slot: 'primary', pierce: true, dmg: 95, rate: 0.8, mag: 2, reload: 1, spread: 0.004, adsMul: 0.5, auto: false, range: 170, pellets: 1, zoom: 2, head: 1.6, kick: 0.05, snd: 'rail', tracer: [0.7, 0.5, 1], far: [200, 300], best: 26, kind: 'Railgun', tip: 'One beam that goes through every rival in the line' },
+    bouncer: { name: 'Pinball', slot: 'primary', proj: 'bounce', speed: 24, blast: 4.6, dmg: 90, rate: 1.6, mag: 5, reload: 1, spread: 0, adsMul: 1, auto: false, range: 80, pellets: 1, zoom: 1.15, head: 1, kick: 0.04, snd: 'thump', far: [200, 300], best: 14, kind: 'Bounce launcher', tip: 'Grenades that bounce round corners, then burst' },
+    plasma: { name: 'Star Spitter', slot: 'primary', proj: 'rocket', glow: [0.45, 1, 0.55], speed: 34, blast: 2.6, dmg: 36, rate: 5, mag: 14, reload: 1, spread: 0, adsMul: 1, auto: true, range: 120, pellets: 1, zoom: 1.2, head: 1, kick: 0.006, snd: 'laser', far: [200, 300], best: 16, kind: 'Plasma gun', tip: 'A stream of glowing bolts that pop on impact' },
+    flare: { name: 'Hot Shot', slot: 'secondary', proj: 'lob', burn: 3.5, speed: 30, blast: 3, dmg: 45, rate: 1, mag: 1, reload: 1, spread: 0, adsMul: 1, auto: false, range: 80, pellets: 1, zoom: 1.15, head: 1, kick: 0.04, snd: 'thump', far: [200, 300], best: 12, kind: 'Flare gun', tip: 'One burning flare that leaves a pool of fire' },
+    sawedoff: { name: 'Stubby', slot: 'secondary', dmg: 11, rate: 2.6, mag: 2, reload: 1, spread: 0.11, adsMul: 0.9, auto: false, range: 28, pellets: 8, zoom: 1.1, head: 1.2, kick: 0.07, snd: 'shotgun', far: [5, 16], best: 4, kind: 'Sawed-off', tip: 'A pocket shotgun with two shells' },
+    zapper: { name: 'Zap Pistol', slot: 'secondary', dmg: 28, rate: 4, mag: 10, reload: 1, spread: 0.004, adsMul: 1, auto: false, range: 100, pellets: 1, zoom: 1.3, head: 1.5, kick: 0.002, snd: 'laser', tracer: [0.4, 1, 1], far: [200, 300], best: 14, kind: 'Laser pistol', tip: 'No recoil and no drop-off at range' },
+    axe: { name: 'Chopper', slot: 'melee', melee: true, dmg: 72, rate: 1.5, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 2.9, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, kind: 'Axe', tip: 'A heavy chop' },
+    chainsaw: { name: 'Ripper', slot: 'melee', melee: true, dmg: 13, rate: 12, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 2.6, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'saw', far: [9, 9], best: 1.5, move: 0.95, kind: 'Chainsaw', tip: 'Hold click to keep it cutting' },
+    // ---- explosive utilities (key 4): hold click to wind up, let go to throw ----
+    grenade: { name: 'Boom ball', slot: 'grenade', throw: true, util: 'frag', fuse: 1.7, blast: 6, col: [0.22, 0.42, 0.2], dmg: 120, rate: 1, mag: 1, reload: 1, spread: 0, adsMul: 1, auto: false, range: 0, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'throw', far: [9, 9], best: 9, kind: 'Grenade', tip: 'Hold click to wind up, let go to throw. The blast launches you' }
   };
+  // The other utilities share the grenade's basic numbers and change what happens when they land.
+  const UTIL = (o) => Object.assign({}, TR.WEAPONS.grenade, o);
+  Object.assign(TR.WEAPONS, {
+    impact: UTIL({ name: 'Pop ball', util: 'impact', blast: 4.5, dmg: 85, col: [0.95, 0.4, 0.15], kind: 'Impact grenade', tip: 'Bursts the moment it touches anything' }),
+    sticky: UTIL({ name: 'Gum bomb', util: 'sticky', fuse: 3, blast: 5, dmg: 110, col: [0.95, 0.4, 0.75], kind: 'Sticky bomb', tip: 'Sticks to walls, floors and rivals, then bursts' }),
+    satchel: UTIL({ name: 'Satchel', util: 'satchel', fuse: 12, blast: 6.5, dmg: 150, col: [0.62, 0.45, 0.24], kind: 'Satchel charge', tip: 'Throw it, then click again to set it off. Great for huge jumps' }),
+    dynamite: UTIL({ name: 'Big bang', util: 'frag', fuse: 2.8, blast: 8.5, dmg: 200, col: [0.85, 0.16, 0.14], kind: 'Dynamite', tip: 'A long fuse and a huge blast' }),
+    cluster: UTIL({ name: 'Popcorn', util: 'cluster', fuse: 1.4, blast: 4.5, dmg: 70, col: [0.5, 0.52, 0.58], kind: 'Cluster bomb', tip: 'Bursts into six small bombs' }),
+    molotov: UTIL({ name: 'Fire bottle', util: 'fire', burn: 6, blast: 3.6, dmg: 32, col: [0.3, 0.55, 0.3], kind: 'Molotov', tip: 'Breaks into a pool of fire that burns for 6 seconds' }),
+    mine: UTIL({ name: 'Stepper', util: 'mine', blast: 5, dmg: 140, col: [0.27, 0.3, 0.2], kind: 'Land mine', tip: 'Sits where it lands and bursts when a rival walks by. Two at a time' }),
+    flash: UTIL({ name: 'Blinder', util: 'flash', fuse: 1.3, blast: 10, dmg: 0, col: [0.8, 0.82, 0.88], kind: 'Flashbang', tip: 'Blinds rivals for 3 seconds so they cannot shoot. Look away!' }),
+    smoke: UTIL({ name: 'Fog ball', util: 'smoke', fuse: 1.3, blast: 4.6, dmg: 0, col: [0.5, 0.55, 0.5], kind: 'Smoke grenade', tip: 'A cloud rivals cannot see through for 8 seconds' }),
+    freeze: UTIL({ name: 'Ice ball', util: 'freeze', fuse: 1.5, blast: 6, dmg: 25, col: [0.55, 0.85, 1], kind: 'Freeze grenade', tip: 'Slows every rival in the blast for 4 seconds' }),
+    vortex: UTIL({ name: 'Black hole', util: 'vortex', fuse: 1.3, blast: 7, dmg: 80, col: [0.3, 0.14, 0.5], kind: 'Vortex grenade', tip: 'Pulls rivals together, then bursts' })
+  });
   TR.PERKS = {
     armor: { name: 'Armor Vest', tip: '+25 max health' },
     runner: { name: 'Light Boots', tip: '+10% move speed' },
@@ -235,6 +262,79 @@
   TR.GUNS.spear = { muzzle: -1.1, hand: 0.2, pose: [0.3, 0.2, 0, 0], boxes: [
     [0, -0.01, -0.3, 0.024, 0.024, 1.3, WD], [0, -0.01, 0.1, 0.028, 0.028, 0.1, BK], [0, -0.01, -0.75, 0.03, 0.03, 0.05, AC, 0.3],
     [0, -0.01, -0.86, 0.012, 0.07, 0.14, SV], [0, -0.01, -0.97, 0.012, 0.045, 0.1, SV], [0, -0.01, -1.05, 0.012, 0.02, 0.07, SV], [0, -0.05, -0.76, 0.02, 0.06, 0.02, [0.85, 0.16, 0.18]]] };
+  // ---- even more weapons ----
+  const PG = [0.45, 1, 0.55], VI = [0.65, 0.45, 1], OR = [0.95, 0.5, 0.12];
+  // drum SMG: finned barrel, round drum, wooden stock and grips
+  TR.GUNS.tommy = { muzzle: -0.62, hand: 0.08, boxes: [
+    [0, 0, -0.06, 0.065, 0.09, 0.36, GM], [0, 0.01, -0.4, 0.034, 0.034, 0.36, BK], [0, 0.01, -0.3, 0.05, 0.05, 0.02, GY], [0, 0.01, -0.36, 0.05, 0.05, 0.02, GY], [0, 0.01, -0.42, 0.05, 0.05, 0.02, GY], [0, 0.01, -0.58, 0.046, 0.046, 0.05, BK],
+    [0, -0.13, -0.1, 0.1, 0.16, 0.16, GY], [0, -0.13, -0.1, 0.106, 0.05, 0.166, BK],
+    [0, -0.1, 0.08, 0.045, 0.13, 0.055, WD], [0, -0.09, -0.26, 0.04, 0.11, 0.05, WD], [0, -0.02, 0.3, 0.05, 0.09, 0.26, WD], [0, -0.05, 0.43, 0.056, 0.13, 0.025, BK], [0, 0.06, -0.02, 0.014, 0.025, 0.02, BK]] };
+  // scout rifle: slim green body, thin barrel, small scope, skeleton stock
+  TR.GUNS.scout = { muzzle: -0.92, hand: 0.06, boxes: [
+    [0, 0, -0.06, 0.056, 0.08, 0.4, OL], [0, 0.012, -0.36, 0.046, 0.05, 0.22, OL], [0, 0.015, -0.66, 0.024, 0.024, 0.42, BK], [0, 0.015, -0.89, 0.034, 0.034, 0.05, BK],
+    [0, 0.1, -0.08, 0.04, 0.04, 0.26, BK], [0, 0.1, -0.23, 0.05, 0.05, 0.05, BK], [0, 0.1, 0.06, 0.046, 0.046, 0.04, BK], [0, 0.062, -0.02, 0.02, 0.045, 0.022, BK], [0, 0.062, -0.16, 0.02, 0.045, 0.022, BK], [0, 0.1, 0.083, 0.032, 0.032, 0.006, LN, 0.6],
+    [0, -0.09, -0.1, 0.04, 0.1, 0.08, BK],
+    [0, -0.1, 0.07, 0.042, 0.13, 0.05, OL], [0, 0.0, 0.26, 0.02, 0.02, 0.28, BK], [0, -0.06, 0.26, 0.02, 0.02, 0.24, BK], [0, -0.03, 0.4, 0.05, 0.12, 0.025, BK], [0.04, 0.03, 0.06, 0.04, 0.02, 0.02, SV]] };
+  // flamethrower: a red fuel tank under a long nozzle with a pilot flame
+  TR.GUNS.flamer = { muzzle: -0.7, hand: 0.14, boxes: [
+    [0, 0, -0.1, 0.06, 0.08, 0.5, GM], [0, 0.01, -0.5, 0.036, 0.036, 0.34, BK], [0, 0.01, -0.67, 0.06, 0.06, 0.06, GY], [0, -0.035, -0.66, 0.016, 0.03, 0.016, AC, 1],
+    [0, -0.13, -0.1, 0.11, 0.13, 0.3, RD], [0, -0.13, -0.1, 0.116, 0.03, 0.31, AC, 0.2], [0, -0.13, 0.065, 0.06, 0.06, 0.03, GY],
+    [0, -0.06, -0.36, 0.02, 0.02, 0.2, GY], [0, -0.1, 0.14, 0.045, 0.13, 0.055, BK], [0, -0.09, -0.4, 0.04, 0.11, 0.05, BK], [0, 0.0, 0.26, 0.05, 0.07, 0.2, GM], [0, -0.03, 0.37, 0.056, 0.12, 0.025, BK]] };
+  // railgun: two silver rails around a glowing core, held by three clamps
+  TR.GUNS.railgun = { muzzle: -0.95, hand: 0.06, boxes: [
+    [0, 0, -0.05, 0.075, 0.11, 0.42, GM], [0, 0.045, -0.58, 0.03, 0.022, 0.7, SV], [0, -0.025, -0.58, 0.03, 0.022, 0.7, SV], [0, 0.01, -0.58, 0.016, 0.03, 0.66, VI, 1],
+    [0, 0.01, -0.34, 0.06, 0.1, 0.03, BK], [0, 0.01, -0.58, 0.06, 0.1, 0.03, BK], [0, 0.01, -0.82, 0.06, 0.1, 0.03, BK],
+    [0, -0.11, -0.06, 0.05, 0.12, 0.12, VI, 0.6],
+    [0, 0.09, -0.06, 0.03, 0.04, 0.2, BK], [0, 0.09, 0.045, 0.024, 0.024, 0.006, LN, 0.6],
+    [0, -0.1, 0.1, 0.045, 0.13, 0.055, BK], [0, -0.01, 0.3, 0.05, 0.08, 0.24, GM], [0, -0.03, 0.43, 0.056, 0.14, 0.025, BK]] };
+  // bounce launcher: a fat blue barrel with yellow rings
+  TR.GUNS.bouncer = { muzzle: -0.6, hand: 0.1, boxes: [
+    [0, 0.02, -0.34, 0.11, 0.11, 0.44, [0.25, 0.45, 0.9]], [0, 0.02, -0.56, 0.125, 0.125, 0.04, AC, 0.3], [0, 0.02, -0.3, 0.116, 0.116, 0.04, AC, 0.3],
+    [0, -0.01, -0.04, 0.13, 0.13, 0.16, GY],
+    [0, 0, 0.1, 0.07, 0.1, 0.16, GM], [0, -0.01, 0.3, 0.05, 0.07, 0.26, BK], [0, -0.03, 0.43, 0.06, 0.14, 0.03, BK],
+    [0, -0.11, 0.1, 0.045, 0.13, 0.055, BK], [0, -0.1, -0.22, 0.04, 0.12, 0.05, BK], [0, 0.1, -0.1, 0.02, 0.06, 0.02, BK]] };
+  // plasma gun: dark shell, a glowing green chamber and an energy tube on top
+  TR.GUNS.plasma = { muzzle: -0.58, hand: 0.06, boxes: [
+    [0, 0, -0.06, 0.08, 0.12, 0.36, [0.2, 0.24, 0.3]], [0, 0, -0.34, 0.1, 0.1, 0.16, [0.2, 0.24, 0.3]], [0, 0, -0.46, 0.07, 0.07, 0.1, PG, 0.9], [0, 0, -0.54, 0.11, 0.11, 0.03, GM],
+    [0, 0.075, -0.1, 0.05, 0.05, 0.2, PG, 0.7],
+    [0, -0.1, 0.08, 0.045, 0.13, 0.055, BK], [0, -0.01, 0.26, 0.05, 0.07, 0.22, GM], [0, -0.03, 0.38, 0.056, 0.13, 0.025, BK], [0, -0.09, -0.2, 0.04, 0.1, 0.05, BK]] };
+  // flare gun: a short fat orange pistol
+  TR.GUNS.flare = { muzzle: -0.26, hand: 0.04, boxes: [
+    [0, 0.02, -0.1, 0.07, 0.075, 0.26, OR], [0, 0.02, -0.24, 0.08, 0.085, 0.03, BK], [0, -0.02, -0.02, 0.05, 0.04, 0.12, GM],
+    [0, -0.115, 0.035, 0.046, 0.17, 0.08, BK], [0, -0.075, -0.045, 0.02, 0.012, 0.085, GM], [0, -0.055, -0.085, 0.02, 0.05, 0.012, GM], [0, 0.03, 0.05, 0.014, 0.04, 0.022, GM]] };
+  // sawed-off shotgun: two short barrels on a pistol grip
+  TR.GUNS.sawedoff = { muzzle: -0.36, hand: 0.06, boxes: [
+    [-0.02, 0.02, -0.18, 0.036, 0.036, 0.34, GM], [0.02, 0.02, -0.18, 0.036, 0.036, 0.34, GM], [0, 0, 0.0, 0.08, 0.08, 0.12, GY], [0, -0.03, -0.16, 0.07, 0.04, 0.16, WD],
+    [0, -0.08, 0.09, 0.05, 0.12, 0.07, WD], [0, -0.14, 0.13, 0.05, 0.06, 0.06, WD], [0, -0.06, 0.02, 0.02, 0.012, 0.07, BK]] };
+  // laser pistol: silver shell, glowing strip and emitter ring
+  TR.GUNS.zapper = { muzzle: -0.3, hand: 0.04, boxes: [
+    [0, 0.02, -0.08, 0.05, 0.07, 0.26, SV], [0, 0.02, -0.23, 0.035, 0.035, 0.06, GM], [0, 0.02, -0.27, 0.05, 0.05, 0.016, LN, 1], [0, 0.02, -0.08, 0.054, 0.016, 0.2, LN, 0.6],
+    [0, -0.115, 0.035, 0.044, 0.17, 0.08, BK], [0, -0.03, 0.02, 0.04, 0.04, 0.1, LN, 0.5],
+    [0, -0.075, -0.045, 0.02, 0.012, 0.085, GM], [0, 0.07, -0.02, 0.016, 0.02, 0.06, GM]] };
+  // axe: wooden handle, dark head with a bright edge
+  TR.GUNS.axe = { muzzle: -0.5, hand: 0.1, pose: [0.55, 0.3, 0, 0], boxes: [
+    [0, -0.02, -0.08, 0.03, 0.03, 0.56, WD], [0, -0.02, 0.16, 0.034, 0.034, 0.1, BK],
+    [0, 0.04, -0.33, 0.02, 0.16, 0.1, GM], [0, 0.11, -0.33, 0.014, 0.05, 0.16, SV], [0, 0.14, -0.33, 0.008, 0.02, 0.18, EDGE], [0, -0.05, -0.33, 0.026, 0.05, 0.07, GM]] };
+  // chainsaw: orange engine, long bar with a dark chain, two handles
+  TR.GUNS.chainsaw = { muzzle: -0.7, hand: 0.2, boxes: [
+    [0, 0, 0.02, 0.11, 0.14, 0.3, OR], [0, 0, -0.4, 0.02, 0.08, 0.56, SV], [0, 0.045, -0.4, 0.026, 0.014, 0.56, BK], [0, -0.045, -0.4, 0.026, 0.014, 0.56, BK], [0, 0, -0.69, 0.026, 0.07, 0.02, BK],
+    [0, 0.11, 0.0, 0.03, 0.03, 0.22, BK], [0, 0.085, -0.1, 0.03, 0.04, 0.03, BK], [0, 0.085, 0.1, 0.03, 0.04, 0.03, BK], [0, -0.02, 0.22, 0.04, 0.1, 0.1, BK], [0.06, 0.03, 0.05, 0.02, 0.03, 0.03, AC], [0, 0, -0.14, 0.114, 0.05, 0.03, GM]] };
+  // ---- explosive utilities ----
+  const PK = [0.95, 0.4, 0.75], ICE = [0.55, 0.85, 1], GLS = [0.3, 0.55, 0.3], FLM = [1, 0.6, 0.15];
+  const studs = (c, s, g) => [[0, s, -0.06, 0.04, 0.03, 0.04, c, g], [0, -s, -0.06, 0.04, 0.03, 0.04, c, g], [0, 0, -0.06 - s, 0.04, 0.04, 0.03, c, g], [0, 0, -0.06 + s, 0.04, 0.04, 0.03, c, g], [s, 0, -0.06, 0.03, 0.04, 0.04, c, g], [-s, 0, -0.06, 0.03, 0.04, 0.04, c, g]];
+  TR.GUNS.impact = { muzzle: -0.1, hand: 0, boxes: [[0, 0, -0.06, 0.11, 0.11, 0.11, OR]].concat(studs(GM, 0.065, 0)) };
+  TR.GUNS.sticky = { muzzle: -0.1, hand: 0, boxes: [[0, 0, -0.06, 0.1, 0.1, 0.1, [0.25, 0.45, 0.9]], [0.03, 0.035, -0.03, 0.06, 0.05, 0.06, PK], [-0.03, -0.03, -0.09, 0.06, 0.06, 0.05, PK], [0.02, -0.04, -0.03, 0.05, 0.04, 0.06, PK], [-0.02, 0.04, -0.1, 0.05, 0.04, 0.04, PK], [0, 0.06, -0.06, 0.02, 0.03, 0.02, RD, 1]] };
+  TR.GUNS.satchel = { muzzle: -0.1, hand: 0, boxes: [[0, -0.01, -0.06, 0.16, 0.14, 0.2, TN], [0, 0.04, -0.06, 0.168, 0.05, 0.21, WD], [0, 0.085, -0.06, 0.03, 0.03, 0.14, BK], [0, 0.07, -0.13, 0.03, 0.03, 0.02, BK], [0, 0.07, 0.01, 0.03, 0.03, 0.02, BK], [0, -0.02, -0.164, 0.03, 0.03, 0.012, RD, 1], [0, -0.03, -0.06, 0.166, 0.02, 0.206, BK]] };
+  TR.GUNS.dynamite = { muzzle: -0.1, hand: 0, boxes: [[0, 0, -0.115, 0.05, 0.2, 0.05, RD], [0, 0, -0.06, 0.05, 0.2, 0.05, RD], [0, 0, -0.005, 0.05, 0.2, 0.05, RD], [0, 0.04, -0.06, 0.056, 0.03, 0.17, BK], [0, -0.04, -0.06, 0.056, 0.03, 0.17, BK], [0, 0.125, -0.06, 0.012, 0.06, 0.012, TN], [0, 0.165, -0.06, 0.026, 0.026, 0.026, AC, 1]] };
+  TR.GUNS.cluster = { muzzle: -0.1, hand: 0, boxes: [[0, 0, -0.06, 0.12, 0.12, 0.12, GY]].concat(studs(AC, 0.062, 0.4), [[0, 0.085, -0.06, 0.03, 0.03, 0.03, GM]]) };
+  TR.GUNS.molotov = { muzzle: -0.1, hand: 0, boxes: [[0, -0.03, -0.06, 0.08, 0.14, 0.08, GLS], [0, -0.05, -0.06, 0.084, 0.07, 0.084, OR], [0, 0.07, -0.06, 0.035, 0.07, 0.035, GLS], [0, 0.12, -0.06, 0.03, 0.05, 0.03, [0.92, 0.9, 0.85]], [0, 0.165, -0.06, 0.04, 0.05, 0.04, FLM, 1]] };
+  TR.GUNS.mine = { muzzle: -0.1, hand: 0, boxes: [[0, -0.03, -0.06, 0.2, 0.05, 0.2, OD], [0, 0.005, -0.06, 0.12, 0.03, 0.12, GM], [0, 0.03, -0.06, 0.03, 0.02, 0.03, RD, 1], [0, -0.03, -0.06, 0.206, 0.016, 0.206, AC, 0.2]] };
+  TR.GUNS.flash = { muzzle: -0.1, hand: 0, boxes: [[0, 0, -0.06, 0.07, 0.16, 0.07, SV], [0, 0.05, -0.06, 0.076, 0.02, 0.076, BK], [0, -0.05, -0.06, 0.076, 0.02, 0.076, BK], [0, 0.095, -0.06, 0.04, 0.03, 0.04, GM], [0, 0.06, -0.015, 0.03, 0.1, 0.015, GY], [0, 0, -0.06, 0.074, 0.03, 0.074, LN, 0.6]] };
+  TR.GUNS.smoke = { muzzle: -0.1, hand: 0, boxes: [[0, 0, -0.06, 0.075, 0.17, 0.075, [0.42, 0.48, 0.42]], [0, 0.04, -0.06, 0.08, 0.035, 0.08, [0.88, 0.88, 0.92]], [0, 0.1, -0.06, 0.04, 0.03, 0.04, GM], [0, 0.065, -0.015, 0.03, 0.1, 0.015, GY], [0, -0.07, -0.06, 0.08, 0.02, 0.08, BK]] };
+  TR.GUNS.freeze = { muzzle: -0.1, hand: 0, boxes: [[0, 0, -0.06, 0.11, 0.11, 0.11, ICE, 0.3], [0, 0, -0.06, 0.116, 0.03, 0.116, [0.95, 0.98, 1]]].concat(studs([0.95, 0.98, 1], 0.07, 0.4)) };
+  TR.GUNS.vortex = { muzzle: -0.1, hand: 0, boxes: [[0, 0, -0.06, 0.11, 0.11, 0.11, [0.14, 0.08, 0.25]], [0, 0, -0.06, 0.118, 0.03, 0.118, VI, 1], [0, 0, -0.06, 0.03, 0.118, 0.118, VI, 1], [0, 0.07, -0.06, 0.03, 0.03, 0.03, [1, 1, 1], 1]] };
+  // the little remote you hold while a satchel is out
+  TR.GUNS.detonator = { muzzle: -0.1, hand: 0, boxes: [[0, -0.02, -0.05, 0.06, 0.16, 0.06, GM], [0, 0.07, -0.05, 0.035, 0.025, 0.035, RD, 1], [0.02, 0.13, -0.03, 0.01, 0.14, 0.01, BK], [0, 0.0, -0.082, 0.04, 0.05, 0.006, AC, 0.5]] };
   // Reloading, gun by gun. i lists the boxes that move (magazine, pump, cylinder, rocket), x is an extra magazine
   // that is only seen while it is out of the grip. Kinds: mag = magazine swap, shell = shells one by one then pump,
   // cyl = cylinder or drum swings out, front = a new rocket is pushed in from the front.
@@ -244,7 +344,9 @@
     shotgun: { t: 'shell', i: [3, 4, 5, 6] }, revolver: { t: 'cyl', i: [1] }, launcher: { t: 'cyl', i: [2, 3] }, rpg: { t: 'front', i: [4, 5, 6] },
     heavyrifle: { t: 'mag', i: [5, 6] }, carbine: { t: 'mag', i: [3] }, minigun: { t: 'mag', i: [11, 12] }, dmr: { t: 'mag', i: [10] }, heavysniper: { t: 'mag', i: [10] },
     laser: { t: 'mag', i: [5] }, autoshot: { t: 'mag', i: [4, 5] }, dbarrel: { t: 'shell', i: [4] }, crossbow: { t: 'front', i: [6, 7] }, minirockets: { t: 'front', i: [4, 5, 6, 7] },
-    handcannon: { t: 'mag', i: [7], x: [0, -0.135, 0.04, 0.04, 0.16, 0.065, GM] }, dualies: { t: 'mag', i: [12, 25] }
+    handcannon: { t: 'mag', i: [7], x: [0, -0.135, 0.04, 0.04, 0.16, 0.065, GM] }, dualies: { t: 'mag', i: [12, 25] },
+    tommy: { t: 'mag', i: [6, 7] }, scout: { t: 'mag', i: [10] }, flamer: { t: 'mag', i: [4, 5, 6] }, railgun: { t: 'mag', i: [7] }, bouncer: { t: 'cyl', i: [3] }, plasma: { t: 'mag', i: [4] },
+    flare: { t: 'cyl', i: [0, 1] }, sawedoff: { t: 'shell', i: [2] }, zapper: { t: 'mag', i: [5] }
   };
   for (const id in RELOADS) TR.GUNS[id].rl = RELOADS[id];
   // Sounds along the way: [how far through the reload, sound].
@@ -313,7 +415,7 @@
       this.x = p.x; this.y = 0; this.z = p.z; this.vx = this.vy = this.vz = 0;
       this.yaw = this.team === 0 ? -Math.PI / 2 : Math.PI / 2; this.pitch = 0;
       this.hp = this.maxHp; this.alive = true; this.ads = false; this.eAim = false;
-      this.protectT = 1.5; this.tpCd = 0; this.fireT = 0; this.onGround = true; this.emote = null; this.stabAt = 0; this.reflectT = 0; this.reflectAt = 0;
+      this.protectT = 1.5; this.tpCd = 0; this.fireT = 0; this.onGround = true; this.emote = null; this.stabAt = 0; this.reflectT = 0; this.reflectAt = 0; this.slowT = 0; this.blindT = 0; this.satchel = null;
       this.equip();
       if (this.bot) { this.bot.target = null; this.bot.repathT = 0; this.bot.path = []; }
     }
@@ -323,8 +425,23 @@
   // ---------- effects ----------
   const m0 = M.create();
   const FX = TR.FX = {
-    parts: [], tracers: [], beams: [],
-    clear() { this.parts.length = 0; this.tracers.length = 0; this.beams.length = 0; },
+    parts: [], tracers: [], beams: [], puffs: [], marks: [],
+    clear() { this.parts.length = 0; this.tracers.length = 0; this.beams.length = 0; this.puffs.length = 0; this.marks.length = 0; },
+    // A soft cube that drifts and fades: flames and mist glow, smoke is solid grey. grow = how much bigger it gets.
+    puff(x, y, z, vx, vy, vz, life, size, c, glow, grow) {
+      if (this.puffs.length < 520) this.puffs.push({ x, y, z, vx, vy, vz, life, max: life, size, r: c[0], g: c[1], b: c[2], glow: glow || 0, grow: grow || 0 });
+    },
+    // A mark left on the world: a bullet hole or a scorch on the floor. The oldest goes when there are too many.
+    mark(x, y, z, sx, sy, sz, c, life) {
+      if (this.marks.length >= 110) this.marks.shift();
+      this.marks.push({ x, y, z, sx, sy, sz, r: c[0], g: c[1], b: c[2], life: life || 14 });
+    },
+    // An empty case flips out of the gun.
+    casing(c) {
+      if (this.parts.length >= 400) return;
+      const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw), fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+      this.parts.push({ x: c.x + rx * 0.3 + fx * 0.55, y: c.y + 1.42, z: c.z + rz * 0.3 + fz * 0.55, vx: rx * (2 + Math.random()) + c.vx, vy: 2.2 + Math.random(), vz: rz * (2 + Math.random()) + c.vz, life: 0.9, size: 0.05, r: 0.9, g: 0.72, b: 0.25 });
+    },
     burst(x, y, z, c, n, speed, size) {
       for (let i = 0; i < n && this.parts.length < 400; i++) {
         const a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, s = speed * (0.3 + Math.random() * 0.7), q = Math.sqrt(1 - u * u);
@@ -345,6 +462,13 @@
       }
       for (let i = this.tracers.length - 1; i >= 0; i--) { this.tracers[i].life -= dt; if (this.tracers[i].life <= 0) this.tracers.splice(i, 1); }
       for (let i = this.beams.length - 1; i >= 0; i--) { this.beams[i].life -= dt; if (this.beams[i].life <= 0) this.beams.splice(i, 1); }
+      for (let i = this.puffs.length - 1; i >= 0; i--) {
+        const p = this.puffs[i];
+        p.life -= dt;
+        if (p.life <= 0) { this.puffs[i] = this.puffs[this.puffs.length - 1]; this.puffs.pop(); continue; }
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      }
+      for (let i = this.marks.length - 1; i >= 0; i--) { this.marks[i].life -= dt; if (this.marks[i].life <= 0) this.marks.splice(i, 1); }
     },
     draw() {
       const R = TR.R;
@@ -358,6 +482,15 @@
         if (len < 0.01) continue;
         M.trs(m0, (t.ax + t.bx) / 2, (t.ay + t.by) / 2, (t.az + t.bz) / 2, Math.asin(dy / len), Math.atan2(-dx, -dz), 0.035, 0.035, len);
         R.glow(m0, t.r, t.g, t.b, Math.min(1, t.life * 14) * 0.9);
+      }
+      for (const p of this.puffs) {
+        const k = p.life / p.max, s = p.size * (1 + (1 - k) * p.grow);
+        const q = s * Math.min(1, k * 3);
+        M.trs(m0, p.x, p.y, p.z, p.life * 3, p.life * 4, q, q, q); R.box(m0, p.r, p.g, p.b, p.glow ? 1 : 0.15);
+      }
+      for (const k of this.marks) {
+        const f = Math.min(1, k.life);
+        M.trs(m0, k.x, k.y, k.z, 0, 0, k.sx * f, k.sy, k.sz * f); R.box(m0, k.r, k.g, k.b, 0);
       }
       for (const b of this.beams) {
         const k = b.life / b.max, w = 0.5 + (1 - k) * 0.9;
@@ -437,12 +570,19 @@
       return { x: c.x + fx * 0.5, y: c.y + 1.5 + fy * 0.5, z: c.z + fz * 0.5, vx: fx * sp + c.vx * 0.5, vy: fy * sp + Math.max(0, c.vy) * 0.3, vz: fz * sp + c.vz * 0.5 };
     },
     throwNade(c, power) {
-      const w = c.wep, n = this.launch(c, power);
-      n.fuse = 1.7; n.owner = c; n.dmg = w.def.dmg;
-      TR.Nades.list.push(n);
+      const w = c.wep, d = w.def, n = this.launch(c, power), N = TR.Nades;
+      n.util = d.util || 'frag'; n.wid = w.id; n.fuse = d.fuse || 1.7; n.owner = c; n.dmg = d.dmg; n.radius = d.blast || N.RADIUS; n.col = d.col; n.burn = d.burn || 0;
+      if (n.util === 'mine') {
+        // two mines at a time: a third one sets off the oldest
+        n.fuse = 1e9; n.armT = 0.9;
+        const mine = N.list.filter((m) => m.util === 'mine' && m.owner === c);
+        if (mine.length >= 2) mine[0].fuse = 0;
+      }
+      if (n.util === 'satchel') c.satchel = n;
+      N.list.push(n);
       w.ammo--; w.cd = 0.5; c.kick = 1;
       if (c === TR.G.player) A.play('throw');
-      if (w.ammo <= 0) this.reload(c);
+      if (w.ammo <= 0 && n.util !== 'satchel') this.reload(c); // the satchel recharges once it has gone off
     },
     fire(c) {
       const G = TR.G, w = c.wep, d = w.def;
@@ -454,8 +594,11 @@
       if (d.proj) {
         // rockets fly straight, launcher grenades arc; both explode on impact
         const cp0 = Math.cos(c.pitch), ax = -Math.sin(c.yaw) * cp0, ay = Math.sin(c.pitch), az = -Math.cos(c.yaw) * cp0;
-        const lob = d.proj === 'lob', up = lob ? 0.1 : 0;
-        TR.Nades.list.push({ kind: d.proj, wid: w.id, owner: c, dmg: d.dmg, radius: d.blast, life: 4, x: c.x + ax * 0.7 + Math.cos(c.yaw) * 0.14, y: c.y + 1.5 + ay * 0.7, z: c.z + az * 0.7 - Math.sin(c.yaw) * 0.14, vx: ax * d.speed, vy: (ay + up) * d.speed, vz: az * d.speed });
+        const lob = d.proj !== 'rocket', up = lob ? 0.1 : 0;
+        const shot = { wid: w.id, owner: c, dmg: d.dmg, radius: d.blast, life: 4, col: d.glow, burn: d.burn || 0, x: c.x + ax * 0.7 + Math.cos(c.yaw) * 0.14, y: c.y + 1.5 + ay * 0.7, z: c.z + az * 0.7 - Math.sin(c.yaw) * 0.14, vx: ax * d.speed, vy: (ay + up) * d.speed, vz: az * d.speed };
+        // a bounce launcher grenade behaves like a thrown one: it bounces, then bursts on a short fuse or when it touches a rival
+        if (d.proj === 'bounce') { shot.util = 'frag'; shot.fuse = 1.6; shot.touch = true; shot.col = [0.25, 0.45, 0.9]; } else shot.kind = d.proj;
+        TR.Nades.list.push(shot);
         if (c.isPlayer) { c.pitch = TR.clamp(c.pitch + d.kick, -1.5, 1.5); }
         const ear0 = G.player;
         A.play(d.snd, c === ear0 ? 1 : TR.clamp(1 - Math.hypot(c.x - ear0.x, c.z - ear0.z) / 55, 0, 1) * 0.55);
@@ -485,22 +628,37 @@
         let dx = fx + (rx * Math.cos(a) + ux * Math.sin(a)) * rad, dy = fy + uy * Math.sin(a) * rad, dz = fz + (rz * Math.cos(a) + uz * Math.sin(a)) * rad;
         const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
         let t = World.ray(ox, oy, oz, dx, dy, dz, d.range), victim = null, head = false;
+        const wallT = t, through = d.pierce ? [] : null; // a piercing beam hits everyone between you and the wall
         for (const e of G.chars) {
           if (!e.alive || e.team === c.team) continue;
-          let th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.36, e.y, e.z - 0.36, e.x + 0.36, e.y + 1.42, e.z + 0.36);
-          if (th < t) { t = th; victim = e; head = false; }
-          th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.25, e.y + 1.42, e.z - 0.25, e.x + 0.25, e.y + 1.9, e.z + 0.25);
+          const tb = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.36, e.y, e.z - 0.36, e.x + 0.36, e.y + 1.42, e.z + 0.36);
+          const th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.25, e.y + 1.42, e.z - 0.25, e.x + 0.25, e.y + 1.9, e.z + 0.25);
+          if (through) { if (Math.min(tb, th) < wallT) through.push([e, th < tb, Math.min(tb, th)]); continue; }
+          if (tb < t) { t = tb; victim = e; head = false; }
           if (th < t) { t = th; victim = e; head = true; }
         }
         const hx = ox + dx * t, hy = oy + dy * t, hz = oz + dz * t;
-        if (t > md + 0.5) FX.tracer(mx, my, mz, hx, hy, hz, col);
-        if (victim) {
-          const fall = t <= d.far[0] ? 1 : t >= d.far[1] ? 0.45 : 1 - 0.55 * (t - d.far[0]) / (d.far[1] - d.far[0]);
-          const amt = d.dmg * fall * (head ? d.head : 1);
-          if (victim.reflectT > 0 && !TR.NO_REFLECT[w.id]) this.reflect(victim, c, amt, hx, hy, hz);
-          else { this.damage(victim, amt, c, head, w.id); FX.burst(hx, hy, hz, TR.TEAM_COL[victim.team], 3, 2.5, 0.09); }
-        } else if (t < d.range) FX.burst(hx, hy, hz, [0.95, 0.9, 0.7], 2, 2, 0.06);
+        if (d.flame) {
+          // a tongue of fire instead of a tracer
+          const fl = Math.min(0.75, t / 15);
+          FX.puff(ox + rx * 0.2 - ux * 0.16 + dx * 1.1, oy - uy * 0.2 - 0.12 + dy * 1.1, oz + rz * 0.2 - uz * 0.16 + dz * 1.1, dx * 15, dy * 15 + 0.6, dz * 15, fl, 0.16, [1, 0.5 + Math.random() * 0.3, 0.12], 0.75, 3.2);
+        } else if (t > md + 0.5) FX.tracer(mx, my, mz, hx, hy, hz, col);
+        const hitOne = (e, hd, tt) => {
+          const px = ox + dx * tt, py = oy + dy * tt, pz = oz + dz * tt;
+          const fall = tt <= d.far[0] ? 1 : tt >= d.far[1] ? 0.45 : 1 - 0.55 * (tt - d.far[0]) / (d.far[1] - d.far[0]);
+          const amt = d.dmg * fall * (hd ? d.head : 1);
+          if (e.reflectT > 0 && !TR.NO_REFLECT[w.id]) this.reflect(e, c, amt, px, py, pz);
+          else { this.damage(e, amt, c, hd, w.id); FX.burst(px, py, pz, d.flame ? [1, 0.6, 0.15] : TR.TEAM_COL[e.team], 3, 2.5, 0.09); }
+        };
+        if (through) for (const h of through) hitOne(h[0], h[1], h[2]);
+        else if (victim) hitOne(victim, head, t);
+        if (!victim && t < d.range && !d.flame) {
+          // the wall takes it: a puff of dust and a mark that stays for a while
+          FX.burst(hx, hy, hz, [0.95, 0.9, 0.7], 2, 2, 0.06);
+          FX.mark(hx - dx * 0.02, hy - dy * 0.02, hz - dz * 0.02, 0.09, 0.09, 0.09, d.tracer ? [d.tracer[0] * 0.5, d.tracer[1] * 0.5, d.tracer[2] * 0.5] : [0.1, 0.1, 0.11], 12);
+        }
       }
+      if (!d.tracer && !d.flame && (c === G.player || Math.random() < 0.5)) FX.casing(c);
       if (human) { c.pitch = TR.clamp(c.pitch + d.kick * (0.6 + Math.random() * 0.6), -1.5, 1.5); c.yaw += (Math.random() - 0.5) * d.kick * 0.7; }
       const ear = G.player;
       const vol = c === ear ? 1 : TR.clamp(1 - Math.hypot(c.x - ear.x, c.z - ear.z) / 55, 0, 1) * 0.55;
@@ -537,10 +695,24 @@
     const ny = n.y + n.vy * h; if (solid(n.x, ny, n.z)) { n.vy *= -0.35; n.vx *= 0.55; n.vz *= 0.55; hit = true; } else n.y = ny;
     return hit;
   }
+  const ICE_COL = [0.6, 0.9, 1], VOID_COL = [0.7, 0.4, 1];
   TR.Nades = {
-    list: [], blasts: [], RADIUS: 6,
-    clear() { this.list.length = 0; this.blasts.length = 0; },
+    list: [], blasts: [], zones: [], RADIUS: 6,
+    clear() { this.list.length = 0; this.blasts.length = 0; this.zones.length = 0; for (const c of (TR.G && TR.G.chars) || []) c.satchel = null; },
+    // Click with the remote in hand: the satchel goes off.
+    detonate(c) { if (c.satchel) { c.satchel.fuse = 0; if (c === TR.G.player) A.play('beep'); } },
+    // Is the straight line between two points hidden by a smoke cloud? Bots cannot see through one.
+    smoked(ax, ay, az, bx, by, bz) {
+      for (const z of this.zones) {
+        if (z.type !== 'smoke' || z.life < 0.6 || z.t < 0.3) continue;
+        const dx = bx - ax, dy = by - ay, dz = bz - az, cy = z.y + 1.3, l2 = dx * dx + dy * dy + dz * dz || 1;
+        const t = TR.clamp(((z.x - ax) * dx + (cy - ay) * dy + (z.z - az) * dz) / l2, 0, 1);
+        if (Math.hypot(ax + dx * t - z.x, ay + dy * t - cy, az + dz * t - z.z) < z.r * 0.85) return true;
+      }
+      return false;
+    },
     update(dt) {
+      const G = TR.G;
       for (let i = this.list.length - 1; i >= 0; i--) {
         const n = this.list[i];
         if (n.kind) {
@@ -551,57 +723,219 @@
             const nx = n.x + n.vx * h, ny = n.y + n.vy * h, nz = n.z + n.vz * h;
             if (solid(nx, ny, nz)) { boom = true; break; }
             n.x = nx; n.y = ny; n.z = nz;
-            for (const e of TR.G.chars) if (e.alive && e.team !== n.owner.team && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) boom = true;
+            for (const e of G.chars) if (e.alive && e.team !== n.owner.team && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) boom = true;
           }
           n.life -= dt;
-          if (n.kind === 'rocket' && FX.parts.length < 380) FX.parts.push({ x: n.x, y: n.y, z: n.z, vx: 0, vy: 0.6, vz: 0, life: 0.35, size: 0.16, r: 0.75, g: 0.75, b: 0.78 });
+          if (n.col) FX.puff(n.x, n.y, n.z, 0, 0, 0, 0.18, 0.2, n.col, 0.5, -0.7);
+          else if (n.burn) FX.puff(n.x, n.y, n.z, 0, 0.4, 0, 0.3, 0.2, [1, 0.5, 0.15], 0.7, 0.5);
+          else if (n.kind === 'rocket' && FX.parts.length < 380) FX.parts.push({ x: n.x, y: n.y, z: n.z, vx: 0, vy: 0.6, vz: 0, life: 0.35, size: 0.16, r: 0.75, g: 0.75, b: 0.78 });
           if (boom || n.life <= 0) { this.list.splice(i, 1); this.explode(n); }
           continue;
         }
-        flyStep(n, dt / 2); flyStep(n, dt / 2);
+        // ---- thrown things ----
+        let boom = false;
+        if (n.stuck) {
+          if (n.on) {
+            if (n.on.alive) { n.x = n.on.x + n.ox; n.y = n.on.y + n.oy; n.z = n.on.z + n.oz; }
+            else { n.on = null; n.stuck = false; }
+          }
+        } else {
+          const h1 = flyStep(n, dt / 2), h2 = flyStep(n, dt / 2), hit = h1 || h2;
+          let touched = null;
+          if (n.touch || n.util === 'impact' || n.util === 'sticky' || n.util === 'fire') {
+            for (const e of G.chars) if (e.alive && e.team !== n.owner.team && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) { touched = e; break; }
+          }
+          if (hit || touched) {
+            if (n.util === 'impact' || n.util === 'fire' || (n.touch && touched)) boom = true;
+            else if (n.util === 'sticky' || n.util === 'satchel' || n.util === 'mine') {
+              n.stuck = true; n.vx = n.vy = n.vz = 0;
+              if (n.util === 'sticky') { n.fuse = Math.min(n.fuse, 1.4); if (touched) { n.on = touched; n.ox = n.x - touched.x; n.oy = n.y - touched.y; n.oz = n.z - touched.z; } }
+              if (n.owner === G.player) A.play('magin', 0.6);
+            }
+          }
+          if (n.util === 'fire' && !boom) FX.puff(n.x, n.y + 0.18, n.z, 0, 0.5, 0, 0.25, 0.14, [1, 0.6, 0.15], 0.8, 0.4);
+        }
         n.fuse -= dt;
-        if (n.fuse <= 0) { this.list.splice(i, 1); this.explode(n); }
+        if (n.util === 'mine' && n.stuck) {
+          n.armT -= dt;
+          if (n.armT <= 0) for (const e of G.chars) if (e.alive && e.team !== n.owner.team && Math.hypot(e.x - n.x, e.y + 0.6 - n.y, e.z - n.z) < 2.3) { boom = true; break; }
+        }
+        if (boom || n.fuse <= 0) { this.list.splice(i, 1); this.explode(n); }
       }
       for (let i = this.blasts.length - 1; i >= 0; i--) { this.blasts[i].life -= dt; if (this.blasts[i].life <= 0) this.blasts.splice(i, 1); }
+      // ---- things that stay for a while: fire, smoke, black holes ----
+      for (let i = this.zones.length - 1; i >= 0; i--) {
+        const z = this.zones[i];
+        z.life -= dt; z.t += dt;
+        if (z.type === 'fire') {
+          for (let k = 0; k < 2; k++) {
+            const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * z.r;
+            FX.puff(z.x + Math.cos(a) * r, z.y + 0.15, z.z + Math.sin(a) * r, 0, 1.5 + Math.random() * 1.5, 0, 0.4 + Math.random() * 0.3, 0.34, [1, 0.3 + Math.random() * 0.5, 0.06], 0.7, -0.6);
+          }
+          if (Math.random() < dt * 5) FX.puff(z.x + (Math.random() - 0.5) * z.r, z.y + 1.7, z.z + (Math.random() - 0.5) * z.r, 0, 1.3, 0, 1.0, 0.18, [0.34, 0.33, 0.34], 0, 1);
+          z.tick -= dt;
+          if (z.tick <= 0) {
+            z.tick += 0.25;
+            for (const e of G.chars) if (e.alive && e.team !== z.owner.team && Math.hypot(e.x - z.x, e.z - z.z) < z.r + 0.3 && Math.abs(e.y - z.y) < 2 && World.clear(z.x, z.y + 0.8, z.z, e.x, e.y + 1, e.z)) Combat.damage(e, z.dps * 0.25, z.owner, false, z.wid);
+          }
+        } else if (z.type === 'vortex') {
+          for (const e of G.chars) {
+            if (!e.alive || e.team === z.owner.team) continue;
+            const dx = z.x - e.x, dz = z.z - e.z, l = Math.hypot(dx, dz);
+            if (l > z.r || l < 0.4 || !World.clear(z.x, z.y, z.z, e.x, e.y + 1, e.z)) continue;
+            e.vx += dx / l * 60 * dt; e.vz += dz / l * 60 * dt;
+          }
+          for (let k = 0; k < 2; k++) {
+            const a = Math.random() * 6.283, r = z.r * (0.5 + Math.random() * 0.5), px = Math.cos(a) * r, pz = Math.sin(a) * r, py = (Math.random() - 0.5) * 2;
+            FX.puff(z.x + px, z.y + py, z.z + pz, -px / 0.4, -py / 0.4, -pz / 0.4, 0.4, 0.16, VOID_COL, 0.8, -0.5);
+          }
+          if (z.life <= 0) this.blast({ x: z.x, y: z.y - 0.6, z: z.z, owner: z.owner, dmg: z.dmg, radius: 5, wid: z.wid }, { col: VOID_COL });
+        }
+        if (z.life <= 0) this.zones.splice(i, 1);
+      }
+    },
+    // A pool of fire on the ground that burns rivals who stand in it.
+    fire(n, r, secs, dps) {
+      this.zones.push({ type: 'fire', x: n.x, y: Math.max(0, n.y - 0.15), z: n.z, r, life: secs, t: 0, tick: 0, owner: n.owner, dps, wid: n.wid || 'molotov' });
     },
     explode(n) {
-      const G = TR.G, R = n.radius || this.RADIUS, ear = G.player;
-      this.blasts.push({ x: n.x, y: n.y, z: n.z, life: 0.35, r: R });
-      FX.burst(n.x, n.y + 0.2, n.z, [1, 0.75, 0.25], 30, 9, 0.22); FX.burst(n.x, n.y + 0.2, n.z, [0.4, 0.4, 0.42], 14, 5, 0.3);
-      A.play('boom', TR.clamp(1.1 - Math.hypot(n.x - ear.x, n.z - ear.z) / 50, 0, 1));
+      const G = TR.G, u = n.kind ? 'frag' : n.util || 'frag', ear = G.player, o = n.owner;
+      const vol = TR.clamp(1.1 - Math.hypot(n.x - ear.x, n.z - ear.z) / 50, 0, 1);
+      if (o.satchel === n) {
+        o.satchel = null;
+        const wp = o.weapons.find((x) => x.id === 'satchel');
+        if (wp && wp.ammo <= 0) { wp.reloadMax = wp.def.reload; wp.reloadT = wp.reloadMax; } // now it can recharge
+      }
+      if (u === 'fire') {
+        A.play('glass', vol); FX.burst(n.x, n.y + 0.2, n.z, [0.4, 0.75, 0.4], 10, 5, 0.08); FX.burst(n.x, n.y + 0.2, n.z, [1, 0.6, 0.15], 14, 6, 0.16);
+        this.fire(n, n.radius, n.burn, n.dmg);
+        return;
+      }
+      if (u === 'smoke') {
+        const cubes = [];
+        for (let k = 0; k < 46; k++) {
+          const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * n.radius * 0.8;
+          cubes.push([Math.cos(a) * r, 0.5 + Math.random() * 3.2 * (1 - r / n.radius * 0.5), Math.sin(a) * r, 0.9 + Math.random() * 1.1, Math.random() * 6]);
+        }
+        this.zones.push({ type: 'smoke', x: n.x, y: Math.max(0, n.y - 0.1), z: n.z, r: n.radius, life: 8, t: 0, cubes });
+        A.play('fizz', vol);
+        return;
+      }
+      if (u === 'flash') {
+        this.blasts.push({ x: n.x, y: n.y, z: n.z, life: 0.35, r: 4, col: [1, 1, 1] });
+        FX.burst(n.x, n.y + 0.2, n.z, [1, 1, 0.9], 20, 8, 0.12);
+        A.play('flash', vol);
+        for (const c of G.chars) {
+          if (!c.alive) continue;
+          const dist = Math.hypot(c.x - n.x, c.y + 1.5 - n.y, c.z - n.z);
+          if (dist > n.radius || !World.clear(n.x, n.y + 0.3, n.z, c.x, c.y + 1.5, c.z)) continue;
+          if (c === G.player) {
+            // it only blinds you if you are looking at it
+            const cp = Math.cos(c.pitch), dot = dist < 0.6 ? 1 : ((n.x - c.x) * -Math.sin(c.yaw) * cp + (n.y - c.y - 1.6) * Math.sin(c.pitch) + (n.z - c.z) * -Math.cos(c.yaw) * cp) / dist;
+            if (dot > 0.25) G.flashT = Math.max(G.flashT, 1.6 - dist / n.radius * 0.8);
+          } else if (c.team !== o.team) c.blindT = 3;
+        }
+        return;
+      }
+      if (u === 'vortex') {
+        this.zones.push({ type: 'vortex', x: n.x, y: n.y + 1, z: n.z, r: n.radius, life: 2.2, t: 0, owner: o, dmg: n.dmg, wid: n.wid });
+        A.play('tp', vol);
+        return;
+      }
+      if (u === 'freeze') { this.blast(n, { col: ICE_COL, snd: 'freeze', slow: 4, toss: false }); return; }
+      this.blast(n, { col: n.kind ? n.col : null });
+      if (u === 'cluster') {
+        for (let k = 0; k < 6; k++) {
+          const a = k * 1.047 + Math.random() * 0.5, sp = 4 + Math.random() * 3;
+          this.list.push({ util: 'frag', wid: n.wid, owner: o, dmg: 55, radius: 3.6, fuse: 0.7 + Math.random() * 0.5, col: [0.95, 0.8, 0.25], small: true, x: n.x, y: n.y + 0.4, z: n.z, vx: Math.cos(a) * sp, vy: 6 + Math.random() * 3, vz: Math.sin(a) * sp });
+        }
+      }
+      if (n.burn) this.fire(n, 2.4, n.burn, 25); // a flare leaves a small fire behind
+    },
+    // The blast itself: hurts rivals, throws the owner (that is how you grenade jump) and leaves a scorch mark.
+    blast(n, o) {
+      o = o || {};
+      const G = TR.G, R = n.radius || this.RADIUS, ear = G.player, col = o.col || [1, 0.75, 0.25], big = R >= 3;
+      this.blasts.push({ x: n.x, y: n.y, z: n.z, life: 0.35, r: R, col: o.col });
+      FX.burst(n.x, n.y + 0.2, n.z, col, big ? 30 : 8, 9, 0.22); if (big) FX.burst(n.x, n.y + 0.2, n.z, [0.4, 0.4, 0.42], 14, 5, 0.3);
+      A.play(o.snd || 'boom', TR.clamp(1.1 - Math.hypot(n.x - ear.x, n.z - ear.z) / 50, 0, 1) * (big ? 1 : 0.4));
+      if (n.y < 0.7 && big) FX.mark(n.x, 0.014, n.z, R * 0.5, 0.02, R * 0.5, o.slow ? [0.75, 0.9, 1] : [0.13, 0.12, 0.12], 22);
       for (const c of G.chars) {
         if (!c.alive) continue;
         const dx = c.x - n.x, dy = c.y + 0.9 - n.y, dz = c.z - n.z, dist = Math.hypot(dx, dy, dz);
         if (dist >= R || !World.clear(n.x, n.y + 0.25, n.z, c.x, c.y + 1.0, c.z)) continue;
         const f = 1 - dist / R;
         if (c === n.owner) {
+          if (o.toss === false) continue;
           // your own blast barely hurts, but it throws you: stand on it to grenade jump
           const imp = 5 + 14 * f, l = dist || 1;
           c.vx += dx / l * imp; c.vz += dz / l * imp; c.vy = Math.max(c.vy, 0) + Math.min(13, Math.max(0.6, dy / l) * imp);
           c.onGround = false; c.blastT = 1; c.airJumped = false;
           if (G.phase === 'live') c.hp = Math.max(1, c.hp - 22 * f);
         } else if (c.team !== n.owner.team) {
-          const amt = 20 + (n.dmg - 20) * f;
+          const amt = Math.min(n.dmg, 20) + Math.max(0, n.dmg - 20) * f;
+          if (o.slow) c.slowT = o.slow;
           if (c.reflectT > 0 && n.kind) Combat.reflect(c, n.owner, amt, c.x, c.y + 1.2, c.z); else Combat.damage(c, amt, n.owner, false, n.wid || 'grenade');
         }
       }
     },
     draw(player) {
-      const R = TR.R;
+      const R = TR.R, G = TR.G;
       for (const n of this.list) {
         if (n.kind) {
           const rocket = n.kind === 'rocket', yaw = Math.atan2(-n.vx, -n.vz), pitch = Math.atan2(n.vy, Math.hypot(n.vx, n.vz));
-          M.trs(m0, n.x, n.y, n.z, pitch, yaw, rocket ? 0.16 : 0.2, rocket ? 0.16 : 0.2, rocket ? 0.6 : 0.24); R.box(m0, 0.22, 0.42, 0.2, 0);
+          if (n.col) { M.trs(m0, n.x, n.y, n.z, pitch, yaw, 0.16, 0.16, 0.3); R.glow(m0, n.col[0], n.col[1], n.col[2], 0.95); M.trs(m0, n.x, n.y, n.z, 0, 0, 0.4, 0.4, 0.4); R.glow(m0, n.col[0], n.col[1], n.col[2], 0.4); continue; }
+          M.trs(m0, n.x, n.y, n.z, pitch, yaw, rocket ? 0.16 : 0.2, rocket ? 0.16 : 0.2, rocket ? 0.6 : 0.24);
+          if (n.burn) R.box(m0, 0.95, 0.4, 0.12, 0.6); else R.box(m0, 0.22, 0.42, 0.2, 0);
           M.trs(m0, n.x, n.y, n.z, 0, 0, 0.34, 0.34, 0.34); R.glow(m0, 1, 0.6, 0.2, 0.55);
           continue;
         }
-        M.trs(m0, n.x, n.y, n.z, n.fuse * 9, n.fuse * 7, 0.2, 0.24, 0.2); R.box(m0, 0.22, 0.42, 0.2, 0);
-        const s = 0.3 + (Math.sin(n.fuse * 30) > 0 ? 0.12 : 0);
-        M.trs(m0, n.x, n.y, n.z, 0, 0, s, s, s); R.glow(m0, 1, 0.3, 0.2, 0.5);
+        const c = n.col || [0.22, 0.42, 0.2], u = n.util, spin = n.stuck ? 0 : n.fuse, blink = Math.sin(G.time * 30) > 0;
+        if (u === 'mine') {
+          M.trs(m0, n.x, n.y + 0.02, n.z, 0, 0, 0.5, 0.12, 0.5); R.box(m0, c[0], c[1], c[2], 0);
+          M.trs(m0, n.x, n.y + 0.1, n.z, 0, 0, 0.28, 0.06, 0.28); R.box(m0, 0.16, 0.17, 0.2, 0);
+          if (n.stuck && n.armT <= 0 && Math.sin(G.time * 8) > 0) { M.trs(m0, n.x, n.y + 0.16, n.z, 0, 0, 0.12, 0.08, 0.12); R.glow(m0, 1, 0.2, 0.15, 0.9); }
+          continue;
+        }
+        if (u === 'satchel') {
+          M.trs(m0, n.x, n.y + 0.05, n.z, spin * 5, spin * 4, 0.42, 0.3, 0.3); R.box(m0, c[0], c[1], c[2], 0);
+          M.trs(m0, n.x, n.y + 0.05, n.z, spin * 5, spin * 4, 0.44, 0.08, 0.32); R.box(m0, 0.07, 0.07, 0.085, 0);
+          if (Math.sin(G.time * 10) > 0) { M.trs(m0, n.x, n.y + 0.24, n.z, 0, 0, 0.1, 0.1, 0.1); R.glow(m0, 1, 0.2, 0.15, 0.9); }
+          continue;
+        }
+        if (u === 'fire') {
+          M.trs(m0, n.x, n.y, n.z, spin * 9, spin * 7, 0.16, 0.32, 0.16); R.box(m0, c[0], c[1], c[2], 0.1);
+          M.trs(m0, n.x, n.y + 0.1, n.z, 0, G.time * 9, 0.22, 0.22, 0.22); R.glow(m0, 1, 0.6, 0.15, 0.85);
+          continue;
+        }
+        const long = n.wid === 'dynamite' || u === 'flash' || u === 'smoke', sz = n.small ? 0.13 : 0.2;
+        M.trs(m0, n.x, n.y, n.z, spin * 9, spin * 7, long ? 0.15 : sz, long ? 0.4 : sz * 1.2, long ? 0.15 : sz); R.box(m0, c[0], c[1], c[2], u === 'freeze' || u === 'vortex' ? 0.4 : 0);
+        const s = (n.small ? 0.2 : 0.3) + (blink ? 0.12 : 0);
+        M.trs(m0, n.x, n.y, n.z, 0, 0, s, s, s);
+        if (u === 'freeze') R.glow(m0, 0.5, 0.9, 1, 0.5); else if (u === 'vortex') R.glow(m0, 0.7, 0.4, 1, 0.5); else if (u === 'flash' || u === 'smoke') R.glow(m0, 1, 1, 1, 0.25); else R.glow(m0, 1, 0.3, 0.2, 0.5);
       }
       for (const b of this.blasts) {
         const k = 1 - b.life / 0.35, s = 1 + k * b.r * 1.3;
         M.trs(m0, b.x, b.y + 0.3, b.z, k * 2, k * 3, s, s, s); const bc = b.col || [1, 0.7, 0.25]; R.glow(m0, bc[0], bc[1], bc[2], 0.55 * (1 - k));
+      }
+      for (const z of this.zones) {
+        if (z.type === 'fire') {
+          const a = 0.3 * Math.min(1, z.life) * (0.85 + 0.15 * Math.sin(z.t * 17)), w = z.r * 1.5;
+          const g = Math.min(1, z.life) * Math.min(1, z.t * 4);
+          M.trs(m0, z.x, z.y + 0.03, z.z, 0, 0, w * g, 0.05, w * g); R.box(m0, 0.16, 0.1, 0.08, 0);          // scorched ground
+          M.trs(m0, z.x, z.y + 0.04, z.z, 0, 0.785, w * g * 0.8, 0.06, w * g * 0.8); R.box(m0, 0.95, 0.4 + a * 0.3, 0.06, 1);  // glowing embers
+        } else if (z.type === 'smoke') {
+          const k = Math.min(1, z.t * 2) * Math.min(1, z.life);
+          for (const q of z.cubes) {
+            const s = q[3] * k;
+            M.trs(m0, z.x + q[0], z.y + q[1] + Math.sin(z.t * 0.7 + q[4]) * 0.18, z.z + q[2], z.t * 0.1 + q[4], z.t * 0.16 + q[4], s, s, s);
+            const sh = 0.68 + (q[4] % 1) * 0.16; R.box(m0, sh, sh + 0.02, sh + 0.04, 0.3);
+          }
+        } else if (z.type === 'vortex') {
+          const s = 0.7 + 0.5 * Math.min(1, z.t) + 0.08 * Math.sin(z.t * 20);
+          M.trs(m0, z.x, z.y, z.z, z.t * 4, z.t * 5, s, s, s); R.box(m0, 0.04, 0.02, 0.08, 0);
+          for (let k = 0; k < 3; k++) { M.trs(m0, z.x, z.y, z.z, k * 1.05 + z.t, z.t * 3 + k * 2.1, s * 2.4, 0.06, s * 2.4); R.glow(m0, 0.7, 0.4, 1, 0.3); }
+        }
       }
       // dotted arc while you wind up a throw
       if (player && player.alive && player.charge > 0) {
@@ -649,6 +983,7 @@
       c.ads = (I.R || c.eAim) && !busy && !d.melee && !d.throw;
       let sp = 6.4 * (c.loadout.perk === 'runner' ? 1.1 : 1) * (d.move || 1);
       if (c.ads) sp *= 0.6; else if ((I.keys.ShiftLeft || I.keys.ShiftRight) && mz > 0) sp *= 1.3;
+      if (c.slowT > 0) sp *= 0.4;
       const wx = -Math.sin(c.yaw) * mz + Math.cos(c.yaw) * mx, wz = -Math.cos(c.yaw) * mz - Math.sin(c.yaw) * mx;
       c.blastT = (c.blastT || 0) - dt;
       // Slide: press C while moving on the ground (or just before you land) to drop low and shoot forward.
@@ -675,6 +1010,11 @@
       if (d.throw) {
         // Grenade: hold click to wind up, let go to throw.
         const w = c.wep;
+        if (d.util === 'satchel') {
+          // while a satchel is out you hold the remote: click sets it off
+          if (c.satchel) { if (I.justL && c.swapT <= 0) TR.Nades.detonate(c); c.charge = 0; return; }
+          if (w.ammo <= 0 && w.reloadT <= 0) Combat.reload(c);
+        }
         if (I.L && w.ammo > 0 && w.cd <= 0 && w.reloadT <= 0 && c.swapT <= 0) c.charge = Math.min(1, c.charge + dt / 0.8);
         else if (c.charge > 0) { if (!I.L) Combat.throwNade(c, c.charge); c.charge = 0; }
         return;
@@ -731,7 +1071,8 @@
 
       // --- look for enemies ---
       b.scanT -= dt;
-      if (b.scanT <= 0) {
+      if (c.blindT > 0) { b.target = null; if (Math.random() < dt * 9) FX.burst(c.x, c.y + 2.05, c.z, [1, 1, 0.6], 1, 1.2, 0.09); } // blinded: sees nobody
+      else if (b.scanT <= 0) {
         b.scanT = 0.12 + Math.random() * 0.08;
         let best = null, bestScore = Infinity;
         for (const e of G.chars) {
@@ -741,6 +1082,7 @@
           const facing = Math.abs(TR.angDiff(Math.atan2(-dx, -dz), c.yaw));
           if (facing > 1.75 && dist > 5 && !(b.alertT > 0 && b.alert === e)) continue;
           if (!World.clear(c.x, c.y + 1.62, c.z, e.x, e.y + 1.15, e.z)) continue;
+          if (TR.Nades.smoked(c.x, c.y + 1.62, c.z, e.x, e.y + 1.15, e.z)) continue;
           const score = dist * (b.target === e ? 0.8 : 1);
           if (score < bestScore) { bestScore = score; best = e; }
         }
@@ -769,6 +1111,7 @@
       let wx = 0, wz = 0;
       if (hasWp) { const dx = tx - c.x, dz = tz - c.z, l = Math.hypot(dx, dz) || 1; wx = dx / l; wz = dz / l; }
       let sp = b.diff.speed * (d.move || 1);
+      if (c.slowT > 0) { sp *= 0.4; if (Math.random() < dt * 9) FX.burst(c.x, c.y + 1, c.z, [0.6, 0.9, 1], 1, 1.4, 0.1); } // frozen feet
       if (t) {
         const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1;
         b.strafeT -= dt;

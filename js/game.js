@@ -110,10 +110,14 @@
     G.roster = { blue: names.splice(0, mode.n[0] - 1), red: names.splice(0, mode.n[1]) };
   }
   // The player's loadout: a primary gun, the pistol, a melee weapon and a grenade. Some weapons are bought with money.
-  const PRIMARIES = ['rifle', 'heavyrifle', 'smg', 'carbine', 'burst', 'lmg', 'minigun', 'shotgun', 'dbarrel', 'autoshot', 'sniper', 'dmr', 'heavysniper', 'crossbow', 'laser', 'launcher', 'rpg', 'minirockets'];
-  const SECONDARIES = ['pistol', 'revolver', 'uzi', 'handcannon', 'dualies'], MELEES = ['fists', 'bat', 'katana', 'balisong', 'hammer', 'spear'], GRENADE = 'grenade';
+  const PRIMARIES = ['rifle', 'heavyrifle', 'smg', 'carbine', 'burst', 'lmg', 'minigun', 'shotgun', 'dbarrel', 'autoshot', 'sniper', 'dmr', 'heavysniper', 'crossbow', 'laser', 'launcher', 'rpg', 'minirockets', 'tommy', 'scout', 'flamer', 'railgun', 'bouncer', 'plasma'];
+  const SECONDARIES = ['pistol', 'revolver', 'uzi', 'handcannon', 'dualies', 'sawedoff', 'zapper', 'flare'], MELEES = ['fists', 'bat', 'katana', 'balisong', 'hammer', 'spear', 'axe', 'chainsaw'];
+  // Explosive utilities: the fourth slot (key 4). You carry one kind at a time.
+  const UTILS = ['grenade', 'impact', 'sticky', 'satchel', 'dynamite', 'cluster', 'molotov', 'mine', 'flash', 'smoke', 'freeze', 'vortex'];
   const PRICES = { smg: 40, shotgun: 60, burst: 80, sniper: 100, lmg: 150, launcher: 200, rpg: 250, revolver: 30, uzi: 50, bat: 20, katana: 300, balisong: 10500,
-    heavyrifle: 70, carbine: 110, minigun: 400, dbarrel: 90, autoshot: 180, dmr: 120, heavysniper: 300, crossbow: 140, laser: 350, minirockets: 280, handcannon: 80, dualies: 90, hammer: 150, spear: 120, e_cheer: 20, e_spin: 40, e_dance: 60 }, WIN_MONEY = 10, SOLO_HP = 300000;
+    heavyrifle: 70, carbine: 110, minigun: 400, dbarrel: 90, autoshot: 180, dmr: 120, heavysniper: 300, crossbow: 140, laser: 350, minirockets: 280, handcannon: 80, dualies: 90, hammer: 150, spear: 120,
+    tommy: 120, scout: 130, flamer: 320, railgun: 380, bouncer: 240, plasma: 300, sawedoff: 60, zapper: 110, flare: 90, axe: 100, chainsaw: 260,
+    impact: 30, sticky: 50, satchel: 120, dynamite: 100, cluster: 150, molotov: 60, mine: 90, flash: 40, smoke: 30, freeze: 70, vortex: 200, e_cheer: 20, e_spin: 40, e_dance: 60 }, WIN_MONEY = 10, SOLO_HP = 300000;
   // TESTING: while this is true every weapon is free. Set it to false to make the prices above count.
   const ALL_FREE = true;
   const owns = (id) => ALL_FREE || !PRICES[id] || !!(S().owned && S().owned[id]);
@@ -126,11 +130,12 @@
     if (!PRIMARIES.includes(S().primary) || !owns(S().primary)) S().primary = PRIMARIES[0];
     if (!SECONDARIES.includes(S().secondary) || !owns(S().secondary)) S().secondary = SECONDARIES[0];
     if (!MELEES.includes(S().melee) || !owns(S().melee)) S().melee = MELEES[0];
+    if (!UTILS.includes(S().util) || !owns(S().util)) S().util = UTILS[0];
     if (!TR.EMOTES[S().emote] || !ownsEmote(S().emote)) S().emote = 'wave';
-    return { guns: [S().primary, S().secondary, S().melee, GRENADE], perk: S().perk };
+    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk };
   }
   function botLoadout() {
-    const pool = S().diff === 'l1' ? ['rifle', 'smg', 'shotgun'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper'];
+    const pool = S().diff === 'l1' ? ['rifle', 'smg', 'shotgun', 'tommy'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper', 'tommy', 'heavyrifle'];
     return { guns: [TR.pick(pool), 'pistol'], perk: TR.pick(['armor', 'runner', 'hands', 'medic']) };
   }
 
@@ -378,7 +383,7 @@
       if (c.dummy && c.respawnT <= 0) { c.spawn(c.dummy); c.protectT = 0; FX.beam(c.x, c.z, TR.TEAM_COL[1], 0.4); }
       return;
     }
-    c.protectT -= dt; c.tpCd -= dt; c.fireT -= dt; c.swapT -= dt;
+    c.protectT -= dt; c.tpCd -= dt; c.fireT -= dt; c.swapT -= dt; c.slowT -= dt; c.blindT -= dt;
     c.kick = Math.max(0, c.kick - dt * 7);
     for (const x of c.weapons) { x.cd -= dt; if (x !== c.wep && x.def.throw && x.reloadT > 0) { x.reloadT -= dt; if (x.reloadT <= 0) x.ammo = x.def.mag; } }
     const w = c.wep;
@@ -560,14 +565,15 @@
   function drawViewmodel() {
     const p = G.player, w = p.wep;
     if (!p.alive || !w || (w.def.scope && G.adsK > 0.8)) return;
-    const gun = TR.GUNS[w.id], k = G.adsK, bobX = Math.sin(p.walkPhase) * 0.012 * p.walkAmt, bobY = Math.abs(Math.cos(p.walkPhase)) * 0.012 * p.walkAmt;
+    const remote = w.def.util === 'satchel' && !!p.satchel; // a satchel is out: you hold its remote
+    const gun = TR.GUNS[remote ? 'detonator' : w.id], k = G.adsK, bobX = Math.sin(p.walkPhase) * 0.012 * p.walkAmt, bobY = Math.abs(Math.cos(p.walkPhase)) * 0.012 * p.walkAmt;
     const ps0 = gun.pose || [0, 0, 0, 0]; // how a melee weapon is held: tilt up, turn in, shift
     // a reflecting katana is held sideways across your view as a guard, hilt low on the right and the tip up to the left
     G.guardK = (G.guardK || 0) + ((w.def.reflect && p.reflectT > 0 ? 1 : 0) - (G.guardK || 0)) * 0.25;
     const gk = w.def.reflect ? G.guardK : 0, ps = gk > 0.01 ? [TR.lerp(ps0[0], GUARD[0], gk), TR.lerp(ps0[1], GUARD[1], gk), GUARD[2] * gk, GUARD[3] * gk, ps0[4]] : ps0;
     let x = TR.lerp(0.24, 0, k) + bobX * (1 - k) + ps[2], y = TR.lerp(-0.22, -gun.top * 0.72 - 0.014, k) - bobY * (1 - k) + ps[3], z = TR.lerp(-0.5, -0.42, k) + p.kick * (w.def.melee ? -0.2 : 0.05) + p.charge * 0.14;
     let rx = (w.def.melee ? -p.kick * 0.25 : p.kick * 0.07 + p.charge * 0.5) + ps[0], ry = 0.03 * (1 - k) + ps[1] + (w.def.melee ? p.kick * 0.45 : 0);
-    const armed = !w.def.throw || (w.ammo > 0 && w.reloadT <= 0);
+    const armed = !w.def.throw || remote || (w.ammo > 0 && w.reloadT <= 0);
     // ---- reloading: the moving part gets an offset, a second hand does the work ----
     const rl = gun.rl, t = w.reloadT > 0 && rl ? 1 - w.reloadT / w.reloadMax : -1;
     let ox = 0, oy = 0, oz = 0, hidePart = false, hand2 = null, shell = null;
@@ -633,9 +639,33 @@
     if (p.fireT > 0) { const s = 0.09 + Math.random() * 0.06; vbox([0, 0.02, gun.muzzle - 0.04, s, s, s], 1, 0.9, 0.5, 1); }
   }
 
+  // ---------- weather: small things drifting through the air, different on every map ----------
+  const WEATHER = {
+    snow: { n: 170, cols: [[1, 1, 1]], size: 0.07, fall: 1.7, drift: 0.8, glow: 0 },
+    dust: { n: 60, cols: [[1, 0.95, 0.8]], size: 0.04, fall: 0.07, drift: 0.4, glow: 0.45 },
+    sparks: { n: 90, cols: [[0.3, 1, 0.95], [1, 0.35, 0.9], [0.7, 0.45, 1]], size: 0.06, fall: -0.35, drift: 0.35, glow: 0.9 },
+    sparkle: { n: 50, cols: [[0.75, 0.88, 1], [1, 1, 1]], size: 0.05, fall: -0.12, drift: 0.3, glow: 0.6 }
+  };
+  const flakes = [];
+  function drawWeather() {
+    const w = WEATHER[World.def.env.weather];
+    if (!w) return;
+    const cam = G.cam, t = G.time, B = 15, H = 11, wrap = (v, m) => ((v % m) + m) % m;
+    while (flakes.length < w.n) flakes.push([Math.random() * 2 * B, Math.random() * H, Math.random() * 2 * B, Math.random() * 6.283]);
+    for (let i = 0; i < w.n; i++) {
+      // each flake has its own place in the world; the cloud of them wraps round so it always surrounds the camera
+      const q = flakes[i], c = w.cols[i % w.cols.length];
+      const x = cam.x + wrap(q[0] + Math.sin(t * 0.5 + q[3]) * w.drift - cam.x, 2 * B) - B, z = cam.z + wrap(q[2] + Math.cos(t * 0.4 + q[3]) * w.drift - cam.z, 2 * B) - B;
+      const y = wrap(q[1] - t * w.fall * (0.7 + (i % 5) * 0.12), H) + 0.05, s = w.size * (0.7 + (i % 4) * 0.2);
+      if (Math.abs(x) > World.hx + 3 || Math.abs(z) > World.hz + 3) continue;
+      M.trs(m1, x, y, z, t + q[3], t * 0.7 + q[3], s, s, s);
+      if (w.glow) R.glow(m1, c[0], c[1], c[2], w.glow * (0.6 + 0.4 * Math.sin(t * 2 + q[3] * 5))); else R.box(m1, c[0], c[1], c[2], 0.35);
+    }
+  }
+
   function draw() {
     R.begin();
-    drawPads();
+    drawPads(); drawWeather();
     for (const c of G.chars) { if (c.alive && !(c === G.player && G.inMatch && !c.emote)) drawChar(c); }
     FX.draw();
     if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote) drawViewmodel(); }
@@ -685,7 +715,7 @@
       setText($('ammoMag'), w.def.backstab ? (stabIn > 0 ? 'E BACKSTAB ' + stabIn.toFixed(1) + 's' : 'E BACKSTAB READY')
         : w.def.reflect ? (G.player.reflectT > 0 ? 'REFLECTING ' + G.player.reflectT.toFixed(1) + 's' : refIn > 0 ? 'E REFLECT in ' + refIn.toFixed(1) + 's' : 'E REFLECT READY')
         : w.def.melee ? 'MELEE' : ' / ' + w.def.mag);
-      setText($('wepName'), w.reloadT > 0 ? (w.def.throw ? 'RECHARGING...' : 'RELOADING...') : w.def.name.toUpperCase());
+      setText($('wepName'), w.def.util === 'satchel' && p.satchel ? 'CLICK TO SET IT OFF' : w.reloadT > 0 ? (w.def.throw ? 'RECHARGING...' : 'RELOADING...') : w.def.name.toUpperCase());
       setText($('cash'), cash(S().money || 0));
       const sl = $('slots');
       if (sl.children.length !== p.weapons.length) sl.innerHTML = p.weapons.map(() => '<span></span>').join('');
@@ -798,7 +828,7 @@
       S()[slotKey] = id; TR.save.store();
       loMsg(TR.WEAPONS[id].kind + ': ' + TR.WEAPONS[id].tip + '.');
       renderLoadout(true);
-      const p = G.player; if (p && G.inMatch) { p.loadout = myLoadout(); p.equip(); p.cur = { primary: 0, secondary: 1, melee: 2 }[slotKey]; }
+      const p = G.player; if (p && G.inMatch) { p.loadout = myLoadout(); p.equip(); p.cur = { primary: 0, secondary: 1, melee: 2, util: 3 }[slotKey]; }
     };
     box.appendChild(b);
   }
@@ -829,8 +859,9 @@
     const mb = $('loMelee'); mb.innerHTML = '';
     for (const id of PRIMARIES) weaponTile(pb, id, 'primary');
     for (const id of SECONDARIES) weaponTile(ob, id, 'secondary');
-    weaponTile(ob, GRENADE, null, 'GRENADE');
     for (const id of MELEES) weaponTile(mb, id, 'melee');
+    const ub = $('loUtil'); ub.innerHTML = '';
+    for (const id of UTILS) weaponTile(ub, id, 'util');
     const eb = $('loEmote'); eb.innerHTML = '';
     for (const id in TR.EMOTES) emoteTile(eb, id);
     show('loCodeRow', !ALL_FREE);

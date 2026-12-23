@@ -81,6 +81,63 @@
     nb(b, x, z, 0.8 * s, 0.8 * s, 0.9 * s, dk(g, 1.12), 5.5 * s); nb(b, x, z, 0.9 * s, 0.9 * s, 0.15 * s, sn, 6.4 * s);
   }
 
+  // ---------- more decoration: signs, banners, bunting ----------
+  // A 3 by 5 pixel font for signs painted on the walls.
+  const FONT = {
+    A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '011100101101011',
+    H: '101101111101101', I: '111010010010111', K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '010101101101010',
+    P: '110101110100100', R: '110101110101101', S: '011100010001110', T: '111010010010010', U: '101101101101111', X: '101101010101101', Z: '111001010100111',
+    0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110', 4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110'
+  };
+  // The middle of the stretch of wall between two pillars that is nearest to "want" (pillars stand every 8 m).
+  const gapNear = (half, want) => { let best = 0, bd = 1e9; for (let c = -half + 8; c <= half - 8 + 0.01; c += 8) if (Math.abs(c - want) < bd) { bd = Math.abs(c - want); best = c; } return best; };
+  // Text on the inside of a boundary wall: 'n' is the wall at -z, 's' at +z, 'w' at -x, 'e' at +x. It reads left to right from inside the map.
+  function wallText(b, def, str, wall, pos, y, px, c, e) {
+    const W = (str.length * 4 - 1) * px, d = 0.07, dir = wall === 'n' || wall === 'e' ? 1 : -1;
+    for (let i = 0; i < str.length; i++) {
+      const g = FONT[str[i]];
+      if (!g) continue;
+      for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) {
+        if (g[r * 3 + k] !== '1') continue;
+        const u = pos + dir * (-W / 2 + (i * 4 + k + 0.5) * px), yy = y + (4 - r) * px;
+        if (wall === 'n') nb(b, u, -def.hz + d / 2, px, d, px, c, yy, e);
+        else if (wall === 's') nb(b, u, def.hz - d / 2, px, d, px, c, yy, e);
+        else if (wall === 'w') nb(b, -def.hx + d / 2, u, d, px, px, c, yy, e);
+        else nb(b, def.hx - d / 2, u, d, px, px, c, yy, e);
+      }
+    }
+  }
+  // Each team's name and two banners on the wall behind its spawn: blue on the -x side, red on the +x side.
+  const TEAM_BLUE = [0.24, 0.55, 1], TEAM_RED = [1, 0.3, 0.25];
+  function teamSigns(b, def, y, glow) {
+    const hx = def.hx, hz = def.hz, white = [0.95, 0.95, 0.97], pole = [0.2, 0.2, 0.24];
+    for (const s of [-1, 1]) {
+      const c = s < 0 ? TEAM_BLUE : TEAM_RED, z0 = gapNear(hz, 0);
+      wallText(b, def, s < 0 ? 'BLUE' : 'RED', s < 0 ? 'w' : 'e', z0, y, 0.3, c, glow || 0.25);
+      for (const want of [-9, 9]) {
+        const z = gapNear(hz, z0 + want), x = s * (hx - 0.07);
+        if (z === z0) continue;
+        nb(b, x, z, 0.08, 1.7, 3.1, c, y - 1.2, 0.12);                               // the cloth
+        nb(b, s * (hx - 0.12), z, 0.06, 1.7, 0.3, white, y + 0.7); nb(b, s * (hx - 0.12), z, 0.06, 0.7, 0.7, white, y - 0.3);   // a stripe and an emblem
+        nb(b, s * (hx - 0.12), z, 0.07, 0.36, 0.36, dk(c, 0.7), y - 0.13);
+        nb(b, s * (hx - 0.1), z, 0.14, 2.0, 0.1, pole, y + 1.9);                         // the rod it hangs from
+        nb(b, x, z - 0.6, 0.08, 0.5, 0.4, c, y - 1.6, 0.12); nb(b, x, z + 0.6, 0.08, 0.5, 0.4, c, y - 1.6, 0.12);   // swallow tail
+      }
+    }
+  }
+  // A line of little flags (or lamps, with glow) strung high across the map from one long wall to the other.
+  function bunting(b, def, x, cols, glow) {
+    const hz = def.hz;
+    nb(b, x, 0, 0.05, 2 * hz, 0.04, [0.12, 0.12, 0.14], 6.32);
+    let i = 0;
+    for (let z = -hz + 1; z < hz - 0.5; z += 1.3, i++) {
+      const drop = 0.08 + 0.3 * Math.sin((z + hz) / (2 * hz) * Math.PI);       // the line sags a little in the middle
+      nb(b, x, z, 0.05, 0.05, drop, [0.12, 0.12, 0.14], 6.32 - drop);
+      if (glow) nb(b, x, z, 0.24, 0.24, 0.24, cols[i % cols.length], 6.08 - drop, glow);
+      else { nb(b, x, z, 0.05, 0.6, 0.3, cols[i % cols.length], 6.02 - drop); nb(b, x, z, 0.05, 0.3, 0.22, cols[i % cols.length], 5.8 - drop); }
+    }
+  }
+
   TR.MAPS = [
     {
       id: 'crateyard', name: 'Crate Yard', desc: 'A sunny shipping yard. Long lanes, lots of cover.',
@@ -88,7 +145,7 @@
       bases: [{ x: -28, z: 0 }, { x: 28, z: 0 }], spawns: spawnsAt(31.5, SPAWN_Z),
       pads: [], // no teleporters in matches
       pal: { ground: [0.62, 0.6, 0.56], wall: [0.44, 0.47, 0.53] },
-      env: { skyTop: [0.3, 0.58, 0.95], fog: [0.8, 0.88, 0.96], sun: [0.45, 0.82, 0.35], sunCol: [0.78, 0.74, 0.66], amb: [0.5, 0.53, 0.6], fogD: 0.011 },
+      env: { skyTop: [0.3, 0.58, 0.95], fog: [0.8, 0.88, 0.96], sun: [0.45, 0.82, 0.35], sunCol: [0.78, 0.74, 0.66], amb: [0.5, 0.53, 0.6], fogD: 0.011, weather: 'dust' },
       build(b) {
         const orange = [0.9, 0.5, 0.2], teal = [0.2, 0.6, 0.62], yellow = [0.92, 0.76, 0.25], wood = [0.72, 0.55, 0.35], steel = [0.5, 0.54, 0.6];
         const line = [0.96, 0.84, 0.25], white = [0.92, 0.92, 0.9], tar = [0.42, 0.41, 0.39], black = [0.14, 0.14, 0.16], red = [0.78, 0.22, 0.2], blue = [0.25, 0.42, 0.78];
@@ -135,6 +192,38 @@
           nb(b, cx - 10, z, 0.9, 0.9, 20, yellow); nb(b, cx + 10, z, 0.9, 0.9, 20, yellow); nb(b, cx, z, 24, 1.2, 1.4, yellow, 19);
           nb(b, cx + 3, z, 2.4, 2, 1.8, dk(yellow, 0.6), 17.2); nb(b, cx + 3, z, 0.12, 0.12, 7, black, 10.2); nb(b, cx + 3, z, 7.5, 2.8, 2.5, s > 0 ? teal : orange, 7.7);
         }
+        // ---- more detail ----
+        // numbered dock doors in the long walls, with a roller shutter and a yellow frame under each number
+        const door = [0.56, 0.58, 0.63], green = [0.3, 0.5, 0.24];
+        [['n', -18, 'DOCK 1'], ['n', 22, 'DOCK 2'], ['s', 14, 'DOCK 3'], ['s', -26, 'DOCK 4']].forEach((d) => {
+          const s = d[0] === 'n' ? -1 : 1, x = d[1];
+          wallText(b, this, d[2], d[0], x, 3.7, 0.26, white, 0.45);
+          nb(b, x, s * (hz - 0.05), 5, 0.07, 3.0, door, 0);
+          for (let y = 0.35; y < 3; y += 0.42) nb(b, x, s * (hz - 0.09), 5, 0.03, 0.05, dk(door, 0.7), y);
+          nb(b, x - 2.6, s * (hz - 0.08), 0.22, 0.12, 3.2, line, 0); nb(b, x + 2.6, s * (hz - 0.08), 0.22, 0.12, 3.2, line, 0); nb(b, x, s * (hz - 0.08), 5.4, 0.12, 0.22, line, 3.0);
+          for (let i = 0; i < 6; i++) nb(b, x - 2.25 + i * 0.9, s * (hz - 1), 0.5, 0.9, 0.02, i % 2 ? black : line);   // hazard stripes on the floor
+          nb(b, x + 3.2, s * (hz - 0.12), 0.3, 0.14, 0.5, [0.2, 0.75, 0.3], 1.6, 0.8);                                  // green door light
+        });
+        // a pipe along each long wall with brackets and red valves
+        for (const s of [-1, 1]) {
+          nb(b, 0, s * (hz - 0.16), 2 * hx, 0.16, 0.16, dk(steel, 0.75), 4.9);
+          for (let x = -hx + 8; x < hx; x += 8) nb(b, x, s * (hz - 0.12), 0.12, 0.22, 0.3, black, 4.83);
+          for (const x of [-6, 22]) { nb(b, s * x, s * (hz - 0.3), 0.34, 0.1, 0.34, red, 4.8); nb(b, s * x, s * (hz - 0.2), 0.08, 0.2, 0.08, black, 4.93); }
+        }
+        // things left on top of the containers
+        nsym(b, -15.6, -10, 1.6, 1.4, 0.5, blue, 2.6); nsym(b, -15.6, -10, 1.7, 0.1, 0.52, black, 2.6); nsym(b, -12.3, -10.3, 0.9, 0.9, 0.28, black, 2.6); nsym(b, -12.3, -10.3, 0.4, 0.4, 0.3, [0.3, 0.3, 0.32], 2.6);
+        nsym(b, -14, 8.2, 1.4, 1.2, 0.6, wood, 2.6); nsym(b, -14, 8.2, 1.5, 1.3, 0.08, dk(wood, 0.7), 3.12); nsym(b, -14.2, 11.6, 0.8, 0.8, 0.2, [0.75, 0.68, 0.5], 2.6);
+        nsym(b, 0, -9, 1.2, 1.2, 0.45, red, 2.8); nsym(b, 0.1, -6.2, 0.7, 0.7, 0.7, blue, 2.8);
+        // weeds growing along the foot of the walls, puddles and tyre tracks
+        for (let i = 0; i < 30; i++) {
+          const x = -hx + 1 + b.rnd() * (2 * hx - 2), z = (b.rnd() < 0.5 ? -1 : 1) * (hz - 0.22), h = 0.2 + b.rnd() * 0.3;
+          nb(b, x, z, 0.14, 0.14, h, dk(green, 0.85 + b.rnd() * 0.4)); nb(b, x + 0.16, z, 0.1, 0.12, h * 0.6, green); nb(b, x - 0.13, z + 0.02, 0.1, 0.1, h * 0.75, dk(green, 1.2));
+        }
+        nsym(b, -26, 14, 2.4, 1.5, 0.012, [0.36, 0.44, 0.56]); nsym(b, -25.3, 14.6, 1.2, 1.1, 0.012, [0.36, 0.44, 0.56]); nsym(b, -8, -8.6, 1.8, 1.2, 0.012, [0.36, 0.44, 0.56]);
+        nsym(b, -12, -1.6, 14, 0.14, 0.012, dk(tar, 0.8)); nsym(b, -12, -0.6, 14, 0.14, 0.012, dk(tar, 0.8));
+        // bunting strung across the yard, and the team signs behind each spawn
+        for (const x of [-20, -7, 7, 20]) bunting(b, this, x, [orange, teal, yellow, red, blue, white]);
+        teamSigns(b, this, 3.3);
         clouds(b, 16, [1, 1, 1], 32);
       }
     },
@@ -144,7 +233,7 @@
       bases: [{ x: -26, z: 0 }, { x: 26, z: 0 }], spawns: spawnsAt(29.5, SPAWN_Z),
       pads: [], // no teleporters in matches
       pal: { ground: [0.24, 0.22, 0.36], wall: [0.3, 0.28, 0.44] },
-      env: { skyTop: [0.04, 0.03, 0.14], fog: [0.17, 0.09, 0.32], sun: [-0.4, 0.8, 0.45], sunCol: [0.5, 0.52, 0.85], amb: [0.5, 0.45, 0.7], fogD: 0.012 },
+      env: { skyTop: [0.04, 0.03, 0.14], fog: [0.17, 0.09, 0.32], sun: [-0.4, 0.8, 0.45], sunCol: [0.5, 0.52, 0.85], amb: [0.5, 0.45, 0.7], fogD: 0.012, weather: 'sparks' },
       build(b) {
         const stone = [0.42, 0.4, 0.58], dark = [0.3, 0.28, 0.46], cyan = [0.2, 1.0, 0.95], pink = [1.0, 0.25, 0.85], violet = [0.6, 0.35, 1.0], moss = [0.25, 0.5, 0.42];
         const hx = this.hx, hz = this.hz;
@@ -185,6 +274,31 @@
           for (let y = 7.5; y < h - 1; y += 2.2) nb(b, x, z - side * (w / 2 + 0.03), w * 0.7, 0.06, 0.5, c, y, 0.9);
         }
         for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const z = -18 + i * 12, h = 14 + b.rnd() * 12; nb(b, s * (hx + 9 + b.rnd() * 6), z, 5, 5, h, [0.1, 0.09, 0.2]); nb(b, s * (hx + 6.4), z, 0.06, 3.4, 0.5, i % 2 ? pink : cyan, h * 0.6, 0.9); }
+        // ---- more detail ----
+        // glowing writing on the long walls
+        wallText(b, this, 'NEON', 'n', gapNear(hx, -12), 2.7, 0.3, cyan, 1); wallText(b, this, 'RUINS', 's', gapNear(hx, 12), 2.7, 0.3, pink, 1);
+        wallText(b, this, 'ZONE 9', 'n', gapNear(hx, 12), 2.7, 0.22, violet, 0.9); wallText(b, this, 'ZONE 9', 's', gapNear(hx, -12), 2.7, 0.22, violet, 0.9);
+        // vines hanging down the walls
+        for (let i = 0; i < 46; i++) {
+          const s = i % 2 ? 1 : -1, x = -hx + 1 + b.rnd() * (2 * hx - 2), len = 0.8 + b.rnd() * 2.8, w = 0.1 + b.rnd() * 0.12;
+          nb(b, x, s * (hz - 0.05), w, 0.06, len, dk(moss, 0.8 + b.rnd() * 0.5), 6 - len);
+          nb(b, x + 0.1, s * (hz - 0.07), 0.2, 0.08, 0.16, moss, 6 - len * 0.5); nb(b, x - 0.08, s * (hz - 0.07), 0.18, 0.08, 0.14, dk(moss, 1.25), 6 - len * 0.85);
+        }
+        // crystals growing at the foot of the walls
+        for (let i = 0; i < 9; i++) {
+          const x = -29 + b.rnd() * 27, z = (i % 2 ? 1 : -1) * (hz - 0.32), c = i % 3 ? cyan : pink;
+          nsym(b, x, z, 0.24, 0.24, 0.7 + b.rnd() * 0.7, c, 0, 0.85); nsym(b, x + 0.28, z + 0.04, 0.18, 0.18, 0.35 + b.rnd() * 0.4, c, 0, 0.85); nsym(b, x - 0.24, z, 0.16, 0.16, 0.25 + b.rnd() * 0.3, dk(c, 0.8), 0, 0.7);
+        }
+        // lanterns floating high above the ruins
+        for (let i = 0; i < 11; i++) {
+          const x = -27 + b.rnd() * 22, z = -19 + b.rnd() * 38, y = 5.6 + b.rnd() * 2.2, c = i % 2 ? pink : cyan;
+          nsym(b, x, z, 0.36, 0.36, 0.42, c, y, 1); nsym(b, x, z, 0.46, 0.46, 0.08, [0.12, 0.1, 0.22], y + 0.42); nsym(b, x, z, 0.46, 0.46, 0.08, [0.12, 0.1, 0.22], y - 0.08); nsym(b, x, z, 0.05, 0.05, 0.3, [0.12, 0.1, 0.22], y + 0.5);
+        }
+        // cracks and moss on the old floor
+        for (let i = 0; i < 14; i++) { const x = -29 + b.rnd() * 27, z = -20 + b.rnd() * 40, l = 0.8 + b.rnd() * 1.8; if (i % 2) nsym(b, x, z, l, 0.07, 0.012, [0.12, 0.11, 0.2]); else nsym(b, x, z, 0.07, l, 0.012, [0.12, 0.11, 0.2]); }
+        for (let i = 0; i < 10; i++) nsym(b, -29 + b.rnd() * 27, -20 + b.rnd() * 40, 0.8 + b.rnd() * 1.2, 0.6 + b.rnd() * 1, 0.014, dk(moss, 0.7));
+        for (const x of [-22, -11, 11, 22]) bunting(b, this, x, [cyan, pink, violet], 1);
+        teamSigns(b, this, 2.6, 0.9);
         nb(b, -24, -52, 9, 1, 9, [1, 0.96, 0.82], 34, 1);
         for (let i = 0; i < 70; i++) { const a = b.rnd() * 6.283, r = 20 + b.rnd() * 60; nb(b, Math.cos(a) * r, Math.sin(a) * r, 0.3, 0.3, 0.3, [1, 1, 1], 40 + b.rnd() * 30, 1); }
       }
@@ -195,7 +309,7 @@
       bases: [{ x: -30, z: 0 }, { x: 30, z: 0 }], spawns: spawnsAt(33.5, SPAWN_Z),
       pads: [], // no teleporters in matches
       pal: { ground: [0.88, 0.92, 0.97], wall: [0.5, 0.58, 0.68] },
-      env: { skyTop: [0.5, 0.7, 0.93], fog: [0.86, 0.92, 0.98], sun: [0.3, 0.85, -0.4], sunCol: [0.62, 0.62, 0.68], amb: [0.6, 0.64, 0.72], fogD: 0.013 },
+      env: { skyTop: [0.5, 0.7, 0.93], fog: [0.86, 0.92, 0.98], sun: [0.3, 0.85, -0.4], sunCol: [0.62, 0.62, 0.68], amb: [0.6, 0.64, 0.72], fogD: 0.013, weather: 'snow' },
       build(b) {
         const metal = [0.42, 0.5, 0.6], ice = [0.6, 0.85, 0.98], orange = [0.98, 0.55, 0.15], dark = [0.28, 0.33, 0.42], snow = [0.97, 0.98, 1], red = [1, 0.25, 0.2], rock = [0.55, 0.62, 0.74];
         const hx = this.hx, hz = this.hz;
@@ -241,6 +355,34 @@
           const a = i * 0.7 + b.rnd() * 0.3, r = 75 + b.rnd() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r, w = 38 + b.rnd() * 22, h = 26 + b.rnd() * 18;
           nb(b, x, z, w, w * 0.8, h * 0.45, rock); nb(b, x, z, w * 0.66, w * 0.52, h * 0.3, dk(rock, 1.12), h * 0.45); nb(b, x, z, w * 0.36, w * 0.3, h * 0.25, snow, h * 0.75);
         }
+        // ---- more detail ----
+        wallText(b, this, 'OUTPOST 7', 'n', gapNear(hx, 0), 3.4, 0.19, orange, 0.5); wallText(b, this, 'HANGAR B', 's', gapNear(hx, 0), 3.4, 0.2, orange, 0.5);
+        wallText(b, this, 'KEEP OUT', 'n', gapNear(hx, -20), 2.2, 0.2, red, 0.4); wallText(b, this, 'KEEP OUT', 's', gapNear(hx, 20), 2.2, 0.2, red, 0.4);
+        // icicles hanging under the snowy top of the walls
+        for (let x = -hx + 0.6; x < hx; x += 0.55 + b.rnd() * 0.9) for (const s of [-1, 1]) { const len = 0.25 + b.rnd() * 0.9; nb(b, x + b.rnd() * 0.3, s * (hz - 0.07), 0.1, 0.1, len, ice, 6 - len); nb(b, x + 0.02, s * (hz - 0.07), 0.05, 0.05, len * 0.4, [0.9, 0.97, 1], 6 - len * 1.4); }
+        // coloured lights strung along the long walls
+        const bulbs = [red, [0.3, 0.9, 0.4], [1, 0.85, 0.3], [0.35, 0.6, 1]];
+        for (const s of [-1, 1]) {
+          nb(b, 0, s * (hz - 0.27), 2 * hx, 0.03, 0.03, dark, 4.5);
+          let i = 0;
+          for (let x = -hx + 0.8; x < hx; x += 1.25, i++) nb(b, x, s * (hz - 0.27), 0.16, 0.16, 0.18, bulbs[i % 4], 4.3, 1);
+        }
+        // snowmen standing against the walls
+        for (const q of [[-22, -1], [11, -1]]) {
+          const x = q[0], z = q[1] * (hz - 0.52), f = -q[1];
+          nsym(b, x, z, 0.8, 0.8, 0.8, snow); nsym(b, x, z, 0.6, 0.6, 0.6, snow, 0.8); nsym(b, x, z, 0.44, 0.44, 0.44, snow, 1.4);
+          nsym(b, x, z + f * 0.3, 0.09, 0.22, 0.09, orange, 1.57); nsym(b, x - 0.1, z + f * 0.225, 0.07, 0.04, 0.07, [0.1, 0.1, 0.12], 1.68); nsym(b, x + 0.1, z + f * 0.225, 0.07, 0.04, 0.07, [0.1, 0.1, 0.12], 1.68);
+          nsym(b, x, z, 0.52, 0.52, 0.06, [0.1, 0.1, 0.12], 1.84); nsym(b, x, z, 0.34, 0.34, 0.3, [0.1, 0.1, 0.12], 1.9); nsym(b, x, z, 0.36, 0.36, 0.07, red, 1.93);
+          nsym(b, x - 0.55, z, 0.6, 0.06, 0.06, [0.36, 0.25, 0.16], 1.15); nsym(b, x + 0.55, z, 0.6, 0.06, 0.06, [0.36, 0.25, 0.16], 1.15);
+          nsym(b, x, z + f * 0.31, 0.07, 0.04, 0.07, [0.1, 0.1, 0.12], 1.05); nsym(b, x, z + f * 0.31, 0.07, 0.04, 0.07, [0.1, 0.1, 0.12], 1.25);
+        }
+        // radio aerials and supply boxes on top of the bunkers
+        nsym(b, -30, -5.5, 0.08, 0.08, 1.9, dark, 2.74); nsym(b, -30, -5.5, 0.16, 0.16, 0.16, red, 4.6, 1); nsym(b, -30, -5.5, 0.5, 0.06, 0.06, dark, 3.9);
+        nsym(b, -27, 5.5, 0.9, 0.7, 0.5, orange, 2.74); nsym(b, -27, 5.5, 0.96, 0.76, 0.1, snow, 3.24); nsym(b, -25.5, 1.2, 0.7, 0.7, 0.45, dark, 2.74); nsym(b, -25.5, 1.2, 0.76, 0.76, 0.08, snow, 3.19);
+        // warning stripes on the ground by the control room doors
+        for (let i = 0; i < 6; i++) { nsym(b, -1.1 + i * 0.45, -6.4, 0.22, 0.7, 0.014, i % 2 ? dark : orange); nsym(b, -7.4, -1.1 + i * 0.45, 0.7, 0.22, 0.014, i % 2 ? dark : orange); }
+        for (const x of [-24, -12, 12, 24]) bunting(b, this, x, [orange, snow, red, [0.35, 0.6, 1]]);
+        teamSigns(b, this, 3.2);
         clouds(b, 12, [0.97, 0.98, 1], 34);
       }
     },
@@ -250,7 +392,7 @@
       bases: [{ x: -21, z: 0 }, { x: 21, z: 0 }], spawns: spawnsAt(23.5, SPAWN_Z),
       pads: [],
       pal: { ground: [0.9, 0.92, 0.96], wall: [0.9, 0.92, 0.97] },
-      env: { skyTop: [0.13, 0.36, 0.9], fog: [0.84, 0.9, 0.99], sun: [0.4, 0.85, 0.25], sunCol: [0.36, 0.36, 0.38], amb: [0.8, 0.82, 0.88], fogD: 0.006 },
+      env: { skyTop: [0.13, 0.36, 0.9], fog: [0.84, 0.9, 0.99], sun: [0.4, 0.85, 0.25], sunCol: [0.36, 0.36, 0.38], amb: [0.8, 0.82, 0.88], fogD: 0.006, weather: 'sparkle' },
       build(b) {
         const W = [0.94, 0.95, 0.98], W2 = [0.86, 0.89, 0.95], edge = [0.6, 0.7, 0.88], blue = [0.35, 0.6, 1.0], grey = [0.7, 0.74, 0.82];
         const hx = this.hx, hz = this.hz;
@@ -274,6 +416,21 @@
         nsym(b, -17.5, 10, 0.8, 0.8, 0.8, blue, 3.4, 0.7); nb(b, 0, 0, 1, 1, 0.3, blue, 2.4, 0.7);
         wallTrim(b, this, { band: blue, bandY: 3.2, bandH: 0.18, bandE: 0.6, skirt: grey, lamp: [1, 1, 1] });
         // the arena floats in the sky: clouds all around it, some level with the walls
+        // ---- more detail ----
+        // a tile grid on the floor
+        for (let x = -24; x <= 24; x += 4) if (x) nb(b, x, 0, 0.06, 2 * hz, 0.012, [0.8, 0.84, 0.92]);
+        for (let z = -16; z <= 16; z += 4) nb(b, 0, z, 2 * hx, 0.06, 0.012, [0.8, 0.84, 0.92]);
+        // the arena's name on both long walls, a score strip under it
+        for (const w of ['n', 's']) { const x = gapNear(hx, 0); wallText(b, this, 'ARENA', w, x, 4.0, 0.3, blue, 0.8); nb(b, x, (w === 'n' ? -1 : 1) * (hz - 0.04), 6.6, 0.06, 0.08, blue, 3.75, 0.8); nb(b, x, (w === 'n' ? -1 : 1) * (hz - 0.04), 6.6, 0.06, 0.08, blue, 5.65, 0.8); }
+        wallText(b, this, 'ZONE 1', 'n', gapNear(hx, -16), 1.6, 0.2, grey); wallText(b, this, 'ZONE 2', 'n', gapNear(hx, 14), 1.6, 0.2, grey); wallText(b, this, 'ZONE 3', 's', gapNear(hx, 14), 1.6, 0.2, grey); wallText(b, this, 'ZONE 4', 's', gapNear(hx, -16), 1.6, 0.2, grey);
+        // glowing pylons in the four corners
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) { nb(b, sx * (hx - 0.32), sz * (hz - 0.32), 0.5, 0.5, 6.3, W2); nb(b, sx * (hx - 0.32), sz * (hz - 0.32), 0.56, 0.56, 0.2, blue, 5.2, 0.8); nb(b, sx * (hx - 0.32), sz * (hz - 0.32), 0.56, 0.56, 0.2, blue, 2.2, 0.8); nb(b, sx * (hx - 0.32), sz * (hz - 0.32), 0.3, 0.3, 0.9, blue, 6.3, 0.9); }
+        // little cubes floating above the arena
+        for (let i = 0; i < 9; i++) { const x = -22 + b.rnd() * 20, z = -15 + b.rnd() * 30, y = 6.8 + b.rnd() * 4, q = 0.5 + b.rnd() * 0.7; nsym(b, x, z, q, q, q, i % 3 ? W : W2, y); nsym(b, x, z, q + 0.06, q + 0.06, 0.08, edge, y + q * 0.5); if (i % 2) nsym(b, x, z, q * 0.4, q * 0.4, q * 0.4, blue, y - q * 0.55, 0.8); }
+        // panel lines on the big blocks
+        nsym(b, -17.5, 10, 2.66, 2.66, 0.06, edge, 1.7); nb(b, 0, 0, 5.06, 4.06, 0.06, edge, 1.2); nsym(b, -12.5, 2, 3.06, 3.06, 0.06, edge, 1.15); nsym(b, -9.5, -15.5, 3.06, 3.06, 0.06, edge, 1.2);
+        for (const x of [-13, 13]) bunting(b, this, x, [blue, W, edge]);
+        teamSigns(b, this, 3.3, 0.5);
         clouds(b, 22, [1, 1, 1], 8, 32); clouds(b, 14, [1, 1, 1], 30, 20);
         for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4, r = 46 + b.rnd() * 14; nb(b, Math.cos(a) * r, Math.sin(a) * r, 5, 5, 2.4, W, 5 + b.rnd() * 12); }
       }

@@ -105,7 +105,7 @@
 
   // ---------- save data (works even when storage is blocked) ----------
   TR.save = {
-    data: { botWins: 0, primary: 'rifle', perk: 'armor', mode: '3v3', map: 'random', diff: 'l3', emote: 'wave', money: 0, owned: {}, secondary: 'pistol', melee: 'fists', sens: 1, muted: false },
+    data: { botWins: 0, primary: 'rifle', perk: 'armor', mode: '3v3', map: 'random', diff: 'l3', emote: 'wave', money: 0, owned: {}, secondary: 'pistol', melee: 'fists', util: 'grenade', sens: 1, muted: false },
     load() {
       try {
         const s = window.localStorage.getItem('trigger-rivals-save');
@@ -195,6 +195,13 @@
         case 'emote': [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.09, 'square', 0.13 * v, i * 0.08)); break;
         case 'laser': this.tone(1500, 620, 0.06, 'square', 0.07 * v); break;
         case 'bolt': this.tone(330, 110, 0.09, 'triangle', 0.22 * v); this.tone(900, 500, 0.03, 'square', 0.05 * v); break;
+        case 'flame': this.noise(0.1, 0.2 * v, 900); break;
+        case 'rail': this.tone(1900, 160, 0.28, 'square', 0.13 * v); this.noise(0.22, 0.5 * v, 2600); this.tone(90, 40, 0.3, 'sawtooth', 0.2 * v); break;
+        case 'saw': this.tone(110, 82, 0.08, 'square', 0.1 * v); this.noise(0.06, 0.16 * v, 1400); break;
+        case 'glass': this.noise(0.16, 0.5 * v, 5200, 'highpass'); this.tone(2300, 900, 0.12, 'triangle', 0.1 * v); break;
+        case 'fizz': this.noise(0.6, 0.35 * v, 3600); this.tone(240, 120, 0.3, 'triangle', 0.08 * v); break;
+        case 'freeze': this.tone(1500, 380, 0.3, 'triangle', 0.2 * v); this.noise(0.3, 0.4 * v, 5200, 'highpass'); break;
+        case 'flash': this.tone(2600, 2400, 0.5, 'triangle', 0.16 * v); this.noise(0.2, 0.7 * v, 2800); break;
         case 'empty': this.tone(900, 700, 0.03, 'square', 0.06 * v); break;
         case 'win': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.18, 'triangle', 0.22 * v, i * 0.12)); break;
         case 'lose': [440, 370, 311, 247].forEach((f, i) => this.tone(f, f, 0.2, 'triangle', 0.2 * v, i * 0.14)); break;

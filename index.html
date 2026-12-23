@@ -50,10 +50,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .tile.on{border-color:var(--gold);background:linear-gradient(#a58a26,#3b3212)}
 .tile img{position:absolute;left:4%;top:4px;width:92%;height:66px;object-fit:contain}
 .tile b{position:absolute;left:0;right:0;bottom:15px;font-size:16px;font-weight:900;text-shadow:0 2px 0 #000,0 0 6px #000}
-#loadout .panel{width:980px;text-align:center;padding:10px 22px}
-#loadout .big{font-size:30px}
+#loadout .panel{width:1120px;text-align:center;padding:8px 20px}
+#loadout .big{font-size:26px;margin:0}
 .locode.hidden{display:none}
-.g4{grid-template-columns:repeat(4,1fr)} .g6{grid-template-columns:repeat(6,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)} .g6{grid-template-columns:repeat(6,1fr)} .g8{grid-template-columns:repeat(8,1fr)}
 .tile .emo{position:absolute;left:0;right:0;top:6px;font-size:34px;line-height:1.2;text-align:center}
 .tile.locked .emo{opacity:.55}
 .tile.locked{background:linear-gradient(#3a3f52,#15182a)} .tile.locked img{opacity:.55}
@@ -63,8 +63,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .lotip.warn{color:var(--gold);opacity:1}
 .locode{margin-top:12px;display:flex;gap:8px;justify-content:center} .locode input{width:150px;background:#1a2036;border:2px solid #2f3960;border-radius:9px;color:#fff;font:inherit;font-size:13px;padding:5px 10px} .locode button{background:#2a3350;border-radius:9px;font-size:12px;font-weight:800;padding:5px 12px}
 #cash{left:16px;bottom:74px;zoom:var(--s);background:rgba(10,14,26,.72);border-radius:10px;padding:4px 12px;font-size:18px;font-weight:900;color:var(--gold)}
-#loadout h2{font-size:11px;letter-spacing:2px;opacity:.7;margin:5px 0 3px;text-transform:uppercase;text-align:left}
-#loadout .tile{height:64px} #loadout .tile img{height:34px;top:3px} #loadout .tile b{font-size:12px;bottom:13px} #loadout .tile small{font-size:9px;bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px} #loadout .tile .emo{font-size:22px;top:2px} #loadout .tile .price{font-size:11px;top:3px;right:3px;padding:0 5px}
+#loadout h2{font-size:11px;letter-spacing:2px;opacity:.8;margin:4px 0 2px;text-transform:uppercase;text-align:left} #loadout h2 i{font-style:normal;opacity:.65;letter-spacing:.5px;text-transform:none;margin-left:8px} #loadout .grid{gap:5px}
+#loadout .tile{height:52px;border-width:2px;border-radius:9px} #loadout .tile img{height:25px;top:2px} #loadout .lotip{margin-top:6px;font-size:14px} #loadout .row{margin-top:8px} #loadout .lomoney{font-size:17px;margin-top:0} #loadout .tile b{font-size:11px;bottom:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px} #loadout .tile small{font-size:9px;bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px} #loadout .tile .emo{font-size:22px;top:2px} #loadout .tile .price{font-size:11px;top:3px;right:3px;padding:0 5px}
 .lotip{font-size:15px;font-weight:600;opacity:.8;margin-top:14px}
 .tile small{position:absolute;left:0;right:0;bottom:3px;font-size:10px;font-weight:700;opacity:.8}
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -297,10 +297,11 @@ body.hubcur,body.hubcur *{cursor:default} body.hubcur #hubBar button{cursor:poin
   <div class="panel">
     <h1 class="big" id="loTitle">LOADOUT</h1>
     <div class="lomoney">Money: <b id="loMoney">$0</b></div>
-    <h2>Primary</h2><div class="grid g6" id="loPrimary"></div>
-    <h2>Secondary and grenade</h2><div class="grid g6" id="loOther"></div>
-    <h2>Melee</h2><div class="grid g6" id="loMelee"></div>
-    <h2>Emotes: buy with money, press B to play</h2><div class="grid g6" id="loEmote"></div>
+    <h2>Primary <i>key 1</i></h2><div class="grid g8" id="loPrimary"></div>
+    <h2>Secondary <i>key 2</i></h2><div class="grid g8" id="loOther"></div>
+    <h2>Melee <i>key 3</i></h2><div class="grid g8" id="loMelee"></div>
+    <h2>Explosive utilities <i>key 4: hold click to wind up, let go to throw</i></h2><div class="grid g8" id="loUtil"></div>
+    <h2>Emotes <i>buy with money, press B to play</i></h2><div class="grid g8" id="loEmote"></div>
     <div class="lotip" id="loTip"></div>
     <div class="row"><button class="btn" id="btnLoDone">DONE</button></div>
     <div class="locode" id="loCodeRow"><input id="loCode" type="text" maxlength="20" placeholder="Code" autocomplete="off"><button id="btnCode">USE CODE</button></div>
@@ -311,10 +312,10 @@ body.hubcur,body.hubcur *{cursor:default} body.hubcur #hubBar button{cursor:poin
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798010215"></script>
-<script src="js/render.js?v=1798010215"></script>
-<script src="js/maps.js?v=1798010215"></script>
-<script src="js/entities.js?v=1798010215"></script>
-<script src="js/game.js?v=1798010215"></script>
+<script src="js/core.js?v=1798014220"></script>
+<script src="js/render.js?v=1798014220"></script>
+<script src="js/maps.js?v=1798014220"></script>
+<script src="js/entities.js?v=1798014220"></script>
+<script src="js/game.js?v=1798014220"></script>
 </body>
 </html>
