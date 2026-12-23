@@ -1,0 +1,820 @@
+// Trigger Rivals - guns, loadouts, characters, bots and effects
+(function () {
+  'use strict';
+  const TR = window.TR, M = TR.M, I = TR.input, A = TR.audio;
+  const World = TR.World, Nav = TR.Nav;
+
+  TR.TEAM_COL = [[0.24, 0.55, 1.0], [1.0, 0.33, 0.28]];
+  TR.TEAM_NAME = ['BLUE', 'RED'];
+  TR.BASE_FOV = 1.31; // about 75 degrees
+  TR.RESPAWN_TIME = 5;
+
+  TR.WEAPONS = {
+    rifle: { name: 'Vector AR', slot: 'primary', dmg: 20, rate: 9, mag: 30, reload: 1, spread: 0.014, adsMul: 0.35, auto: true, range: 110, pellets: 1, zoom: 1.3, head: 1.5, kick: 0.012, snd: 'rifle', far: [28, 70], best: 20, kind: 'Assault', tip: 'Steady all-rounder' },
+    shotgun: { name: 'Boomstick', slot: 'primary', dmg: 11, rate: 1.25, mag: 6, reload: 1, spread: 0.075, adsMul: 0.8, auto: false, range: 45, pellets: 9, zoom: 1.15, head: 1.2, kick: 0.05, snd: 'shotgun', far: [8, 26], best: 6, kind: 'Shotgun', tip: 'Huge damage at close range' },
+    sniper: { name: 'Longshot', slot: 'primary', dmg: 90, rate: 0.85, mag: 5, reload: 1, spread: 0.035, adsMul: 0.01, auto: false, range: 160, pellets: 1, zoom: 3.4, head: 2, kick: 0.06, snd: 'sniper', far: [200, 300], best: 32, move: 0.95, scope: true, kind: 'Sniper', tip: 'Press E to scope in' },
+    pistol: { name: 'Sidekick', slot: 'secondary', dmg: 24, rate: 5.5, mag: 12, reload: 1, spread: 0.016, adsMul: 0.5, auto: false, range: 80, pellets: 1, zoom: 1.2, head: 1.5, kick: 0.016, snd: 'pistol', far: [18, 50], best: 12, kind: 'Pistol', tip: 'Quick backup gun' },
+    smg: { name: 'Buzz SMG', slot: 'primary', dmg: 13, rate: 14, mag: 36, reload: 1, spread: 0.032, adsMul: 0.5, auto: true, range: 80, pellets: 1, zoom: 1.2, head: 1.4, kick: 0.008, snd: 'smg', far: [12, 40], best: 11, move: 1.06, kind: 'SMG', tip: 'Fast fire, best up close' },
+    burst: { name: 'Triple Tap', slot: 'primary', burst: 3, dmg: 24, rate: 15, mag: 30, reload: 1, spread: 0.012, adsMul: 0.3, auto: false, range: 120, pellets: 1, zoom: 1.4, head: 1.6, kick: 0.01, snd: 'rifle', far: [34, 80], best: 24, kind: 'Burst rifle', tip: 'Three quick shots per click' },
+    lmg: { name: 'Heavy Hail', slot: 'primary', dmg: 17, rate: 11, mag: 80, reload: 1, spread: 0.03, adsMul: 0.45, auto: true, range: 110, pellets: 1, zoom: 1.25, head: 1.4, kick: 0.01, snd: 'rifle', far: [26, 70], best: 18, move: 0.88, kind: 'Machine gun', tip: 'Huge magazine, slow to carry and reload' },
+    rpg: { name: 'Sky Hammer', slot: 'primary', proj: 'rocket', speed: 36, blast: 6.5, dmg: 135, rate: 1, mag: 1, reload: 1, spread: 0, adsMul: 1, auto: false, range: 120, pellets: 1, zoom: 1.2, head: 1, kick: 0.07, snd: 'rocket', far: [200, 300], best: 22, move: 0.92, kind: 'Rocket launcher', tip: 'One big rocket. Explodes where it lands' },
+    launcher: { name: 'Thumper', slot: 'primary', proj: 'lob', speed: 27, blast: 5, dmg: 95, rate: 1.5, mag: 4, reload: 1, spread: 0, adsMul: 1, auto: false, range: 80, pellets: 1, zoom: 1.15, head: 1, kick: 0.05, snd: 'thump', far: [200, 300], best: 16, kind: 'Grenade launcher', tip: 'Lobs four grenades that burst on impact' },
+    revolver: { name: 'Big Iron', slot: 'secondary', dmg: 52, rate: 1.9, mag: 6, reload: 1, spread: 0.01, adsMul: 0.4, auto: false, range: 100, pellets: 1, zoom: 1.3, head: 1.6, kick: 0.045, snd: 'revolver', far: [25, 60], best: 16, kind: 'Revolver', tip: 'Slow but hits hard' },
+    uzi: { name: 'Pocket Storm', slot: 'secondary', dmg: 10, rate: 16, mag: 28, reload: 1, spread: 0.042, adsMul: 0.6, auto: true, range: 60, pellets: 1, zoom: 1.15, head: 1.3, kick: 0.007, snd: 'smg', far: [9, 30], best: 8, kind: 'Machine pistol', tip: 'Sprays bullets, wild past close range' },
+    bat: { name: 'Slugger', slot: 'melee', melee: true, dmg: 50, rate: 1.7, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 3.0, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'punch', far: [9, 9], best: 1.5, kind: 'Bat', tip: 'Slow swing, long reach' },
+    katana: { name: 'Long Edge', slot: 'melee', melee: true, reflect: true, dmg: 85, rate: 2.2, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 3.2, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, kind: 'Katana', tip: 'Big damage. E reflects gun shots for 5 seconds' },
+    fists: { name: 'Bare hands', slot: 'melee', melee: true, doubleJump: true, dmg: 34, rate: 2.6, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 2.5, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'punch', far: [9, 9], best: 1.5, kind: 'Fists', tip: 'Punch up close. Lets you double jump' },
+    balisong: { name: 'Butterfly knife', slot: 'melee', melee: true, fx: true, backstab: true, dmg: 40, rate: 3.4, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 2.7, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, move: 1.12, kind: 'Balisong', tip: 'Click: 40. E: backstab knockout, 1 second reload' },
+    heavyrifle: { name: 'Bruiser AR', slot: 'primary', dmg: 27, rate: 6.5, mag: 25, reload: 1, spread: 0.02, adsMul: 0.4, auto: true, range: 110, pellets: 1, zoom: 1.3, head: 1.5, kick: 0.02, snd: 'rifle', far: [30, 75], best: 20, kind: 'Heavy rifle', tip: 'Slower fire, harder hits' },
+    carbine: { name: 'Double Tap', slot: 'primary', burst: 2, dmg: 30, rate: 13, mag: 24, reload: 1, spread: 0.013, adsMul: 0.35, auto: false, range: 110, pellets: 1, zoom: 1.3, head: 1.5, kick: 0.012, snd: 'pistol', far: [26, 65], best: 18, move: 1.04, kind: 'Carbine', tip: 'Two quick shots per click' },
+    minigun: { name: 'Buzzsaw', slot: 'primary', dmg: 9, rate: 22, mag: 150, reload: 1, spread: 0.04, adsMul: 0.7, auto: true, range: 90, pellets: 1, zoom: 1.1, head: 1.2, kick: 0.004, snd: 'smg', far: [20, 55], best: 14, move: 0.8, kind: 'Minigun', tip: 'A storm of bullets. Very heavy to carry' },
+    dbarrel: { name: 'Twin Thunder', slot: 'primary', dmg: 13, rate: 3, mag: 2, reload: 1, spread: 0.1, adsMul: 0.85, auto: false, range: 35, pellets: 12, zoom: 1.1, head: 1.2, kick: 0.08, snd: 'shotgun', far: [6, 20], best: 5, kind: 'Double barrel', tip: 'Two giant blasts, then reload' },
+    autoshot: { name: 'Street Sweeper', slot: 'primary', dmg: 8, rate: 4, mag: 8, reload: 1, spread: 0.085, adsMul: 0.8, auto: true, range: 40, pellets: 7, zoom: 1.15, head: 1.2, kick: 0.035, snd: 'shotgun', far: [7, 22], best: 6, kind: 'Auto shotgun', tip: 'Hold the trigger for blast after blast' },
+    dmr: { name: 'Marksman', slot: 'primary', dmg: 48, rate: 3.2, mag: 10, reload: 1, spread: 0.02, adsMul: 0.1, auto: false, range: 150, pellets: 1, zoom: 2.2, head: 1.8, kick: 0.03, snd: 'revolver', far: [60, 120], best: 28, kind: 'Marksman rifle', tip: 'Fast, accurate single shots' },
+    heavysniper: { name: 'Wall Breaker', slot: 'primary', dmg: 150, rate: 0.55, mag: 3, reload: 1, spread: 0.04, adsMul: 0.005, auto: false, range: 180, pellets: 1, zoom: 4, head: 2, kick: 0.09, snd: 'sniper', far: [200, 300], best: 36, move: 0.88, scope: true, kind: 'Heavy sniper', tip: 'One shot knocks out most rivals. Very slow' },
+    crossbow: { name: 'Silent Bolt', slot: 'primary', dmg: 110, rate: 1, mag: 1, reload: 1, spread: 0.012, adsMul: 0.2, auto: false, range: 140, pellets: 1, zoom: 1.8, head: 1.6, kick: 0.02, snd: 'bolt', tracer: [0.95, 0.85, 0.5], far: [80, 140], best: 24, kind: 'Crossbow', tip: 'One heavy bolt at a time' },
+    laser: { name: 'Sun Beam', slot: 'primary', dmg: 8, rate: 20, mag: 60, reload: 1, spread: 0.002, adsMul: 1, auto: true, range: 120, pellets: 1, zoom: 1.4, head: 1.3, kick: 0.001, snd: 'laser', tracer: [0.4, 1, 1], far: [40, 90], best: 20, kind: 'Laser rifle', tip: 'A steady beam with no recoil' },
+    minirockets: { name: 'Hornet', slot: 'primary', proj: 'rocket', speed: 44, blast: 3.6, dmg: 60, rate: 2.5, mag: 4, reload: 1, spread: 0, adsMul: 1, auto: false, range: 120, pellets: 1, zoom: 1.2, head: 1, kick: 0.03, snd: 'rocket', far: [200, 300], best: 20, kind: 'Mini rockets', tip: 'Four small rockets, quick to fire' },
+    handcannon: { name: 'Hand Cannon', slot: 'secondary', dmg: 62, rate: 2.4, mag: 5, reload: 1, spread: 0.012, adsMul: 0.4, auto: false, range: 100, pellets: 1, zoom: 1.3, head: 1.6, kick: 0.055, snd: 'revolver', far: [24, 60], best: 15, kind: 'Hand cannon', tip: 'A pistol that hits like a rifle' },
+    dualies: { name: 'Twin Sidekicks', slot: 'secondary', dmg: 19, rate: 9.5, mag: 24, reload: 1, spread: 0.03, adsMul: 0.7, auto: true, range: 70, pellets: 1, zoom: 1.1, head: 1.4, kick: 0.012, snd: 'pistol', far: [14, 40], best: 10, kind: 'Dual pistols', tip: 'A pistol in each hand' },
+    hammer: { name: 'Big Bonk', slot: 'melee', melee: true, dmg: 115, rate: 0.95, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 3.1, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'punch', far: [9, 9], best: 1.5, move: 0.92, kind: 'Hammer', tip: 'Very slow, very heavy hit' },
+    spear: { name: 'Long Poke', slot: 'melee', melee: true, dmg: 58, rate: 1.8, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 4.3, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, kind: 'Spear', tip: 'The longest reach of all' },
+    grenade: { name: 'Boom ball', slot: 'grenade', throw: true, dmg: 120, rate: 1, mag: 1, reload: 1, spread: 0, adsMul: 1, auto: false, range: 0, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'throw', far: [9, 9], best: 9, kind: 'Grenade', tip: 'Hold click to wind up, let go to throw. The blast launches you' }
+  };
+  TR.PERKS = {
+    armor: { name: 'Armor Vest', tip: '+25 max health' },
+    runner: { name: 'Light Boots', tip: '+10% move speed' },
+    hands: { name: 'Quick Hands', tip: '30% faster reloads' },
+    medic: { name: 'Field Medic', tip: 'Health regrows sooner' }
+  };
+  // Bot levels. "see" is how far away a bot can spot you.
+  TR.DIFFS = {
+    l1: { name: 'Level 1', tip: 'Dumb bots', react: 1.6, aim: 0.2, turn: 2.4, dmg: 0.3, speed: 4.2, pause: 3.2, see: 22 },
+    l2: { name: 'Level 2', tip: 'Medium', react: 0.95, aim: 0.105, turn: 3.6, dmg: 0.42, speed: 4.9, pause: 2.0, see: 38 },
+    l3: { name: 'Level 3', tip: 'Smart', react: 0.62, aim: 0.066, turn: 5.4, dmg: 0.58, speed: 5.6, pause: 1.3, see: 55 }
+  };
+
+  // ---------- gun models ----------
+  // Each gun is a list of boxes: [x, y, z, width, height, length, colour, glow]. z runs along the barrel
+  // (negative is forward) and y is up. The same boxes draw the gun in your hands, on other players and on the loadout tiles.
+  const OL = [0.37, 0.4, 0.27], OD = [0.27, 0.3, 0.2], TN = [0.62, 0.45, 0.24], BK = [0.07, 0.07, 0.085], GM = [0.16, 0.17, 0.2], GY = [0.27, 0.28, 0.32], AC = [1, 0.82, 0.25], LN = [0.45, 0.85, 1];
+  TR.GUNS = {
+    // bullpup assault rifle: magazine behind the grip, scope on a raised mount, front grip
+    rifle: { muzzle: -0.66, hand: 0.02, boxes: [
+      [0, 0, 0.2, 0.07, 0.12, 0.46, OL], [0, -0.07, 0.36, 0.068, 0.1, 0.14, OL], [0, -0.025, 0.44, 0.072, 0.2, 0.02, BK],
+      [0, -0.15, 0.17, 0.042, 0.2, 0.085, TN], [0, -0.11, 0, 0.048, 0.14, 0.06, OL],
+      [0, -0.105, -0.115, 0.028, 0.13, 0.026, OL], [0, -0.17, -0.055, 0.028, 0.026, 0.145, OL],
+      [0, 0.005, -0.17, 0.058, 0.085, 0.3, BK], [0, 0.015, -0.44, 0.03, 0.03, 0.26, BK], [0, 0.015, -0.6, 0.042, 0.042, 0.07, BK],
+      [0, -0.1, -0.3, 0.04, 0.14, 0.046, OD], [0, 0.068, 0.08, 0.04, 0.018, 0.26, BK],
+      [0, 0.125, -0.14, 0.04, 0.04, 0.3, BK], [0, 0.085, -0.02, 0.022, 0.06, 0.03, BK], [0, 0.075, -0.26, 0.022, 0.08, 0.03, BK],
+      [0, 0.125, 0.012, 0.03, 0.03, 0.006, LN, 0.6]] },
+    // pump shotgun: barrel over a magazine tube, ribbed pump grip, short curved handle
+    shotgun: { muzzle: -0.84, hand: 0.16, boxes: [
+      [0, 0, -0.04, 0.065, 0.1, 0.3, BK], [0, 0.03, -0.5, 0.04, 0.04, 0.62, GM], [0, -0.022, -0.47, 0.04, 0.04, 0.56, BK],
+      [0, -0.03, -0.4, 0.066, 0.075, 0.24, GY], [0, -0.03, -0.33, 0.07, 0.08, 0.016, BK], [0, -0.03, -0.4, 0.07, 0.08, 0.016, BK], [0, -0.03, -0.47, 0.07, 0.08, 0.016, BK],
+      [0, 0.004, -0.7, 0.05, 0.095, 0.03, BK], [0, 0.058, -0.79, 0.012, 0.016, 0.016, AC, 0.5],
+      [0, -0.03, 0.17, 0.056, 0.085, 0.14, BK], [0, -0.095, 0.25, 0.056, 0.1, 0.09, BK], [0, -0.15, 0.3, 0.056, 0.06, 0.07, BK],
+      [0, -0.07, 0.03, 0.02, 0.014, 0.09, BK], [0, -0.055, -0.015, 0.02, 0.04, 0.014, BK]] },
+    // heavy sniper rifle: big scope, long barrel with a square muzzle brake, box magazine, bipod
+    sniper: { muzzle: -1.1, hand: 0.06, boxes: [
+      [0, 0, -0.08, 0.07, 0.1, 0.46, GM], [0, 0.02, -0.43, 0.062, 0.075, 0.24, GY],
+      [0, 0.03, -0.36, 0.066, 0.025, 0.03, BK], [0, 0.03, -0.43, 0.066, 0.025, 0.03, BK], [0, 0.03, -0.5, 0.066, 0.025, 0.03, BK],
+      [0, 0.02, -0.78, 0.03, 0.03, 0.46, BK], [0, 0.02, -1.05, 0.085, 0.05, 0.09, BK],
+      [0, 0.125, -0.08, 0.04, 0.04, 0.26, BK], [0, 0.125, -0.25, 0.058, 0.058, 0.09, BK], [0, 0.125, 0.07, 0.05, 0.05, 0.06, BK], [0, 0.16, -0.07, 0.028, 0.035, 0.03, BK],
+      [0, 0.08, -0.02, 0.025, 0.06, 0.025, BK], [0, 0.08, -0.16, 0.025, 0.06, 0.025, BK], [0, 0.125, 0.102, 0.038, 0.038, 0.006, LN, 0.6],
+      [0, -0.115, -0.1, 0.05, 0.14, 0.12, BK], [0, -0.1, 0.06, 0.045, 0.13, 0.055, BK],
+      [0, -0.005, 0.27, 0.058, 0.085, 0.24, GM], [0, -0.085, 0.3, 0.03, 0.08, 0.03, BK], [0, -0.03, 0.4, 0.066, 0.16, 0.03, BK],
+      [-0.055, -0.12, -0.5, 0.018, 0.22, 0.018, BK], [0.055, -0.12, -0.5, 0.018, 0.22, 0.018, BK],
+      [-0.055, -0.235, -0.5, 0.03, 0.018, 0.05, BK], [0.055, -0.235, -0.5, 0.03, 0.018, 0.05, BK]] },
+    // full-size pistol: long slide, straight grip with panels, hammer at the back
+    pistol: { muzzle: -0.28, hand: 0.04, boxes: [
+      [0, 0.02, -0.1, 0.045, 0.055, 0.3, BK], [0, 0.02, 0.008, 0.048, 0.04, 0.012, GY], [0, 0.02, 0.03, 0.048, 0.04, 0.012, GY],
+      [0, -0.022, -0.085, 0.04, 0.032, 0.25, GM], [0, -0.115, 0.035, 0.044, 0.17, 0.08, BK], [0, -0.115, 0.035, 0.05, 0.12, 0.055, GY],
+      [0, -0.075, -0.045, 0.02, 0.012, 0.085, GM], [0, -0.055, -0.085, 0.02, 0.05, 0.012, GM],
+      [0, 0.03, 0.065, 0.014, 0.04, 0.022, GM], [0, -0.035, 0.085, 0.03, 0.018, 0.05, GM],
+      [0, 0.055, -0.235, 0.012, 0.016, 0.02, AC, 0.5], [0, 0.055, 0.03, 0.03, 0.016, 0.016, BK], [0, -0.205, 0.04, 0.046, 0.014, 0.085, GM]] }
+  };
+  const SK = [0.96, 0.8, 0.64], BL = [0.24, 0.55, 1], SV = [0.78, 0.8, 0.86], GR = [0.22, 0.42, 0.2];
+  // two raised fists (the model includes both arms, so no extra hand is drawn)
+  TR.GUNS.fists = { muzzle: -0.3, hand: 0, noHand: true, boxes: [
+    [0, -0.02, -0.14, 0.1, 0.1, 0.12, SK], [0.01, -0.08, 0.16, 0.11, 0.11, 0.5, BL],
+    [-0.46, -0.02, -0.14, 0.1, 0.1, 0.12, SK], [-0.47, -0.08, 0.16, 0.11, 0.11, 0.5, BL]] };
+  // Butterfly knife, modelled on a real one: a long blade whose belly sweeps up to the point, a bright ground edge
+  // and a dark fuller, then two skeleton handles (black, drilled with holes) on pivot pins, closed by a latch at the end.
+  const STEEL = [0.7, 0.76, 0.88], EDGE = [0.93, 0.95, 1.0], DARKST = [0.34, 0.38, 0.48];
+  TR.GUNS.balisong = { muzzle: -0.38, hand: 0.07, pose: [0.28, 1.12, -0.02, -0.03, 1.7], boxes: [
+    // blade, base to tip
+    [0, 0.0, -0.03, 0.012, 0.036, 0.06, DARKST],
+    [0, -0.002, -0.095, 0.01, 0.05, 0.07, STEEL], [0, 0.002, -0.165, 0.01, 0.052, 0.07, STEEL], [0, 0.011, -0.228, 0.01, 0.046, 0.056, STEEL],
+    [0, 0.023, -0.28, 0.01, 0.036, 0.048, STEEL], [0, 0.036, -0.322, 0.01, 0.025, 0.036, STEEL], [0, 0.047, -0.352, 0.01, 0.014, 0.026, STEEL],
+    // ground cutting edge along the belly
+    [0, -0.024, -0.095, 0.006, 0.008, 0.07, EDGE], [0, -0.021, -0.165, 0.006, 0.008, 0.07, EDGE], [0, -0.009, -0.228, 0.006, 0.008, 0.056, EDGE],
+    [0, 0.007, -0.28, 0.006, 0.008, 0.048, EDGE], [0, 0.025, -0.322, 0.006, 0.008, 0.036, EDGE],
+    // fuller (the groove along the blade)
+    [0, 0.008, -0.13, 0.012, 0.007, 0.13, DARKST], [0, 0.018, -0.225, 0.012, 0.006, 0.05, DARKST],
+    // two handles with a slit between them
+    [0, 0.015, 0.1, 0.026, 0.022, 0.2, BK], [0, -0.015, 0.1, 0.026, 0.022, 0.2, BK], [0, 0, 0.1, 0.012, 0.008, 0.19, DARKST],
+    // drilled holes
+    [0, 0.015, 0.045, 0.028, 0.01, 0.016, GY], [0, 0.015, 0.085, 0.028, 0.01, 0.016, GY], [0, 0.015, 0.125, 0.028, 0.01, 0.016, GY], [0, 0.015, 0.165, 0.028, 0.01, 0.016, GY],
+    [0, -0.015, 0.045, 0.028, 0.01, 0.016, GY], [0, -0.015, 0.085, 0.028, 0.01, 0.016, GY], [0, -0.015, 0.125, 0.028, 0.01, 0.016, GY], [0, -0.015, 0.165, 0.028, 0.01, 0.016, GY],
+    // pivot pins and latch
+    [0, 0.015, 0.008, 0.032, 0.013, 0.013, SV], [0, -0.015, 0.008, 0.032, 0.013, 0.013, SV], [0, 0, 0.207, 0.022, 0.03, 0.014, SV]] };
+  // round green grenade with a cap and safety lever
+  TR.GUNS.grenade = { muzzle: -0.1, hand: 0.0, boxes: [
+    [0, 0.0, -0.06, 0.1, 0.12, 0.1, GR], [0, 0.0, -0.06, 0.106, 0.03, 0.106, AC, 0.3],
+    [0, 0.075, -0.06, 0.05, 0.035, 0.05, GM], [0.035, 0.05, -0.06, 0.02, 0.1, 0.035, GY], [-0.035, 0.105, -0.06, 0.04, 0.04, 0.012, SV]] };
+  const WD = [0.52, 0.34, 0.18];
+  TR.GUNS.smg = { muzzle: -0.4, hand: 0.06, boxes: [
+    [0, 0, -0.06, 0.065, 0.09, 0.34, GM], [0, 0.01, -0.3, 0.035, 0.035, 0.16, BK], [0, -0.14, -0.08, 0.04, 0.2, 0.06, BK],
+    [0, -0.1, 0.06, 0.045, 0.13, 0.055, BK], [0, 0.02, 0.22, 0.02, 0.02, 0.22, GY], [0, -0.02, 0.33, 0.03, 0.11, 0.02, GY],
+    [0, 0.06, -0.05, 0.02, 0.03, 0.12, BK], [0, 0.06, -0.2, 0.012, 0.02, 0.016, AC, 0.5]] };
+  TR.GUNS.burst = { muzzle: -0.66, hand: 0.06, boxes: [
+    [0, 0, -0.08, 0.062, 0.09, 0.42, GY], [0, 0, -0.36, 0.058, 0.07, 0.2, BK], [0, 0.01, -0.54, 0.028, 0.028, 0.18, BK],
+    [0, -0.13, -0.1, 0.04, 0.18, 0.07, BK], [0, -0.1, 0.06, 0.045, 0.13, 0.055, BK], [0, -0.01, 0.26, 0.05, 0.08, 0.26, GY], [0, -0.03, 0.4, 0.056, 0.14, 0.025, BK],
+    [0, 0.07, -0.1, 0.022, 0.035, 0.22, BK], [0, 0, -0.08, 0.066, 0.015, 0.3, LN, 0.3]] };
+  TR.GUNS.lmg = { muzzle: -0.78, hand: 0.1, boxes: [
+    [0, 0, -0.05, 0.08, 0.12, 0.5, GM], [0, 0.02, -0.52, 0.04, 0.04, 0.46, BK], [0, 0.02, -0.4, 0.06, 0.06, 0.2, GY],
+    [0, -0.13, -0.1, 0.12, 0.14, 0.14, OD], [0.066, -0.03, -0.1, 0.03, 0.03, 0.08, AC, 0.2], [0, 0.09, -0.1, 0.02, 0.03, 0.16, BK],
+    [0, -0.11, 0.1, 0.045, 0.13, 0.055, BK], [0, -0.01, 0.32, 0.06, 0.1, 0.24, BK], [0, -0.04, -0.6, 0.05, 0.02, 0.16, BK]] };
+  // rocket launcher: long tube with a fat rocket in the front
+  TR.GUNS.rpg = { muzzle: -0.88, hand: 0.0, boxes: [
+    [0, 0.02, -0.1, 0.07, 0.07, 0.8, OD], [0, 0.02, 0.1, 0.078, 0.078, 0.2, WD], [0, 0.02, 0.33, 0.1, 0.1, 0.08, GM], [0, 0.02, -0.5, 0.086, 0.086, 0.04, GM],
+    [0, 0.02, -0.6, 0.11, 0.11, 0.16, GR], [0, 0.02, -0.74, 0.07, 0.07, 0.12, GR], [0, 0.02, -0.83, 0.035, 0.035, 0.06, GR],
+    [0, -0.09, -0.02, 0.045, 0.14, 0.055, WD], [0, -0.085, -0.25, 0.04, 0.12, 0.05, WD], [0, 0.09, -0.15, 0.02, 0.07, 0.03, BK]] };
+  // grenade launcher: short fat barrel with a round drum
+  TR.GUNS.launcher = { muzzle: -0.56, hand: 0.1, boxes: [
+    [0, 0.02, -0.32, 0.1, 0.1, 0.4, GM], [0, 0.02, -0.52, 0.115, 0.115, 0.04, BK], [0, -0.01, -0.04, 0.15, 0.15, 0.16, GY], [0, -0.01, -0.04, 0.156, 0.04, 0.166, AC, 0.3],
+    [0, 0, 0.1, 0.07, 0.1, 0.16, GM], [0, -0.01, 0.3, 0.05, 0.07, 0.26, BK], [0, -0.03, 0.43, 0.06, 0.14, 0.03, BK],
+    [0, -0.11, 0.1, 0.045, 0.13, 0.055, BK], [0, -0.1, -0.22, 0.04, 0.12, 0.05, BK], [0, 0.1, -0.1, 0.02, 0.06, 0.02, BK]] };
+  TR.GUNS.revolver = { muzzle: -0.35, hand: 0.06, boxes: [
+    [0, 0.02, -0.2, 0.035, 0.045, 0.26, SV], [0, 0, -0.03, 0.075, 0.075, 0.09, GM], [0, 0, 0, 0.04, 0.06, 0.2, SV],
+    [0, -0.1, 0.07, 0.045, 0.14, 0.065, WD], [0, 0.045, 0.09, 0.014, 0.03, 0.02, GM], [0, 0.052, -0.31, 0.012, 0.018, 0.018, AC, 0.5]] };
+  TR.GUNS.uzi = { muzzle: -0.28, hand: 0.02, boxes: [
+    [0, 0, -0.06, 0.06, 0.09, 0.26, BK], [0, 0, -0.22, 0.03, 0.03, 0.08, GM], [0, -0.14, 0, 0.045, 0.24, 0.06, BK],
+    [0, 0.055, -0.06, 0.02, 0.02, 0.2, GM], [0, 0.07, -0.16, 0.012, 0.016, 0.016, AC, 0.5]] };
+  TR.GUNS.bat = { muzzle: -0.5, hand: 0.1, pose: [0.55, 0.3, 0, 0], boxes: [
+    [0, -0.02, 0.08, 0.03, 0.03, 0.24, WD], [0, -0.02, -0.22, 0.05, 0.05, 0.4, WD], [0, -0.02, -0.45, 0.058, 0.058, 0.08, WD],
+    [0, -0.02, 0.12, 0.034, 0.034, 0.1, BK], [0, -0.02, 0.21, 0.045, 0.045, 0.03, WD]] };
+  TR.GUNS.katana = { muzzle: -0.84, hand: 0.1, pose: [0.5, 0.35, 0, 0], boxes: [
+    [0, -0.01, 0.1, 0.028, 0.035, 0.22, BK], [0, -0.01, 0.06, 0.03, 0.037, 0.02, AC, 0.3], [0, -0.01, 0.14, 0.03, 0.037, 0.02, AC, 0.3],
+    [0, -0.01, -0.02, 0.07, 0.07, 0.015, AC, 0.3], [0, -0.01, -0.4, 0.01, 0.04, 0.74, SV], [0, -0.02, -0.8, 0.01, 0.025, 0.08, SV]] };
+  // ---- more weapons ----
+  const RD = [1, 0.32, 0.22];
+  // heavy rifle: wooden furniture and a long curved magazine
+  TR.GUNS.heavyrifle = { muzzle: -0.72, hand: 0.06, boxes: [
+    [0, 0, -0.08, 0.065, 0.1, 0.44, GM], [0, 0.005, -0.4, 0.052, 0.065, 0.22, WD], [0, 0.02, -0.6, 0.028, 0.028, 0.2, BK], [0, 0.02, -0.69, 0.04, 0.04, 0.045, BK],
+    [0, 0.058, -0.45, 0.02, 0.02, 0.3, BK], [0, -0.14, -0.1, 0.042, 0.2, 0.08, TN], [0, -0.235, -0.135, 0.042, 0.09, 0.07, TN],
+    [0, -0.1, 0.07, 0.045, 0.13, 0.055, WD], [0, -0.01, 0.28, 0.05, 0.08, 0.26, WD], [0, -0.04, 0.42, 0.056, 0.13, 0.025, BK],
+    [0, 0.075, -0.02, 0.016, 0.03, 0.02, BK], [0, 0.07, -0.62, 0.012, 0.045, 0.014, BK]] };
+  // short carbine with a red dot sight and a wire stock
+  TR.GUNS.carbine = { muzzle: -0.56, hand: 0.06, boxes: [
+    [0, 0, -0.08, 0.062, 0.09, 0.38, BK], [0, 0, -0.32, 0.056, 0.066, 0.16, GY], [0, 0.01, -0.46, 0.028, 0.028, 0.16, BK],
+    [0, -0.13, -0.1, 0.04, 0.18, 0.065, GY], [0, -0.1, 0.06, 0.045, 0.13, 0.055, BK], [0, 0.0, 0.22, 0.025, 0.025, 0.22, GY], [0, -0.03, 0.33, 0.04, 0.12, 0.022, BK],
+    [0, 0.08, -0.1, 0.03, 0.045, 0.07, BK], [0, 0.085, -0.064, 0.02, 0.02, 0.006, RD, 0.8], [0, 0, -0.08, 0.066, 0.014, 0.26, AC, 0.3]] };
+  // minigun: four barrels held by rings, an ammo box underneath and a carry handle
+  TR.GUNS.minigun = { muzzle: -0.8, hand: 0.14, boxes: [
+    [-0.028, 0.03, -0.5, 0.024, 0.024, 0.56, GY], [0.028, 0.03, -0.5, 0.024, 0.024, 0.56, GY], [-0.028, -0.026, -0.5, 0.024, 0.024, 0.56, GY], [0.028, -0.026, -0.5, 0.024, 0.024, 0.56, GY],
+    [0, 0.002, -0.3, 0.1, 0.1, 0.03, BK], [0, 0.002, -0.6, 0.1, 0.1, 0.03, BK], [0, 0.002, -0.77, 0.09, 0.09, 0.03, BK],
+    [0, 0, -0.02, 0.12, 0.13, 0.36, GM], [0, 0.1, -0.05, 0.02, 0.03, 0.2, BK], [0, 0.08, 0.04, 0.02, 0.04, 0.02, BK], [0, 0.08, -0.14, 0.02, 0.04, 0.02, BK],
+    [0, -0.14, -0.02, 0.13, 0.15, 0.2, OD], [0.07, -0.03, -0.02, 0.03, 0.03, 0.1, AC, 0.2],
+    [0, -0.08, 0.22, 0.045, 0.14, 0.055, BK], [0, 0, 0.2, 0.08, 0.08, 0.1, BK]] };
+  // double-barrel shotgun: two barrels side by side on a wooden stock
+  TR.GUNS.dbarrel = { muzzle: -0.72, hand: 0.14, boxes: [
+    [-0.022, 0.02, -0.4, 0.04, 0.04, 0.6, GM], [0.022, 0.02, -0.4, 0.04, 0.04, 0.6, GM], [0, 0.045, -0.4, 0.012, 0.01, 0.56, BK],
+    [0, 0, -0.04, 0.09, 0.09, 0.16, GY], [0, -0.03, -0.35, 0.08, 0.05, 0.24, WD],
+    [0, -0.03, 0.16, 0.056, 0.085, 0.16, WD], [0, -0.09, 0.27, 0.056, 0.1, 0.1, WD], [0, -0.13, 0.36, 0.056, 0.1, 0.06, WD],
+    [0, -0.065, 0.02, 0.02, 0.014, 0.08, BK], [0, 0.055, -0.68, 0.012, 0.014, 0.014, AC, 0.5]] };
+  // automatic shotgun with a drum
+  TR.GUNS.autoshot = { muzzle: -0.78, hand: 0.14, boxes: [
+    [0, 0, -0.04, 0.07, 0.11, 0.34, GM], [0, 0.03, -0.48, 0.045, 0.045, 0.56, BK], [0, -0.025, -0.42, 0.04, 0.04, 0.44, GY], [0, -0.005, -0.36, 0.066, 0.09, 0.2, BK],
+    [0, -0.13, -0.06, 0.13, 0.14, 0.13, GY], [0, -0.13, -0.06, 0.136, 0.04, 0.136, AC, 0.3],
+    [0, -0.1, 0.1, 0.045, 0.13, 0.055, BK], [0, -0.01, 0.3, 0.05, 0.08, 0.26, BK], [0, -0.04, 0.44, 0.056, 0.13, 0.025, BK], [0, 0.065, -0.72, 0.012, 0.02, 0.014, AC, 0.5]] };
+  // marksman rifle: wooden body, medium scope
+  TR.GUNS.dmr = { muzzle: -0.9, hand: 0.06, boxes: [
+    [0, 0, -0.08, 0.064, 0.095, 0.46, TN], [0, 0.01, -0.42, 0.05, 0.06, 0.26, TN], [0, 0.015, -0.7, 0.026, 0.026, 0.34, BK], [0, 0.015, -0.87, 0.04, 0.04, 0.06, BK],
+    [0, 0.11, -0.1, 0.045, 0.045, 0.3, BK], [0, 0.11, -0.27, 0.055, 0.055, 0.05, BK], [0, 0.11, 0.06, 0.05, 0.05, 0.04, BK],
+    [0, 0.07, -0.02, 0.022, 0.05, 0.025, BK], [0, 0.07, -0.18, 0.022, 0.05, 0.025, BK], [0, 0.11, 0.083, 0.034, 0.034, 0.006, LN, 0.6],
+    [0, -0.11, -0.1, 0.045, 0.13, 0.09, BK], [0, -0.1, 0.07, 0.045, 0.13, 0.055, BK], [0, -0.01, 0.28, 0.05, 0.085, 0.26, TN], [0, -0.035, 0.42, 0.058, 0.14, 0.025, BK]] };
+  // heavy sniper: thick barrel, huge muzzle brake, big scope, bipod
+  TR.GUNS.heavysniper = { muzzle: -1.25, hand: 0.06, boxes: [
+    [0, 0, -0.08, 0.08, 0.11, 0.5, OD], [0, 0.02, -0.45, 0.066, 0.08, 0.26, GM], [0, 0.02, -0.86, 0.036, 0.036, 0.58, BK], [0, 0.02, -1.19, 0.1, 0.06, 0.11, BK],
+    [0, 0.135, -0.08, 0.048, 0.048, 0.32, BK], [0, 0.135, -0.27, 0.066, 0.066, 0.1, BK], [0, 0.135, 0.09, 0.056, 0.056, 0.06, BK],
+    [0, 0.085, -0.02, 0.025, 0.06, 0.025, BK], [0, 0.085, -0.18, 0.025, 0.06, 0.025, BK], [0, 0.135, 0.122, 0.044, 0.044, 0.006, LN, 0.6],
+    [0, -0.13, -0.1, 0.056, 0.16, 0.14, BK], [0, -0.1, 0.07, 0.045, 0.13, 0.055, BK], [0, -0.005, 0.3, 0.06, 0.09, 0.28, OD], [0, -0.03, 0.45, 0.07, 0.17, 0.03, BK],
+    [-0.06, -0.13, -0.6, 0.018, 0.24, 0.018, BK], [0.06, -0.13, -0.6, 0.018, 0.24, 0.018, BK]] };
+  // crossbow: wooden rail, two limbs with a string, a golden bolt on top
+  TR.GUNS.crossbow = { muzzle: -0.6, hand: 0.08, boxes: [
+    [0, 0, -0.05, 0.05, 0.06, 0.7, WD], [-0.13, 0, -0.36, 0.2, 0.03, 0.04, BK], [0.13, 0, -0.36, 0.2, 0.03, 0.04, BK],
+    [-0.24, 0, -0.32, 0.03, 0.03, 0.08, BK], [0.24, 0, -0.32, 0.03, 0.03, 0.08, BK], [0, 0.005, -0.2, 0.46, 0.008, 0.008, SV],
+    [0, 0.04, -0.32, 0.014, 0.014, 0.5, AC, 0.2], [0, 0.04, -0.58, 0.03, 0.03, 0.05, SV],
+    [0, -0.1, 0.08, 0.045, 0.13, 0.055, BK], [0, -0.02, 0.33, 0.05, 0.1, 0.1, WD], [0, 0.09, -0.02, 0.035, 0.035, 0.16, BK], [0, 0.06, -0.02, 0.02, 0.03, 0.03, BK]] };
+  // laser rifle: silver shell with glowing strips, emitter rings and an energy cell
+  TR.GUNS.laser = { muzzle: -0.62, hand: 0.06, boxes: [
+    [0, 0, -0.08, 0.07, 0.11, 0.44, SV], [0, 0, -0.4, 0.06, 0.07, 0.2, GM], [0, 0, -0.52, 0.08, 0.08, 0.03, LN, 0.8], [0, 0, -0.57, 0.05, 0.05, 0.08, GM], [0, 0, -0.615, 0.03, 0.03, 0.02, LN, 1],
+    [0, -0.11, -0.08, 0.05, 0.12, 0.12, LN, 0.6], [0, 0, -0.1, 0.074, 0.016, 0.36, LN, 0.5],
+    [0, -0.1, 0.08, 0.045, 0.13, 0.055, BK], [0, -0.01, 0.28, 0.05, 0.07, 0.24, SV], [0, -0.03, 0.41, 0.056, 0.13, 0.025, GM], [0, 0.07, -0.1, 0.02, 0.03, 0.24, GM]] };
+  // mini rocket pod: four tubes with red rocket tips
+  TR.GUNS.minirockets = { muzzle: -0.56, hand: 0.02, boxes: [
+    [-0.04, 0.05, -0.2, 0.07, 0.07, 0.6, GM], [0.04, 0.05, -0.2, 0.07, 0.07, 0.6, GM], [-0.04, -0.03, -0.2, 0.07, 0.07, 0.6, GM], [0.04, -0.03, -0.2, 0.07, 0.07, 0.6, GM],
+    [-0.04, 0.05, -0.52, 0.04, 0.04, 0.06, RD, 0.4], [0.04, 0.05, -0.52, 0.04, 0.04, 0.06, RD, 0.4], [-0.04, -0.03, -0.52, 0.04, 0.04, 0.06, RD, 0.4], [0.04, -0.03, -0.52, 0.04, 0.04, 0.06, RD, 0.4],
+    [0, 0.01, -0.3, 0.165, 0.165, 0.04, AC, 0.3], [0, -0.13, 0.02, 0.045, 0.14, 0.055, BK], [0, 0.01, 0.14, 0.14, 0.14, 0.06, BK], [0, 0.12, -0.1, 0.02, 0.06, 0.03, BK]] };
+  // hand cannon: a big silver slide on a black grip
+  TR.GUNS.handcannon = { muzzle: -0.36, hand: 0.04, boxes: [
+    [0, 0.02, -0.13, 0.055, 0.07, 0.38, SV], [0, -0.03, -0.1, 0.048, 0.04, 0.3, GM], [0, -0.125, 0.04, 0.05, 0.18, 0.085, BK],
+    [0, -0.08, -0.05, 0.02, 0.012, 0.09, GM], [0, -0.06, -0.09, 0.02, 0.05, 0.012, GM],
+    [0, 0.062, -0.3, 0.012, 0.016, 0.02, AC, 0.5], [0, 0.062, 0.04, 0.03, 0.016, 0.016, BK], [0, -0.22, 0.045, 0.052, 0.014, 0.09, GM], [0, 0.02, -0.325, 0.06, 0.075, 0.02, GM]] };
+  // dual pistols: the same pistol twice, the second one in the left hand (its arm is part of the model)
+  TR.GUNS.dualies = { muzzle: -0.28, hand: 0.04, boxes: TR.GUNS.pistol.boxes.concat(
+    TR.GUNS.pistol.boxes.map((a) => [a[0] - 0.42].concat(a.slice(1))),
+    [[-0.408, -0.11, 0.06, 0.07, 0.1, 0.095, SK], [-0.35, -0.19, 0.34, 0.11, 0.11, 0.5, BL]]) };
+  // sledgehammer: long handle, big steel head
+  TR.GUNS.hammer = { muzzle: -0.5, hand: 0.1, pose: [0.55, 0.3, 0, 0], boxes: [
+    [0, -0.02, -0.1, 0.03, 0.03, 0.62, WD], [0, -0.02, 0.14, 0.034, 0.034, 0.12, BK], [0, -0.02, 0.22, 0.045, 0.045, 0.03, GM],
+    [0, -0.02, -0.44, 0.12, 0.2, 0.13, GM], [0, 0.085, -0.44, 0.126, 0.03, 0.136, SV], [0, -0.125, -0.44, 0.126, 0.03, 0.136, SV], [0, -0.02, -0.44, 0.126, 0.04, 0.136, AC, 0.3]] };
+  // spear: long shaft, leaf-shaped steel head, red tassel
+  TR.GUNS.spear = { muzzle: -1.1, hand: 0.2, pose: [0.3, 0.2, 0, 0], boxes: [
+    [0, -0.01, -0.3, 0.024, 0.024, 1.3, WD], [0, -0.01, 0.1, 0.028, 0.028, 0.1, BK], [0, -0.01, -0.75, 0.03, 0.03, 0.05, AC, 0.3],
+    [0, -0.01, -0.86, 0.012, 0.07, 0.14, SV], [0, -0.01, -0.97, 0.012, 0.045, 0.1, SV], [0, -0.01, -1.05, 0.012, 0.02, 0.07, SV], [0, -0.05, -0.76, 0.02, 0.06, 0.02, [0.85, 0.16, 0.18]]] };
+  // Reloading, gun by gun. i lists the boxes that move (magazine, pump, cylinder, rocket), x is an extra magazine
+  // that is only seen while it is out of the grip. Kinds: mag = magazine swap, shell = shells one by one then pump,
+  // cyl = cylinder or drum swings out, front = a new rocket is pushed in from the front.
+  const RELOADS = {
+    rifle: { t: 'mag', i: [3] }, smg: { t: 'mag', i: [2] }, burst: { t: 'mag', i: [3] }, lmg: { t: 'mag', i: [3, 4] }, sniper: { t: 'mag', i: [14] },
+    pistol: { t: 'mag', i: [12], x: [0, -0.125, 0.035, 0.036, 0.15, 0.06, GM] }, uzi: { t: 'mag', i: [], x: [0, -0.2, 0, 0.036, 0.16, 0.05, GM] },
+    shotgun: { t: 'shell', i: [3, 4, 5, 6] }, revolver: { t: 'cyl', i: [1] }, launcher: { t: 'cyl', i: [2, 3] }, rpg: { t: 'front', i: [4, 5, 6] },
+    heavyrifle: { t: 'mag', i: [5, 6] }, carbine: { t: 'mag', i: [3] }, minigun: { t: 'mag', i: [11, 12] }, dmr: { t: 'mag', i: [10] }, heavysniper: { t: 'mag', i: [10] },
+    laser: { t: 'mag', i: [5] }, autoshot: { t: 'mag', i: [4, 5] }, dbarrel: { t: 'shell', i: [4] }, crossbow: { t: 'front', i: [6, 7] }, minirockets: { t: 'front', i: [4, 5, 6, 7] },
+    handcannon: { t: 'mag', i: [7], x: [0, -0.135, 0.04, 0.04, 0.16, 0.065, GM] }, dualies: { t: 'mag', i: [12, 25] }
+  };
+  for (const id in RELOADS) TR.GUNS[id].rl = RELOADS[id];
+  // Sounds along the way: [how far through the reload, sound].
+  TR.RELOAD_SND = {
+    mag: [[0.16, 'magout'], [0.74, 'magin'], [0.86, 'rack']],
+    shell: [[0.22, 'shell'], [0.39, 'shell'], [0.56, 'shell'], [0.73, 'shell'], [0.84, 'rack']],
+    cyl: [[0.14, 'magout'], [0.52, 'shell'], [0.62, 'shell'], [0.72, 'shell'], [0.86, 'magin']],
+    front: [[0.7, 'magin'], [0.86, 'rack']]
+  };
+  for (const id in TR.GUNS) TR.GUNS[id].top = Math.max.apply(null, TR.GUNS[id].boxes.map((a) => a[1] + a[4] / 2));
+  // Side-on picture of a gun for the loadout tiles, drawn from the same boxes.
+  TR.gunIcon = function (id, w, h, mono) {
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'), bx = TR.GUNS[id].boxes.slice().sort((a, b) => a[3] - b[3]);
+    cv.width = w; cv.height = h;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const a of bx) { x0 = Math.min(x0, a[2] - a[5] / 2); x1 = Math.max(x1, a[2] + a[5] / 2); y0 = Math.min(y0, a[1] - a[4] / 2); y1 = Math.max(y1, a[1] + a[4] / 2); }
+    const k = Math.min(w * 0.9 / (x1 - x0), h * 0.84 / (y1 - y0)), ox = w / 2 - (x0 + x1) / 2 * k, oy = h / 2 + (y0 + y1) / 2 * k;
+    const rect = (a, grow) => { const x = Math.round(ox + (a[2] - a[5] / 2) * k) - grow, y = Math.round(oy - (a[1] + a[4] / 2) * k) - grow; return [x, y, Math.max(1, Math.round(a[5] * k)) + grow * 2, Math.max(1, Math.round(a[4] * k)) + grow * 2]; };
+    g.fillStyle = 'rgba(4,5,10,.9)';
+    for (const a of bx) g.fillRect.apply(g, rect(a, 1));
+    if (mono) { g.fillStyle = '#fff'; for (const a of bx) g.fillRect.apply(g, rect(a, 0)); return cv.toDataURL(); }
+    for (const a of bx) {
+      const c = a[6], r = rect(a, 0), lit = (m) => 'rgb(' + c.map((v) => Math.min(255, Math.round((v * 1.25 + 0.1) * m * 255))).join(',') + ')';
+      g.fillStyle = lit(1); g.fillRect.apply(g, r);
+      if (r[3] >= 3) { g.fillStyle = lit(1.5); g.fillRect(r[0], r[1], r[2], 1); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(r[0], r[1] + r[3] - 1, r[2], 1); }
+    }
+    return cv.toDataURL();
+  };
+
+  TR.STAB_RELOAD = 1; // seconds between two E backstabs
+  TR.REFLECT_TIME = 5; TR.REFLECT_RELOAD = 5; // katana: E reflects gun shots for 5 seconds, then needs 5 seconds to be ready again
+  TR.NO_REFLECT = { uzi: true }; // the machine pistol is the one gun the katana cannot reflect
+
+  // ---------- emotes: short moves you buy with money and play with B ----------
+  TR.EMOTES = {
+    wave: { name: 'Wave', icon: '\u{1F44B}', dur: 2.2, tip: 'A friendly wave' },
+    cheer: { name: 'Cheer', icon: '\u{1F64C}', dur: 2.4, tip: 'Arms up and jump' },
+    spin: { name: 'Spin', icon: '\u{1F300}', dur: 2.0, tip: 'Whirl around on the spot' },
+    dance: { name: 'Dance', icon: '\u{1F57A}', dur: 3.2, tip: 'Bust a move' }
+  };
+
+  // ---------- characters ----------
+  class Char {
+    constructor(id, name, team, isPlayer, loadout) {
+      this.id = id; this.name = name; this.team = team; this.isPlayer = isPlayer; this.loadout = loadout;
+      this.radius = 0.38; this.height = 1.8;
+      this.kills = 0; this.deaths = 0; this.dmgDealt = 0;
+      this.hpMul = 1; this.dmgMul = 1;
+      this.x = 0; this.y = 0; this.z = 0; this.vx = 0; this.vy = 0; this.vz = 0;
+      this.yaw = 0; this.pitch = 0; this.hp = 0; this.alive = false; this.respawnT = 0;
+      this.onGround = true; this.hitWall = false;
+      this.weapons = []; this.cur = 0; this.ads = false;
+      this.protectT = 0; this.tpCd = 0; this.fireT = 0; this.kick = 0; this.swapT = 0;
+      this.walkPhase = 0; this.walkAmt = 0; this.lastHitT = -99; this.lastAttacker = null;
+      this.bot = null;
+    }
+    get maxHp() { if (this.hpFixed) return this.hpFixed; return Math.round((150 + (this.loadout.perk === 'armor' ? 25 : 0)) * this.hpMul); }
+    get wep() { return this.weapons[this.cur]; }
+    // Put the loadout's guns in hand, fully loaded.
+    equip() {
+      this.weapons = (this.loadout.guns || [this.loadout.primary, this.loadout.secondary]).map((id) => ({ id, def: TR.WEAPONS[id], ammo: TR.WEAPONS[id].mag, cd: 0, reloadT: 0, reloadMax: 1 }));
+      this.cur = this.isPlayer && this.cur < this.weapons.length ? this.cur : 0; // you keep the weapon slot you had in hand
+      this.ads = false; this.eAim = false; this.charge = 0; this.burstN = 0;
+    }
+    spawn(p) {
+      this.x = p.x; this.y = 0; this.z = p.z; this.vx = this.vy = this.vz = 0;
+      this.yaw = this.team === 0 ? -Math.PI / 2 : Math.PI / 2; this.pitch = 0;
+      this.hp = this.maxHp; this.alive = true; this.ads = false; this.eAim = false;
+      this.protectT = 1.5; this.tpCd = 0; this.fireT = 0; this.onGround = true; this.emote = null; this.stabAt = 0; this.reflectT = 0; this.reflectAt = 0;
+      this.equip();
+      if (this.bot) { this.bot.target = null; this.bot.repathT = 0; this.bot.path = []; }
+    }
+  }
+  TR.Char = Char;
+
+  // ---------- effects ----------
+  const m0 = M.create();
+  const FX = TR.FX = {
+    parts: [], tracers: [], beams: [],
+    clear() { this.parts.length = 0; this.tracers.length = 0; this.beams.length = 0; },
+    burst(x, y, z, c, n, speed, size) {
+      for (let i = 0; i < n && this.parts.length < 400; i++) {
+        const a = Math.random() * Math.PI * 2, u = Math.random() * 2 - 1, s = speed * (0.3 + Math.random() * 0.7), q = Math.sqrt(1 - u * u);
+        this.parts.push({ x, y, z, vx: Math.cos(a) * q * s, vy: Math.abs(u) * s + 1, vz: Math.sin(a) * q * s, life: 0.5 + Math.random() * 0.5, size: (size || 0.14) * (0.6 + Math.random() * 0.8), r: c[0], g: c[1], b: c[2] });
+      }
+    },
+    tracer(ax, ay, az, bx, by, bz, c) {
+      if (this.tracers.length < 120) this.tracers.push({ ax, ay, az, bx, by, bz, life: 0.07, r: c[0], g: c[1], b: c[2] });
+    },
+    beam(x, z, c, life) { this.beams.push({ x, z, r: c[0], g: c[1], b: c[2], life, max: life }); },
+    update(dt) {
+      for (let i = this.parts.length - 1; i >= 0; i--) {
+        const p = this.parts[i];
+        p.life -= dt;
+        if (p.life <= 0) { this.parts[i] = this.parts[this.parts.length - 1]; this.parts.pop(); continue; }
+        p.vy -= 14 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        if (p.y < p.size / 2) { p.y = p.size / 2; p.vy *= -0.4; p.vx *= 0.7; p.vz *= 0.7; }
+      }
+      for (let i = this.tracers.length - 1; i >= 0; i--) { this.tracers[i].life -= dt; if (this.tracers[i].life <= 0) this.tracers.splice(i, 1); }
+      for (let i = this.beams.length - 1; i >= 0; i--) { this.beams[i].life -= dt; if (this.beams[i].life <= 0) this.beams.splice(i, 1); }
+    },
+    draw() {
+      const R = TR.R;
+      for (const p of this.parts) {
+        const s = p.size * Math.min(1, p.life * 3);
+        M.trs(m0, p.x, p.y, p.z, p.life * 6, p.life * 8, s, s, s);
+        R.box(m0, p.r, p.g, p.b, 0.35);
+      }
+      for (const t of this.tracers) {
+        const dx = t.bx - t.ax, dy = t.by - t.ay, dz = t.bz - t.az, len = Math.hypot(dx, dy, dz);
+        if (len < 0.01) continue;
+        M.trs(m0, (t.ax + t.bx) / 2, (t.ay + t.by) / 2, (t.az + t.bz) / 2, Math.asin(dy / len), Math.atan2(-dx, -dz), 0.035, 0.035, len);
+        R.glow(m0, t.r, t.g, t.b, Math.min(1, t.life * 14) * 0.9);
+      }
+      for (const b of this.beams) {
+        const k = b.life / b.max, w = 0.5 + (1 - k) * 0.9;
+        M.trs(m0, b.x, 4, b.z, 0, b.life * 5, w, 8, w);
+        R.glow(m0, b.r, b.g, b.b, k * 0.6);
+      }
+    }
+  };
+
+  // ---------- shooting and damage ----------
+  const Combat = TR.Combat = {
+    reload(c) {
+      const w = c.wep;
+      if (w.reloadT > 0 || w.ammo >= w.def.mag) return;
+      w.reloadMax = w.def.reload * (c.loadout.perk === 'hands' ? 0.7 : 1);
+      w.reloadT = w.reloadMax;
+      w.rs = 0; // which reload sound comes next
+      if (c === TR.G.player && !TR.GUNS[w.id].rl && !w.def.throw) A.play('reload');
+    },
+    swap(c, slot) {
+      if (slot === c.cur || !c.weapons[slot]) return;
+      if (!c.wep.def.throw) c.wep.reloadT = 0; // a grenade keeps recharging in your pocket
+      c.cur = slot; c.swapT = 0.3; c.wep.cd = Math.max(c.wep.cd, 0.3); c.ads = false;
+    },
+    // A raised katana sends a shot back: the shooter takes the damage instead of the target.
+    reflect(v, shooter, amt, x, y, z) {
+      const G = TR.G;
+      FX.tracer(x, y, z, shooter.x, shooter.y + 1.3, shooter.z, [0.5, 1, 1]);
+      FX.burst(x, y, z, [0.6, 1, 1], 5, 3.5, 0.1);
+      v.reflectHitT = G.time;
+      if (v === G.player) A.play('slash', 0.5);
+      if (shooter.alive) this.damage(shooter, amt, v, false, 'katana', 'reflect');
+    },
+    // Punch or slash: hits the nearest enemy that is close and in front of you.
+    // stab = the E attack of a backstab blade; only that one can knock a target out from behind.
+    melee(c, stab) {
+      const w = c.wep, d = w.def;
+      if (w.cd > 0) return false;
+      w.cd = 1 / d.rate; c.fireT = 0; c.kick = 1;
+      const cp = Math.cos(c.pitch), fx = -Math.sin(c.yaw) * cp, fy = Math.sin(c.pitch), fz = -Math.cos(c.yaw) * cp;
+      let best = null, bd = d.range;
+      for (const e of TR.G.chars) {
+        if (!e.alive || e.team === c.team) continue;
+        const dx = e.x - c.x, dy = e.y + 1.1 - (c.y + 1.62), dz = e.z - c.z, dist = Math.hypot(dx, dy, dz);
+        if (dist >= bd || (dx * fx + dy * fy + dz * fz) / (dist || 1) < 0.72) continue;
+        if (!World.clear(c.x, c.y + 1.62, c.z, e.x, e.y + 1.1, e.z)) continue;
+        best = e; bd = dist;
+      }
+      if (c === TR.G.player) A.play(d.snd);
+      if (best) {
+        // a backstab blade knocks the target out at once when it lands from behind
+        const l = Math.hypot(best.x - c.x, best.z - c.z) || 1;
+        const behind = !!stab && !!d.backstab && (-Math.sin(best.yaw) * (best.x - c.x) - Math.cos(best.yaw) * (best.z - c.z)) / l > 0.4;
+        TR.G.backstab = behind;
+        this.damage(best, behind ? Math.max(d.dmg, best.hp / c.dmgMul + 1) : d.dmg, c, false, c.wep.id, behind ? 'backstab' : '');
+        TR.G.backstab = false;
+        if (behind && c === TR.G.player) A.play('head');
+        FX.burst(best.x, best.y + 1.2, best.z, TR.TEAM_COL[best.team], 4, 3, 0.1);
+      }
+      if (d.fx) this.slashFx(c, best, fx, fy, fz);
+      return true;
+    },
+    // Purple slash marks: a couple in the air on every swing, a burst of them across the target on a hit.
+    slashFx(c, e, fx, fy, fz) {
+      const P = [0.75, 0.4, 1], rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+      const cx = e ? e.x - fx * 0.3 : c.x + fx * 1.5, cy = e ? e.y + 1.1 : c.y + 1.55 + fy * 1.5, cz = e ? e.z - fz * 0.3 : c.z + fz * 1.5;
+      const n = e ? 7 : 2;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI + Math.random() * 0.5, L = (e ? 0.9 : 0.5) + Math.random() * 0.6, ux = Math.cos(a) * L, uy = Math.sin(a) * L;
+        FX.tracers.push({ ax: cx - rx * ux, ay: cy - uy, az: cz - rz * ux, bx: cx + rx * ux, by: cy + uy, bz: cz + rz * ux, life: 0.16 + i * 0.03, r: P[0], g: P[1], b: P[2] });
+      }
+      if (e) { TR.Nades.blasts.push({ x: cx, y: cy - 0.3, z: cz, life: 0.35, r: 1.1, col: P }); FX.burst(cx, cy, cz, P, 16, 5, 0.13); }
+    },
+    // Where a grenade starts and how fast it flies for a given wind-up (0 to 1).
+    launch(c, power) {
+      const pitch = c.pitch + 0.14, cp = Math.cos(pitch), fx = -Math.sin(c.yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(c.yaw) * cp, sp = 7 + 15 * power;
+      return { x: c.x + fx * 0.5, y: c.y + 1.5 + fy * 0.5, z: c.z + fz * 0.5, vx: fx * sp + c.vx * 0.5, vy: fy * sp + Math.max(0, c.vy) * 0.3, vz: fz * sp + c.vz * 0.5 };
+    },
+    throwNade(c, power) {
+      const w = c.wep, n = this.launch(c, power);
+      n.fuse = 1.7; n.owner = c; n.dmg = w.def.dmg;
+      TR.Nades.list.push(n);
+      w.ammo--; w.cd = 0.5; c.kick = 1;
+      if (c === TR.G.player) A.play('throw');
+      if (w.ammo <= 0) this.reload(c);
+    },
+    fire(c) {
+      const G = TR.G, w = c.wep, d = w.def;
+      if (d.melee) return this.melee(c);
+      if (d.throw) return false;
+      if (w.cd > 0 || w.reloadT > 0) return false;
+      if (w.ammo <= 0) { this.reload(c); return false; }
+      w.ammo--; w.cd = 1 / d.rate; c.fireT = 0.06; c.kick = 1;
+      if (d.proj) {
+        // rockets fly straight, launcher grenades arc; both explode on impact
+        const cp0 = Math.cos(c.pitch), ax = -Math.sin(c.yaw) * cp0, ay = Math.sin(c.pitch), az = -Math.cos(c.yaw) * cp0;
+        const lob = d.proj === 'lob', up = lob ? 0.1 : 0;
+        TR.Nades.list.push({ kind: d.proj, wid: w.id, owner: c, dmg: d.dmg, radius: d.blast, life: 4, x: c.x + ax * 0.7 + Math.cos(c.yaw) * 0.14, y: c.y + 1.5 + ay * 0.7, z: c.z + az * 0.7 - Math.sin(c.yaw) * 0.14, vx: ax * d.speed, vy: (ay + up) * d.speed, vz: az * d.speed });
+        if (c.isPlayer) { c.pitch = TR.clamp(c.pitch + d.kick, -1.5, 1.5); }
+        const ear0 = G.player;
+        A.play(d.snd, c === ear0 ? 1 : TR.clamp(1 - Math.hypot(c.x - ear0.x, c.z - ear0.z) / 55, 0, 1) * 0.55);
+        if (w.ammo <= 0) this.reload(c);
+        return true;
+      }
+      let yaw = c.yaw, pitch = c.pitch, spread = d.spread;
+      const human = c.isPlayer && !TR.debug.auto;
+      if (human) {
+        if (c.ads) spread *= d.adsMul;
+        if (Math.hypot(c.vx, c.vz) > 2.5) spread *= 1.25;
+        if (!c.onGround) spread *= 1.7;
+      } else if (c.bot) {
+        const e = c.bot.diff.aim * (1 + c.bot.targetDist / 50);
+        yaw += (Math.random() + Math.random() - 1) * e;
+        pitch += (Math.random() + Math.random() - 1) * e * 0.7;
+      }
+      const cp = Math.cos(pitch), fx = -Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(yaw) * cp;
+      const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+      const ox = c.x, oy = c.y + 1.62, oz = c.z;
+      const md = c === G.player ? 2.2 : 0.7; // your own tracer starts further out so it does not fill the screen
+      const mx = ox + rx * 0.2 - ux * 0.16 + fx * md, my = oy - uy * 0.16 + fy * md, mz = oz + rz * 0.2 - uz * 0.16 + fz * md;
+      const tc = TR.TEAM_COL[c.team], col = d.tracer || [0.6 + tc[0] * 0.4, 0.6 + tc[1] * 0.4, 0.5 + tc[2] * 0.4];
+      for (let i = 0; i < d.pellets; i++) {
+        const a = Math.random() * Math.PI * 2, rad = Math.sqrt(Math.random()) * spread;
+        let dx = fx + (rx * Math.cos(a) + ux * Math.sin(a)) * rad, dy = fy + uy * Math.sin(a) * rad, dz = fz + (rz * Math.cos(a) + uz * Math.sin(a)) * rad;
+        const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+        let t = World.ray(ox, oy, oz, dx, dy, dz, d.range), victim = null, head = false;
+        for (const e of G.chars) {
+          if (!e.alive || e.team === c.team) continue;
+          let th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.36, e.y, e.z - 0.36, e.x + 0.36, e.y + 1.42, e.z + 0.36);
+          if (th < t) { t = th; victim = e; head = false; }
+          th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.25, e.y + 1.42, e.z - 0.25, e.x + 0.25, e.y + 1.9, e.z + 0.25);
+          if (th < t) { t = th; victim = e; head = true; }
+        }
+        const hx = ox + dx * t, hy = oy + dy * t, hz = oz + dz * t;
+        if (t > md + 0.5) FX.tracer(mx, my, mz, hx, hy, hz, col);
+        if (victim) {
+          const fall = t <= d.far[0] ? 1 : t >= d.far[1] ? 0.45 : 1 - 0.55 * (t - d.far[0]) / (d.far[1] - d.far[0]);
+          const amt = d.dmg * fall * (head ? d.head : 1);
+          if (victim.reflectT > 0 && !TR.NO_REFLECT[w.id]) this.reflect(victim, c, amt, hx, hy, hz);
+          else { this.damage(victim, amt, c, head, w.id); FX.burst(hx, hy, hz, TR.TEAM_COL[victim.team], 3, 2.5, 0.09); }
+        } else if (t < d.range) FX.burst(hx, hy, hz, [0.95, 0.9, 0.7], 2, 2, 0.06);
+      }
+      if (human) { c.pitch = TR.clamp(c.pitch + d.kick * (0.6 + Math.random() * 0.6), -1.5, 1.5); c.yaw += (Math.random() - 0.5) * d.kick * 0.7; }
+      const ear = G.player;
+      const vol = c === ear ? 1 : TR.clamp(1 - Math.hypot(c.x - ear.x, c.z - ear.z) / 55, 0, 1) * 0.55;
+      A.play(d.snd, vol);
+      if (w.ammo <= 0) this.reload(c);
+      return true;
+    },
+    // wid = the weapon that did it (for the knockout feed); how = 'backstab' or 'reflect' for the special ones
+    damage(v, amt, att, head, wid, how) {
+      const G = TR.G;
+      if (!v.alive || v.protectT > 0 || (G.phase !== 'live' && G.phase !== 'range')) return;
+      amt *= att.dmgMul;
+      v.hp -= amt; v.lastHitT = G.time; v.lastAttacker = att;
+      att.dmgDealt += amt; G.teamDmg[att.team] += amt;
+      if (v.bot) { v.bot.alert = att; v.bot.alertT = 2.5; }
+      if (v === G.player) G.onPlayerHurt(att);
+      if (att === G.player) { G.onPlayerHit(head); G.onDamage(v, amt, head); }
+      if (v.hp <= 0) {
+        v.hp = 0; v.alive = false; v.respawnT = TR.RESPAWN_TIME; v.deaths++;
+        att.kills++; G.teamKills[att.team]++;
+        FX.burst(v.x, v.y + 1, v.z, TR.TEAM_COL[v.team], 26, 5.5, 0.2);
+        G.onKill(att, v, head, wid || (att.wep && att.wep.id), how);
+      }
+    }
+  };
+
+  // ---------- grenades ----------
+  const solid = (x, y, z) => y < 0.1 || !!World.overlap(x, y - 0.1, z, 0.1, 0.2) || Math.abs(x) > World.hx || Math.abs(z) > World.hz;
+  function flyStep(n, h) {
+    n.vy -= 18 * h;
+    let hit = false;
+    const nx = n.x + n.vx * h; if (solid(nx, n.y, n.z)) { n.vx *= -0.4; hit = true; } else n.x = nx;
+    const nz = n.z + n.vz * h; if (solid(n.x, n.y, nz)) { n.vz *= -0.4; hit = true; } else n.z = nz;
+    const ny = n.y + n.vy * h; if (solid(n.x, ny, n.z)) { n.vy *= -0.35; n.vx *= 0.55; n.vz *= 0.55; hit = true; } else n.y = ny;
+    return hit;
+  }
+  TR.Nades = {
+    list: [], blasts: [], RADIUS: 6,
+    clear() { this.list.length = 0; this.blasts.length = 0; },
+    update(dt) {
+      for (let i = this.list.length - 1; i >= 0; i--) {
+        const n = this.list[i];
+        if (n.kind) {
+          let boom = false;
+          for (let s = 0; s < 3 && !boom; s++) {
+            const h = dt / 3;
+            if (n.kind === 'lob') n.vy -= 16 * h;
+            const nx = n.x + n.vx * h, ny = n.y + n.vy * h, nz = n.z + n.vz * h;
+            if (solid(nx, ny, nz)) { boom = true; break; }
+            n.x = nx; n.y = ny; n.z = nz;
+            for (const e of TR.G.chars) if (e.alive && e.team !== n.owner.team && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) boom = true;
+          }
+          n.life -= dt;
+          if (n.kind === 'rocket' && FX.parts.length < 380) FX.parts.push({ x: n.x, y: n.y, z: n.z, vx: 0, vy: 0.6, vz: 0, life: 0.35, size: 0.16, r: 0.75, g: 0.75, b: 0.78 });
+          if (boom || n.life <= 0) { this.list.splice(i, 1); this.explode(n); }
+          continue;
+        }
+        flyStep(n, dt / 2); flyStep(n, dt / 2);
+        n.fuse -= dt;
+        if (n.fuse <= 0) { this.list.splice(i, 1); this.explode(n); }
+      }
+      for (let i = this.blasts.length - 1; i >= 0; i--) { this.blasts[i].life -= dt; if (this.blasts[i].life <= 0) this.blasts.splice(i, 1); }
+    },
+    explode(n) {
+      const G = TR.G, R = n.radius || this.RADIUS, ear = G.player;
+      this.blasts.push({ x: n.x, y: n.y, z: n.z, life: 0.35, r: R });
+      FX.burst(n.x, n.y + 0.2, n.z, [1, 0.75, 0.25], 30, 9, 0.22); FX.burst(n.x, n.y + 0.2, n.z, [0.4, 0.4, 0.42], 14, 5, 0.3);
+      A.play('boom', TR.clamp(1.1 - Math.hypot(n.x - ear.x, n.z - ear.z) / 50, 0, 1));
+      for (const c of G.chars) {
+        if (!c.alive) continue;
+        const dx = c.x - n.x, dy = c.y + 0.9 - n.y, dz = c.z - n.z, dist = Math.hypot(dx, dy, dz);
+        if (dist >= R || !World.clear(n.x, n.y + 0.25, n.z, c.x, c.y + 1.0, c.z)) continue;
+        const f = 1 - dist / R;
+        if (c === n.owner) {
+          // your own blast barely hurts, but it throws you: stand on it to grenade jump
+          const imp = 5 + 14 * f, l = dist || 1;
+          c.vx += dx / l * imp; c.vz += dz / l * imp; c.vy = Math.max(c.vy, 0) + Math.min(13, Math.max(0.6, dy / l) * imp);
+          c.onGround = false; c.blastT = 1; c.airJumped = false;
+          if (G.phase === 'live') c.hp = Math.max(1, c.hp - 22 * f);
+        } else if (c.team !== n.owner.team) {
+          const amt = 20 + (n.dmg - 20) * f;
+          if (c.reflectT > 0 && n.kind) Combat.reflect(c, n.owner, amt, c.x, c.y + 1.2, c.z); else Combat.damage(c, amt, n.owner, false, n.wid || 'grenade');
+        }
+      }
+    },
+    draw(player) {
+      const R = TR.R;
+      for (const n of this.list) {
+        if (n.kind) {
+          const rocket = n.kind === 'rocket', yaw = Math.atan2(-n.vx, -n.vz), pitch = Math.atan2(n.vy, Math.hypot(n.vx, n.vz));
+          M.trs(m0, n.x, n.y, n.z, pitch, yaw, rocket ? 0.16 : 0.2, rocket ? 0.16 : 0.2, rocket ? 0.6 : 0.24); R.box(m0, 0.22, 0.42, 0.2, 0);
+          M.trs(m0, n.x, n.y, n.z, 0, 0, 0.34, 0.34, 0.34); R.glow(m0, 1, 0.6, 0.2, 0.55);
+          continue;
+        }
+        M.trs(m0, n.x, n.y, n.z, n.fuse * 9, n.fuse * 7, 0.2, 0.24, 0.2); R.box(m0, 0.22, 0.42, 0.2, 0);
+        const s = 0.3 + (Math.sin(n.fuse * 30) > 0 ? 0.12 : 0);
+        M.trs(m0, n.x, n.y, n.z, 0, 0, s, s, s); R.glow(m0, 1, 0.3, 0.2, 0.5);
+      }
+      for (const b of this.blasts) {
+        const k = 1 - b.life / 0.35, s = 1 + k * b.r * 1.3;
+        M.trs(m0, b.x, b.y + 0.3, b.z, k * 2, k * 3, s, s, s); const bc = b.col || [1, 0.7, 0.25]; R.glow(m0, bc[0], bc[1], bc[2], 0.55 * (1 - k));
+      }
+      // dotted arc while you wind up a throw
+      if (player && player.alive && player.charge > 0) {
+        const n = Combat.launch(player, player.charge);
+        for (let i = 0; i < 60; i++) {
+          const hit = flyStep(n, 0.03);
+          if (i % 2 === 0 || hit) { const s = hit ? 0.32 : 0.11; M.trs(m0, n.x, n.y, n.z, 0, 0, s, s, s); R.glow(m0, 1, hit ? 0.8 : 1, hit ? 0.3 : 1, hit ? 0.6 : 0.85); }
+          if (hit) break;
+        }
+      }
+    }
+  };
+
+  // ---------- human player ----------
+  TR.Player = {
+    update(c, dt) {
+      const S = TR.save.data, G = TR.G, d = c.wep.def;
+      const sens = 0.0023 * S.sens * (G.cam.fov / TR.BASE_FOV);
+      c.yaw -= I.mdx * sens;
+      c.pitch = TR.clamp(c.pitch - I.mdy * sens, -1.5, 1.5);
+      if (G.phase !== 'live' && G.phase !== 'hub' && G.phase !== 'range') { c.vx = 0; c.vz = 0; c.ads = false; return; }
+      // Emote: B plays it. You stand still while it runs; moving, jumping or clicking stops it.
+      if (I.just.KeyB && !c.emote && c.onGround) G.tryEmote(c);
+      if (c.emote) {
+        c.emote.t += dt;
+        const stop = I.keys.KeyW || I.keys.KeyA || I.keys.KeyS || I.keys.KeyD || I.keys.Space || I.L || I.just.KeyC;
+        if (stop || c.emote.t >= TR.EMOTES[c.emote.id].dur) c.emote = null;
+        else { c.vx *= 0.7; c.vz *= 0.7; c.ads = false; c.eAim = false; c.charge = 0; return; }
+      }
+      let mx = (I.keys.KeyD || I.keys.ArrowRight ? 1 : 0) - (I.keys.KeyA || I.keys.ArrowLeft ? 1 : 0);
+      let mz = (I.keys.KeyW || I.keys.ArrowUp ? 1 : 0) - (I.keys.KeyS || I.keys.ArrowDown ? 1 : 0);
+      const len = Math.hypot(mx, mz);
+      if (len > 0) { mx /= len; mz /= len; }
+      // Aim with E: a quick tap switches aiming on or off, holding E aims until you let go. Right-click also aims.
+      // With the katana E raises the blade: for 5 seconds every gun shot aimed at you flies back at the shooter.
+      if (c.reflectT > 0) { c.reflectT -= dt; if (!d.reflect || c.reflectT <= 0) { c.reflectT = 0; c.reflectAt = G.time + TR.REFLECT_RELOAD; A.play('empty'); } }
+      if (d.reflect) { if (I.just.KeyE && c.swapT <= 0 && !(c.reflectT > 0) && G.time >= (c.reflectAt || 0)) { c.reflectT = TR.REFLECT_TIME; A.play('spawn', 0.7); } c.eAim = false; }
+      // With the balisong E is the backstab stab, not aim. It takes 1 second to be ready again.
+      else if (d.backstab) { if (I.just.KeyE && c.swapT <= 0 && G.time >= (c.stabAt || 0) && Combat.melee(c, true)) c.stabAt = G.time + TR.STAB_RELOAD; c.eAim = false; }
+      else if (I.just.KeyE) { c.eWas = c.eAim; c.eAim = true; c.eT = G.time; }
+      else if (c.eHeld && !I.keys.KeyE && (c.eWas || G.time - c.eT > 0.3)) c.eAim = false;
+      c.eHeld = !!I.keys.KeyE;
+      const busy = c.wep.reloadT > 0 || c.swapT > 0;
+      if (busy && !c.eHeld) c.eAim = false;
+      c.ads = (I.R || c.eAim) && !busy && !d.melee && !d.throw;
+      let sp = 6.4 * (c.loadout.perk === 'runner' ? 1.1 : 1) * (d.move || 1);
+      if (c.ads) sp *= 0.6; else if ((I.keys.ShiftLeft || I.keys.ShiftRight) && mz > 0) sp *= 1.3;
+      const wx = -Math.sin(c.yaw) * mz + Math.cos(c.yaw) * mx, wz = -Math.cos(c.yaw) * mz - Math.sin(c.yaw) * mx;
+      c.blastT = (c.blastT || 0) - dt;
+      // Slide: press C while moving on the ground (or just before you land) to drop low and shoot forward.
+      // You keep the speed if you jump out of it, so slide then jump to travel fast.
+      c.slideT = (c.slideT || 0) - dt; c.slideCd = (c.slideCd || 0) - dt; c.slideAsk = (c.slideAsk || 0) - dt;
+      if (I.just.KeyC) c.slideAsk = 0.25;
+      if (c.slideAsk > 0 && c.onGround && c.slideT <= 0 && c.slideCd <= 0 && len > 0) {
+        const cur = Math.hypot(c.vx, c.vz), go = Math.max(12.5, cur + 4.5);
+        c.vx = wx * go; c.vz = wz * go;
+        c.slideT = 0.75; c.slideCd = 1.1; c.slideAsk = 0;
+        FX.burst(c.x, c.y + 0.1, c.z, [0.9, 0.9, 0.95], 8, 3, 0.1); A.play('slide');
+      }
+      const sliding = c.slideT > 0 && c.onGround;
+      c.slideK = (c.slideK || 0) + ((sliding ? 1 : 0) - (c.slideK || 0)) * Math.min(1, 12 * dt);   // how far the camera is lowered
+      if (c.slideT > 0 && !c.onGround) c.slideAir = true; else if (c.onGround) c.slideAir = false;   // jumped out of a slide: keep the speed until you land
+      const k = Math.min(1, (sliding ? 1.3 : c.slideAir ? 0.35 : c.blastT > 0 && !c.onGround ? 0.8 : c.onGround ? 14 : 4) * dt); // a slide or a blast carries you before control returns
+      c.vx += (wx * sp - c.vx) * k; c.vz += (wz * sp - c.vz) * k;
+      if (c.onGround) c.airJumped = false;
+      if (I.keys.Space && c.onGround) c.vy = 7.4;
+      else if (I.just.Space && !c.onGround && d.doubleJump && !c.airJumped) { c.vy = 7.8; c.airJumped = true; FX.burst(c.x, c.y, c.z, [1, 1, 1], 6, 2.5, 0.1); A.play('spawn', 0.6); }
+      const n = c.weapons.length;
+      for (let i = 0; i < n; i++) if (I.just['Digit' + (i + 1)]) Combat.swap(c, i);
+      if (I.just.KeyR) Combat.reload(c);
+      if (d.throw) {
+        // Grenade: hold click to wind up, let go to throw.
+        const w = c.wep;
+        if (I.L && w.ammo > 0 && w.cd <= 0 && w.reloadT <= 0 && c.swapT <= 0) c.charge = Math.min(1, c.charge + dt / 0.8);
+        else if (c.charge > 0) { if (!I.L) Combat.throwNade(c, c.charge); c.charge = 0; }
+        return;
+      }
+      c.charge = 0;
+      if (d.burst) {
+        const w = c.wep;
+        if (I.justL && !c.burstN && w.cd <= 0) c.burstN = d.burst;
+        if (c.burstN > 0 && w.cd <= 0) { if (Combat.fire(c)) { c.burstN--; if (!c.burstN) w.cd = 0.3; } else c.burstN = 0; }
+        return;
+      }
+      if (d.auto ? I.L : I.justL) { if (!Combat.fire(c) && I.justL && c.wep.ammo <= 0) A.play('empty'); }
+    }
+  };
+
+  // ---------- bots ----------
+  const Bots = TR.Bots = {
+    init(c, diff, role, laneZ) {
+      c.bot = { diff, role, laneZ, gx: 0, gz: 0, path: [], pi: 0, repathT: 0, target: null, targetDist: 20, reactT: 0, burstT: 0, pauseT: 0, semiT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, scanT: Math.random() * 0.2, alert: null, alertT: 0, stuckT: 0, lx: 0, lz: 0, patrol: null, patrolT: 0 };
+    },
+
+    // Decide where this bot wants to go right now: toward the nearest rival, but never deep into the rivals' spawn area.
+    think(c) {
+      const b = c.bot, G = TR.G, side = c.team === 0 ? 1 : -1; // Blue spawns on the -x side, so its rivals live on +x
+      let best = null, bd = Infinity;
+      for (const e of G.chars) {
+        if (!e.alive || e.team === c.team) continue;
+        const dist = Math.hypot(e.x - c.x, e.z - c.z);
+        if (dist < bd) { bd = dist; best = e; }
+      }
+      let gx = best ? best.x : side * World.hx * 0.3, gz = best ? best.z : b.laneZ * 0.5;
+      const lim = World.hx - 9;
+      if (gx * side > lim) gx = side * lim;
+      if (Nav.blockedAt(gx, gz)) {
+        // the spot is inside a wall or a crate: take the nearest open spot around it
+        search: for (let r = 1.5; r <= 6; r += 1.5) for (let a = 0; a < 8; a++) {
+          const px = gx + Math.cos(a * 0.785) * r, pz = gz + Math.sin(a * 0.785) * r;
+          if (Math.abs(px) < World.hx - 1 && Math.abs(pz) < World.hz - 1 && px * side <= lim && !Nav.blockedAt(px, pz)) { gx = px; gz = pz; break search; }
+        }
+      }
+      b.gx = gx; b.gz = gz;
+    },
+
+    skipAhead(c) {
+      const b = c.bot;
+      let n = 0;
+      while (n++ < 10 && b.pi + 1 < b.path.length && !b.path[b.pi].tp && !b.path[b.pi + 1].tp && Nav.padCell[Nav.cell(b.path[b.pi].x, b.path[b.pi].z)] < 0 && Nav.walkable(c.x, c.z, b.path[b.pi + 1].x, b.path[b.pi + 1].z)) b.pi++;
+    },
+
+    update(c, dt) {
+      const b = c.bot, G = TR.G, d = c.wep.def;
+      if (G.phase !== 'live') { c.vx = 0; c.vz = 0; return; }
+      b.patrolT -= dt; b.alertT -= dt;
+
+      // --- look for enemies ---
+      b.scanT -= dt;
+      if (b.scanT <= 0) {
+        b.scanT = 0.12 + Math.random() * 0.08;
+        let best = null, bestScore = Infinity;
+        for (const e of G.chars) {
+          if (!e.alive || e.team === c.team) continue;
+          const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz);
+          if (dist > b.diff.see) continue;
+          const facing = Math.abs(TR.angDiff(Math.atan2(-dx, -dz), c.yaw));
+          if (facing > 1.75 && dist > 5 && !(b.alertT > 0 && b.alert === e)) continue;
+          if (!World.clear(c.x, c.y + 1.62, c.z, e.x, e.y + 1.15, e.z)) continue;
+          const score = dist * (b.target === e ? 0.8 : 1);
+          if (score < bestScore) { bestScore = score; best = e; }
+        }
+        if (best !== b.target) { b.target = best; if (best) b.reactT = b.diff.react * (0.7 + Math.random() * 0.6); }
+      }
+      const t = b.target && b.target.alive ? b.target : null;
+
+      // --- pick a route ---
+      b.repathT -= dt;
+      if (b.repathT <= 0) {
+        this.think(c);
+        b.path = Nav.path(c.x, c.z, b.gx, b.gz, b.laneZ);
+        b.pi = 0; b.repathT = 0.55 + Math.random() * 0.35;
+        this.skipAhead(c);
+      }
+      let tx = c.x, tz = c.z, hasWp = false;
+      while (b.pi < b.path.length) {
+        const wp = b.path[b.pi];
+        if (wp.tp) { const prev = b.path[b.pi - 1]; if (prev) { tx = prev.x; tz = prev.z; hasWp = true; } break; }
+        const dx = wp.x - c.x, dz = wp.z - c.z;
+        if (dx * dx + dz * dz < 0.3 && b.pi < b.path.length - 1) { b.pi++; this.skipAhead(c); continue; }
+        tx = wp.x; tz = wp.z; hasWp = dx * dx + dz * dz > 0.04; break;
+      }
+
+      // --- move ---
+      let wx = 0, wz = 0;
+      if (hasWp) { const dx = tx - c.x, dz = tz - c.z, l = Math.hypot(dx, dz) || 1; wx = dx / l; wz = dz / l; }
+      let sp = b.diff.speed * (d.move || 1);
+      if (t) {
+        const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1;
+        b.strafeT -= dt;
+        if (b.strafeT <= 0 || c.hitWall) { b.strafe = -b.strafe; b.strafeT = 0.5 + Math.random() * 1.1; }
+        const sx = -dz / dist * b.strafe, sz = dx / dist * b.strafe;
+        const hold = b.role === 'defend' || dist < d.best ? 0.15 : 0.6;
+        let ax = wx * hold + sx * 0.75, az = wz * hold + sz * 0.75;
+        if (dist < d.best * 0.5) { ax -= dx / dist * 0.5; az -= dz / dist * 0.5; }
+        const l = Math.hypot(ax, az) || 1;
+        wx = ax / l; wz = az / l; sp *= 0.8;
+      }
+      const k = Math.min(1, 10 * dt);
+      c.vx += (wx * sp - c.vx) * k; c.vz += (wz * sp - c.vz) * k;
+
+      // --- unstick ---
+      b.stuckT += dt;
+      if (b.stuckT > 0.9) {
+        if ((wx || wz) && Math.hypot(c.x - b.lx, c.z - b.lz) < 0.3) { if (c.onGround) c.vy = 7.4; b.repathT = 0; b.strafe = -b.strafe; }
+        b.stuckT = 0; b.lx = c.x; b.lz = c.z;
+      }
+
+      // --- aim and shoot ---
+      let wantYaw = c.yaw, wantPitch = 0;
+      if (t) {
+        const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz);
+        b.targetDist = dist;
+        wantYaw = Math.atan2(-dx, -dz);
+        wantPitch = Math.atan2(t.y + 1.2 - (c.y + 1.62), dist);
+      } else if (b.alertT > 0 && b.alert && b.alert.alive) {
+        wantYaw = Math.atan2(-(b.alert.x - c.x), -(b.alert.z - c.z));
+      } else if (Math.hypot(c.vx, c.vz) > 0.8) wantYaw = Math.atan2(-c.vx, -c.vz);
+      const dy = TR.angDiff(wantYaw, c.yaw), maxTurn = b.diff.turn * dt;
+      c.yaw += TR.clamp(dy, -maxTurn, maxTurn);
+      c.pitch += (wantPitch - c.pitch) * Math.min(1, 8 * dt);
+      if (t) {
+        b.reactT -= dt;
+        if (b.reactT <= 0 && Math.abs(dy) < 0.16 && c.protectT <= 0.2) {
+          if (d.auto) {
+            if (b.burstT > 0) { b.burstT -= dt; Combat.fire(c); }
+            else { b.pauseT -= dt; if (b.pauseT <= 0) { b.burstT = TR.rand(0.3, 0.8); b.pauseT = TR.rand(0.2, 0.5) * b.diff.pause; } }
+          } else {
+            b.semiT -= dt;
+            if (b.semiT <= 0 && Combat.fire(c)) b.semiT = TR.rand(0.1, 0.35) * b.diff.pause;
+          }
+        }
+      } else if (c.wep.ammo < d.mag * 0.4) Combat.reload(c);
+    }
+  };
+})();

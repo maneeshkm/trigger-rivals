@@ -1,0 +1,645 @@
+// Trigger Rivals - maps, collision, ray casting and bot navigation
+(function () {
+  'use strict';
+  const TR = window.TR;
+
+  // Teleporter pair colours
+  const PAD_COLS = [[0.25, 1.0, 0.95], [1.0, 0.35, 0.9], [1.0, 0.85, 0.25]];
+  TR.PAD_COLS = PAD_COLS;
+
+  // Every map is point-symmetric: whatever is built on Blue's half is mirrored for Red, so both sides are fair.
+  function spawnsAt(x, zs) { return [zs.map((z) => ({ x: -x, z })), zs.map((z) => ({ x, z: -z }))]; }
+  const SPAWN_Z = [-7, -5, -3, -1, 1, 3, 5, 7];
+
+  // ---------- decoration helpers (nothing built here is solid: it never changes where you can walk or shoot) ----------
+  const dk = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+  function nb(b, x, z, sx, sz, h, c, y, e) { b.box(x, z, sx, sz, h, c, { y: y || 0, e: e || 0, solid: false, flat: true }); }
+  function nsym(b, x, z, sx, sz, h, c, y, e) { nb(b, x, z, sx, sz, h, c, y, e); nb(b, -x, -z, sx, sz, h, c, y, e); }
+  // The solid box itself, mirrored for the other team unless it sits on the centre point. Returns where its copies are.
+  function solid(b, x, z, sx, sz, h, c, o) {
+    if (x === 0 && z === 0) { b.box(x, z, sx, sz, h, c, o); return [1]; }
+    b.sym(x, z, sx, sz, h, c, o); return [1, -1];
+  }
+  // A shipping container: ribs down the long sides, rails top and bottom, lock bars on the doors.
+  function container(b, x, z, sx, sz, h, c) {
+    const long = sx >= sz, L = long ? sx : sz, W = long ? sz : sx, d = dk(c, 0.72), rail = dk(c, 0.55), bar = [0.78, 0.8, 0.84];
+    for (const s of solid(b, x, z, sx, sz, h, c)) {
+      const cx = x * s, cz = z * s;
+      for (let t = -L / 2 + 0.4; t < L / 2 - 0.2; t += 0.7) for (const e of [-1, 1]) {
+        if (long) nb(b, cx + t, cz + e * (W / 2 + 0.02), 0.16, 0.06, h - 0.3, d, 0.15); else nb(b, cx + e * (W / 2 + 0.02), cz + t, 0.06, 0.16, h - 0.3, d, 0.15);
+      }
+      nb(b, cx, cz, sx + 0.12, sz + 0.12, 0.14, rail, h - 0.14); nb(b, cx, cz, sx + 0.12, sz + 0.12, 0.14, rail, 0);
+      for (const e of [-1, 1]) for (const o of [-0.22, 0.22]) {
+        if (long) nb(b, cx + e * (L / 2 + 0.03), cz + o * W, 0.06, 0.07, h - 0.4, bar, 0.2); else nb(b, cx + o * W, cz + e * (L / 2 + 0.03), 0.07, 0.06, h - 0.4, bar, 0.2);
+      }
+    }
+  }
+  // A wooden crate: corner posts, a frame top and bottom and a plank round the middle.
+  function crate(b, x, z, sx, sz, h, c) {
+    const d = dk(c, 0.68);
+    for (const s of solid(b, x, z, sx, sz, h, c)) {
+      const cx = x * s, cz = z * s;
+      for (const ex of [-1, 1]) for (const ez of [-1, 1]) nb(b, cx + ex * sx / 2, cz + ez * sz / 2, 0.18, 0.18, h, d, 0);
+      nb(b, cx, cz, sx + 0.1, sz + 0.1, 0.16, d, h - 0.16); nb(b, cx, cz, sx + 0.1, sz + 0.1, 0.16, d, 0);
+      if (h > 1.4) for (const e of [-1, 1]) { nb(b, cx, cz + e * (sz / 2 + 0.02), sx, 0.05, 0.16, d, h / 2 - 0.08); nb(b, cx + e * (sx / 2 + 0.02), cz, 0.05, sz, 0.16, d, h / 2 - 0.08); }
+    }
+  }
+  // A plain block with a trim round the top and a skirt round the bottom.
+  function block(b, x, z, sx, sz, h, c, trim, glow) {
+    for (const s of solid(b, x, z, sx, sz, h, c, { flat: true })) {
+      nb(b, x * s, z * s, sx + 0.1, sz + 0.1, 0.14, trim, h - 0.14, glow || 0); nb(b, x * s, z * s, sx + 0.1, sz + 0.1, 0.18, dk(c, 0.8), 0);
+    }
+  }
+  // Trim on the boundary walls: pillars, a coping on top, a coloured band, a skirt and lamps.
+  function wallTrim(b, def, o) {
+    const hx = def.hx, hz = def.hz, w = def.pal.wall, pc = dk(w, 0.78), cop = dk(w, 0.62);
+    for (let x = -hx + 4; x <= hx - 4 + 0.01; x += 8) for (const s of [-1, 1]) {
+      nb(b, x, s * (hz - 0.1), 0.7, 0.24, 6.1, pc, 0);
+      if (o.lamp) { nb(b, x, s * (hz + 0.5), 0.18, 0.18, 2.2, cop, 6); nb(b, x, s * (hz - 0.4), 0.4, 1.9, 0.14, cop, 8.2); nb(b, x, s * (hz - 1.1), 0.5, 0.5, 0.12, o.lamp, 8.08, 1); }
+    }
+    for (let z = -hz + 4; z <= hz - 4 + 0.01; z += 8) for (const s of [-1, 1]) nb(b, s * (hx - 0.1), z, 0.24, 0.7, 6.1, pc, 0);
+    for (const s of [-1, 1]) {
+      nb(b, 0, s * (hz + 0.5), 2 * hx + 2.3, 1.3, 0.3, cop, 6); nb(b, s * (hx + 0.5), 0, 1.3, 2 * hz + 2.3, 0.3, cop, 6);
+      if (o.band) { nb(b, 0, s * (hz - 0.02), 2 * hx, 0.05, o.bandH || 0.5, o.band, o.bandY || 1.1, o.bandE || 0); nb(b, s * (hx - 0.02), 0, 0.05, 2 * hz, o.bandH || 0.5, o.band, o.bandY || 1.1, o.bandE || 0); }
+      if (o.skirt) { nb(b, 0, s * (hz - 0.04), 2 * hx, 0.1, o.skirtH || 0.35, o.skirt, 0, o.skirtE || 0); nb(b, s * (hx - 0.04), 0, 0.1, 2 * hz, o.skirtH || 0.35, o.skirt, 0, o.skirtE || 0); }
+    }
+  }
+  // Blocky clouds drifting around and above the map.
+  function clouds(b, n, c, y0, r0) {
+    for (let i = 0; i < n; i++) {
+      const a = b.rnd() * 6.283, r = (r0 || 25) + b.rnd() * 70, x = Math.cos(a) * r, z = Math.sin(a) * r, y = y0 + b.rnd() * 18, w = 9 + b.rnd() * 12, d = 5 + b.rnd() * 6;
+      nb(b, x, z, w, d, 1.6, c, y); nb(b, x + w * 0.2, z + d * 0.15, w * 0.6, d * 0.7, 1.4, c, y + 1.3); nb(b, x - w * 0.3, z - d * 0.1, w * 0.5, d * 0.6, 1.1, dk(c, 0.94), y - 0.9);
+    }
+  }
+  // A snowy pine tree (stands outside the walls).
+  function pine(b, x, z, s) {
+    const g = [0.16, 0.36, 0.24], sn = [0.95, 0.97, 1];
+    nb(b, x, z, 0.5 * s, 0.5 * s, 2 * s, [0.36, 0.25, 0.16], 0);
+    nb(b, x, z, 3.2 * s, 3.2 * s, 1.4 * s, g, 1.6 * s); nb(b, x, z, 3.3 * s, 3.3 * s, 0.18 * s, sn, 3.0 * s);
+    nb(b, x, z, 2.4 * s, 2.4 * s, 1.4 * s, dk(g, 1.12), 2.9 * s); nb(b, x, z, 2.5 * s, 2.5 * s, 0.18 * s, sn, 4.3 * s);
+    nb(b, x, z, 1.5 * s, 1.5 * s, 1.4 * s, g, 4.2 * s); nb(b, x, z, 1.6 * s, 1.6 * s, 0.18 * s, sn, 5.6 * s);
+    nb(b, x, z, 0.8 * s, 0.8 * s, 0.9 * s, dk(g, 1.12), 5.5 * s); nb(b, x, z, 0.9 * s, 0.9 * s, 0.15 * s, sn, 6.4 * s);
+  }
+
+  TR.MAPS = [
+    {
+      id: 'crateyard', name: 'Crate Yard', desc: 'A sunny shipping yard. Long lanes, lots of cover.',
+      hx: 34, hz: 21, seed: 7,
+      bases: [{ x: -28, z: 0 }, { x: 28, z: 0 }], spawns: spawnsAt(31.5, SPAWN_Z),
+      pads: [], // no teleporters in matches
+      pal: { ground: [0.62, 0.6, 0.56], wall: [0.44, 0.47, 0.53] },
+      env: { skyTop: [0.3, 0.58, 0.95], fog: [0.8, 0.88, 0.96], sun: [0.45, 0.82, 0.35], sunCol: [0.78, 0.74, 0.66], amb: [0.5, 0.53, 0.6], fogD: 0.011 },
+      build(b) {
+        const orange = [0.9, 0.5, 0.2], teal = [0.2, 0.6, 0.62], yellow = [0.92, 0.76, 0.25], wood = [0.72, 0.55, 0.35], steel = [0.5, 0.54, 0.6];
+        const line = [0.96, 0.84, 0.25], white = [0.92, 0.92, 0.9], tar = [0.42, 0.41, 0.39], black = [0.14, 0.14, 0.16], red = [0.78, 0.22, 0.2], blue = [0.25, 0.42, 0.78];
+        const hx = this.hx, hz = this.hz;
+        b.sym(-23.5, 0, 1, 7, 2.6, teal);                 // wall in front of each base
+        nsym(b, -23.5, 0, 1.06, 7.06, 0.3, line, 1.1); nsym(b, -23.5, 0, 1.1, 7.1, 0.14, dk(teal, 0.6), 2.46);
+        crate(b, -27, -9, 2, 2, 2, wood); crate(b, -27, 9, 2, 2, 2, wood);
+        container(b, -14, -10, 7, 2.6, 2.6, orange);      // shipping containers
+        container(b, -14, 10, 2.6, 7, 2.6, yellow);
+        container(b, 0, -7.5, 2.6, 7, 2.8, teal);         // centre divider with a gap in the middle
+        crate(b, 0, 0, 2, 2, 1.1, wood);
+        crate(b, -7, 3, 2, 2, 2, wood);
+        crate(b, -6, -14, 2, 2, 2, wood); crate(b, -6, -16, 2, 2, 3.6, wood);
+        crate(b, -19, 12, 2, 2, 2, wood); crate(b, -19, 14, 2, 2, 1.1, wood);
+        b.sym(-18, -4, 3, 1, 1.2, yellow);                // road barrier
+        nsym(b, -18, -4, 3.05, 1.05, 0.22, black, 0.5); nsym(b, -18, -4, 3.3, 1.3, 0.12, dk(yellow, 0.6), 0);
+        // lookout platform with stairs and a handrail
+        b.sym(-9, 18.5, 6, 5, 2.2, steel);
+        b.sym(-12.35, 18.5, 0.7, 3, 1.65, steel); b.sym(-13.05, 18.5, 0.7, 3, 1.1, steel); b.sym(-13.75, 18.5, 0.7, 3, 0.55, steel);
+        nsym(b, -9, 18.5, 6.1, 5.1, 0.12, line, 2.08);
+        for (let x = -12; x <= -6; x += 2) nsym(b, x, 16.05, 0.1, 0.1, 0.95, dk(steel, 0.7), 2.2);
+        nsym(b, -9, 16.05, 6.1, 0.08, 0.08, dk(steel, 0.7), 3.1); nsym(b, -9, 16.05, 6.1, 0.06, 0.06, dk(steel, 0.7), 2.65);
+        nsym(b, -6.05, 18.5, 0.08, 5, 0.08, dk(steel, 0.7), 3.1); nsym(b, -6.05, 16.9, 0.1, 0.1, 0.95, dk(steel, 0.7), 2.2); nsym(b, -6.05, 18.9, 0.1, 0.1, 0.95, dk(steel, 0.7), 2.2);
+        // paint on the ground: centre line, dashed lanes, hazard boxes, stains and drain covers
+        nb(b, 0, 0, 0.25, 2 * hz, 0.02, line);
+        for (let x = -30; x <= 30; x += 4) { nb(b, x, 3.6, 2, 0.16, 0.02, white); nb(b, x, -3.6, 2, 0.16, 0.02, white); }
+        nsym(b, -21.3, 0, 0.3, 11, 0.045, line); nsym(b, -11, 15.2, 9, 0.2, 0.02, line); nsym(b, -11, -5.5, 0.2, 5, 0.02, white);
+        for (let i = 0; i < 5; i++) nsym(b, -24.6 + i * 0.9, -13, 0.45, 3, 0.02, i % 2 ? black : line);
+        nsym(b, -10, -3, 2.4, 1.6, 0.015, tar); nsym(b, -3, 9, 1.8, 2.6, 0.015, tar); nsym(b, -22, 6, 1.5, 1.2, 0.015, tar); nsym(b, -15, -17, 2.6, 1.4, 0.015, tar);
+        nsym(b, -16, 6, 1, 1, 0.03, [0.3, 0.31, 0.33]); nsym(b, -4, -3, 1, 1, 0.03, [0.3, 0.31, 0.33]);
+        // small things lying about: pallets, cones and barrels pushed against the walls
+        nsym(b, -30, 17, 1.4, 1.4, 0.16, wood); nsym(b, -30, 17, 1.4, 1.4, 0.16, dk(wood, 0.85), 0.2); nsym(b, -3, 19.6, 1.4, 1.4, 0.16, wood);
+        for (const p of [[-16, 20.3], [-17, 20.3], [-25, -20.3], [-2, -20.3], [-1, -20.3]]) { nsym(b, p[0], p[1], 0.7, 0.7, 1.05, p[0] % 2 ? red : blue); nsym(b, p[0], p[1], 0.74, 0.74, 0.08, black, 0.3); nsym(b, p[0], p[1], 0.74, 0.74, 0.08, black, 0.75); }
+        for (const p of [[-21.3, 5.8], [-21.3, -5.8], [-12, 15.6]]) { nsym(b, p[0], p[1], 0.36, 0.36, 0.06, black); nsym(b, p[0], p[1], 0.24, 0.24, 0.5, orange, 0.06); nsym(b, p[0], p[1], 0.26, 0.26, 0.1, white, 0.3); }
+        wallTrim(b, this, { band: orange, bandY: 1.0, bandH: 0.4, skirt: dk(this.pal.wall, 0.6), lamp: [1, 0.95, 0.75] });
+        // outside the walls: stacks of containers and two gantry cranes
+        const cols = [orange, teal, yellow, red, blue];
+        for (let i = 0; i < 9; i++) for (const s of [-1, 1]) {
+          const n = 2 + ((i * 7 + (s > 0 ? 3 : 0)) % 3);
+          for (let k = 0; k < n; k++) nb(b, -36 + i * 9 + (k % 2) * 0.5, s * (hz + 5.5), 7.5, 2.8, 2.5, cols[(i + k + (s > 0 ? 2 : 0)) % 5], k * 2.6);
+        }
+        for (const s of [-1, 1]) {
+          const z = s * (hz + 12), cx = s * 12;
+          nb(b, cx - 10, z, 0.9, 0.9, 20, yellow); nb(b, cx + 10, z, 0.9, 0.9, 20, yellow); nb(b, cx, z, 24, 1.2, 1.4, yellow, 19);
+          nb(b, cx + 3, z, 2.4, 2, 1.8, dk(yellow, 0.6), 17.2); nb(b, cx + 3, z, 0.12, 0.12, 7, black, 10.2); nb(b, cx + 3, z, 7.5, 2.8, 2.5, s > 0 ? teal : orange, 7.7);
+        }
+        clouds(b, 16, [1, 1, 1], 32);
+      }
+    },
+    {
+      id: 'neonruins', name: 'Neon Ruins', desc: 'Glowing ruins at night. Pillars and tight corners.',
+      hx: 32, hz: 22, seed: 21,
+      bases: [{ x: -26, z: 0 }, { x: 26, z: 0 }], spawns: spawnsAt(29.5, SPAWN_Z),
+      pads: [], // no teleporters in matches
+      pal: { ground: [0.24, 0.22, 0.36], wall: [0.3, 0.28, 0.44] },
+      env: { skyTop: [0.04, 0.03, 0.14], fog: [0.17, 0.09, 0.32], sun: [-0.4, 0.8, 0.45], sunCol: [0.5, 0.52, 0.85], amb: [0.5, 0.45, 0.7], fogD: 0.012 },
+      build(b) {
+        const stone = [0.42, 0.4, 0.58], dark = [0.3, 0.28, 0.46], cyan = [0.2, 1.0, 0.95], pink = [1.0, 0.25, 0.85], violet = [0.6, 0.35, 1.0], moss = [0.25, 0.5, 0.42];
+        const hx = this.hx, hz = this.hz;
+        const neon = (x, z, sx, sz, y, c) => b.sym(x, z, sx, sz, 0.14, c, { y, e: 1, solid: false, flat: true });
+        // a pillar: the solid shaft, a wide base, a capital and a glowing ring
+        const pillar = (x, z, s, h, c) => {
+          for (const k of solid(b, x, z, s, s, h, stone)) { nb(b, x * k, z * k, s + 0.5, s + 0.5, 0.3, dk(stone, 0.8)); nb(b, x * k, z * k, s + 0.4, s + 0.4, 0.28, dk(stone, 0.85), h - 0.28); nb(b, x * k, z * k, s + 0.1, s + 0.1, 0.14, c, h * 0.72, 1); nb(b, x * k, z * k, s + 0.06, s + 0.06, 0.5, moss, 0.3); }
+        };
+        b.sym(-21.5, -5.5, 1.2, 5, 2.8, stone); b.sym(-21.5, 5.5, 1.2, 5, 2.8, stone);
+        neon(-21.5, -5.5, 1.3, 5.1, 2.3, cyan); neon(-21.5, 5.5, 1.3, 5.1, 2.3, cyan);
+        nsym(b, -21.5, -5.5, 1.4, 5.2, 0.2, dk(stone, 0.75), 2.6); nsym(b, -21.5, 5.5, 1.4, 5.2, 0.2, dk(stone, 0.75), 2.6);
+        pillar(-14, -12, 2, 5, pink); pillar(-14, 12, 2, 5, pink);
+        pillar(-8, -4, 2, 5, cyan); pillar(-8, 6, 2, 5, cyan);
+        b.sym(-4, -14, 1.2, 9, 3, stone);
+        neon(-4, -14, 1.3, 9.1, 2.5, pink); nsym(b, -4, -14, 1.4, 9.2, 0.2, dk(stone, 0.75), 2.8);
+        b.box(0, 0, 9, 9, 0.5, dark);                    // raised centre stage
+        for (const s of [-1, 1]) { nb(b, 0, s * 4.5, 9.1, 0.12, 0.08, cyan, 0.46, 0.9); nb(b, s * 4.5, 0, 0.12, 9.1, 0.08, cyan, 0.46, 0.9); }
+        pillar(0, 0, 2, 3.4, cyan);
+        b.box(0, 0, 2.1, 2.1, 0.2, cyan, { y: 3.4, e: 1, solid: false, flat: true });
+        nb(b, 0, 0, 0.5, 0.5, 9, cyan, 3.6, 0.6);        // a beam of light rising from the centre
+        b.sym(-3.5, -3.5, 1, 1, 4, stone); b.sym(-3.5, 3.5, 1, 1, 4, stone);
+        nsym(b, -3.5, -3.5, 1.3, 1.3, 0.22, dk(stone, 0.8), 3.8); nsym(b, -3.5, 3.5, 1.3, 1.3, 0.22, dk(stone, 0.8), 3.8);
+        nsym(b, -3.5, -3.5, 1.06, 1.06, 0.1, pink, 2.9, 1); nsym(b, -3.5, 3.5, 1.06, 1.06, 0.1, pink, 2.9, 1);
+        b.sym(-13, 2, 1, 5, 1.2, dark); nsym(b, -13, 2, 1.06, 5.06, 0.08, violet, 1.14, 0.8);
+        b.sym(-18, -16, 4, 1, 1.2, dark); nsym(b, -18, -16, 4.06, 1.06, 0.08, violet, 1.14, 0.8);
+        b.sym(-10, 16, 1, 4, 2.6, stone); nsym(b, -10, 16, 1.1, 4.1, 0.12, cyan, 2.0, 1);
+        // glowing lines and rune tiles set into the floor
+        nsym(b, -12, 0, 14, 0.12, 0.02, pink, 0, 0.8); nsym(b, -19, 0, 0.12, 9, 0.02, pink, 0, 0.8);
+        for (const s of [-1, 1]) { nb(b, 0, s * 6.2, 12.4, 0.1, 0.02, violet, 0, 0.7); nb(b, s * 6.2, 0, 0.1, 12.4, 0.02, violet, 0, 0.7); }
+        for (let i = 0; i < 16; i++) { const x = -29 + b.rnd() * 26, z = -20 + b.rnd() * 40; nsym(b, Math.round(x) + 0.5, Math.round(z) + 0.5, 0.7, 0.7, 0.02, i % 3 ? violet : cyan, 0, 0.45); }
+        // broken stones on the ground (too low to block anything)
+        for (let i = 0; i < 14; i++) { const x = -29 + b.rnd() * 27, z = -20 + b.rnd() * 40, s = 0.3 + b.rnd() * 0.5; nsym(b, x, z, s, s * 0.8, 0.12 + b.rnd() * 0.12, dk(stone, 0.7 + b.rnd() * 0.2)); }
+        wallTrim(b, this, { band: pink, bandY: 4.6, bandH: 0.14, bandE: 1, skirt: cyan, skirtH: 0.1, skirtE: 0.8 });
+        // outside: dark towers with lit windows, a moon and stars
+        for (let i = 0; i < 14; i++) {
+          const side = i % 2 ? 1 : -1, x = -38 + i * 6 + b.rnd() * 3, z = side * (hz + 7 + b.rnd() * 9), w = 4 + b.rnd() * 4, h = 12 + b.rnd() * 16, c = i % 3 ? cyan : pink;
+          nb(b, x, z, w, w, h, [0.1, 0.09, 0.2]);
+          for (let y = 7.5; y < h - 1; y += 2.2) nb(b, x, z - side * (w / 2 + 0.03), w * 0.7, 0.06, 0.5, c, y, 0.9);
+        }
+        for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const z = -18 + i * 12, h = 14 + b.rnd() * 12; nb(b, s * (hx + 9 + b.rnd() * 6), z, 5, 5, h, [0.1, 0.09, 0.2]); nb(b, s * (hx + 6.4), z, 0.06, 3.4, 0.5, i % 2 ? pink : cyan, h * 0.6, 0.9); }
+        nb(b, -24, -52, 9, 1, 9, [1, 0.96, 0.82], 34, 1);
+        for (let i = 0; i < 70; i++) { const a = b.rnd() * 6.283, r = 20 + b.rnd() * 60; nb(b, Math.cos(a) * r, Math.sin(a) * r, 0.3, 0.3, 0.3, [1, 1, 1], 40 + b.rnd() * 30, 1); }
+      }
+    },
+    {
+      id: 'frostoutpost', name: 'Frost Outpost', desc: 'A snowy base with a control room in the middle.',
+      hx: 36, hz: 18, seed: 33,
+      bases: [{ x: -30, z: 0 }, { x: 30, z: 0 }], spawns: spawnsAt(33.5, SPAWN_Z),
+      pads: [], // no teleporters in matches
+      pal: { ground: [0.88, 0.92, 0.97], wall: [0.5, 0.58, 0.68] },
+      env: { skyTop: [0.5, 0.7, 0.93], fog: [0.86, 0.92, 0.98], sun: [0.3, 0.85, -0.4], sunCol: [0.62, 0.62, 0.68], amb: [0.6, 0.64, 0.72], fogD: 0.013 },
+      build(b) {
+        const metal = [0.42, 0.5, 0.6], ice = [0.6, 0.85, 0.98], orange = [0.98, 0.55, 0.15], dark = [0.28, 0.33, 0.42], snow = [0.97, 0.98, 1], red = [1, 0.25, 0.2], rock = [0.55, 0.62, 0.74];
+        const hx = this.hx, hz = this.hz;
+        // snow lying on top of a box
+        const cap = (x, z, sx, sz, h) => nsym(b, x, z, sx + 0.14, sz + 0.14, 0.14, snow, h);
+        // bunker around each base
+        b.sym(-25.5, 0, 1, 5, 2.6, metal); cap(-25.5, 0, 1, 5, 2.6);
+        b.sym(-28, -5.5, 6, 1, 2.6, metal); b.sym(-28, 5.5, 6, 1, 2.6, metal); cap(-28, -5.5, 6, 1, 2.6); cap(-28, 5.5, 6, 1, 2.6);
+        nsym(b, -24.97, 0, 0.06, 4.6, 0.3, orange, 1.2); nsym(b, -28, -4.97, 5.6, 0.06, 0.16, orange, 2.2, 0.9); nsym(b, -28, 4.97, 5.6, 0.06, 0.16, orange, 2.2, 0.9);
+        // control room in the centre with four doors
+        b.sym(-3.75, -5, 4.5, 1, 3.2, dark); b.sym(3.75, -5, 4.5, 1, 3.2, dark);
+        b.sym(-6, -3.25, 1, 3.5, 3.2, dark); b.sym(-6, 3.25, 1, 3.5, 3.2, dark);
+        b.sym(-3.75, -5, 4.6, 1.1, 0.14, orange, { y: 2.7, e: 1, solid: false, flat: true });
+        b.sym(3.75, -5, 4.6, 1.1, 0.14, orange, { y: 2.7, e: 1, solid: false, flat: true });
+        cap(-3.75, -5, 4.5, 1, 3.2); cap(3.75, -5, 4.5, 1, 3.2); cap(-6, -3.25, 1, 3.5, 3.2); cap(-6, 3.25, 1, 3.5, 3.2);
+        nsym(b, -3.75, -5.53, 2.2, 0.06, 0.9, [0.55, 0.8, 0.95], 1.3, 0.5); nsym(b, 3.75, -5.53, 2.2, 0.06, 0.9, [0.55, 0.8, 0.95], 1.3, 0.5); nsym(b, -6.53, -3.25, 0.06, 1.8, 0.9, [0.55, 0.8, 0.95], 1.3, 0.5); nsym(b, -6.53, 3.25, 0.06, 1.8, 0.9, [0.55, 0.8, 0.95], 1.3, 0.5);
+        nb(b, 0, 0, 10, 8, 0.02, [0.5, 0.56, 0.66]);     // metal floor inside the control room
+        b.box(0, 0, 2, 2, 1.2, orange);
+        nb(b, 0, 0, 2.1, 2.1, 0.1, dark, 1.1); nb(b, 0, 0, 0.16, 0.16, 5.5, metal, 1.2); nb(b, 0, 0, 1.4, 0.1, 0.1, metal, 5.2); nb(b, 0, 0, 0.1, 1.4, 0.1, metal, 4.4); nb(b, 0, 0, 0.3, 0.3, 0.3, red, 6.7, 1);
+        b.sym(-14, -8, 3, 3, 2.2, ice); b.sym(-14, 7, 2, 4, 2.2, ice);
+        nsym(b, -14, -8, 2.2, 2.2, 0.5, [0.8, 0.94, 1], 2.2); nsym(b, -14, -8, 1.2, 1.2, 0.5, [0.9, 0.98, 1], 2.7); nsym(b, -14, 7, 1.4, 3, 0.45, [0.8, 0.94, 1], 2.2);
+        b.sym(-19, -13, 2, 2, 1.2, orange); nsym(b, -19, -13, 2.06, 2.06, 0.16, dark, 0.5); cap(-19, -13, 2, 2, 1.2);
+        b.sym(-10, 13, 4, 1.2, 1.2, metal); cap(-10, 13, 4, 1.2, 1.2);
+        b.sym(-20, 3, 1.2, 4, 2.4, metal); cap(-20, 3, 1.2, 4, 2.4); nsym(b, -20, 3, 1.26, 4.06, 0.25, orange, 1.0);
+        // watchtower with stairs and a rail
+        b.sym(-8, -15, 4, 4, 2.2, metal);
+        b.sym(-5.65, -15, 0.7, 3, 1.65, metal); b.sym(-4.95, -15, 0.7, 3, 1.1, metal); b.sym(-4.25, -15, 0.7, 3, 0.55, metal);
+        nsym(b, -8, -15, 4.1, 4.1, 0.12, orange, 2.08);
+        for (const p of [[-10, -17], [-10, -13], [-6, -17], [-8, -17], [-10, -15]]) nsym(b, p[0] * 0.995, p[1] * 0.995, 0.1, 0.1, 0.95, dark, 2.2);
+        nsym(b, -9.95, -15, 0.08, 4, 0.08, dark, 3.1); nsym(b, -8, -16.95, 4, 0.08, 0.08, dark, 3.1);
+        // snow drifts, tracks and ice patches on the ground (all flat enough to walk over)
+        for (let i = 0; i < 18; i++) { const x = -34 + b.rnd() * 34, z = (b.rnd() < 0.5 ? -1 : 1) * (hz - 0.6 - b.rnd() * 1.2), w = 2 + b.rnd() * 3; nsym(b, x, z, w, 1.6, 0.16, snow); nsym(b, x + 0.3, z, w * 0.55, 1, 0.12, snow, 0.16); }
+        for (let i = 0; i < 10; i++) nsym(b, -30 + b.rnd() * 28, -15 + b.rnd() * 30, 1.5 + b.rnd() * 2, 1 + b.rnd() * 1.6, 0.015, [0.74, 0.88, 0.98]);
+        for (let x = -24; x <= -8; x += 1.3) { nsym(b, x, 1.1 + Math.sin(x) * 0.3, 0.5, 0.22, 0.012, [0.78, 0.83, 0.9]); nsym(b, x + 0.65, 0.6 + Math.sin(x) * 0.3, 0.5, 0.22, 0.012, [0.78, 0.83, 0.9]); }
+        nsym(b, -11, 0, 0.2, 2 * hz - 2, 0.015, orange);
+        wallTrim(b, this, { band: orange, bandY: 0.5, bandH: 0.3, skirt: snow, skirtH: 0.3, lamp: [0.8, 0.95, 1] });
+        nb(b, 0, hz + 0.5, 2 * hx + 2.4, 1.4, 0.16, snow, 6.3); nb(b, 0, -hz - 0.5, 2 * hx + 2.4, 1.4, 0.16, snow, 6.3);
+        // outside: pine trees, a radio mast and mountains
+        for (let i = 0; i < 20; i++) { const s = i % 2 ? 1 : -1; pine(b, -40 + i * 4.2 + b.rnd() * 2, s * (hz + 4 + b.rnd() * 7), 1.4 + b.rnd() * 0.7); }
+        for (const s of [-1, 1]) for (let i = 0; i < 4; i++) pine(b, s * (hx + 4 + b.rnd() * 6), -15 + i * 10 + b.rnd() * 3, 1.4 + b.rnd() * 0.7);
+        nb(b, 20, -hz - 6, 0.5, 0.5, 20, dark); nb(b, 20, -hz - 6, 3, 0.2, 0.2, dark, 16); nb(b, 20, -hz - 6, 2, 0.2, 0.2, dark, 12); nb(b, 20, -hz - 6, 0.5, 0.5, 0.5, red, 20, 1);
+        for (let i = 0; i < 9; i++) {
+          const a = i * 0.7 + b.rnd() * 0.3, r = 75 + b.rnd() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r, w = 38 + b.rnd() * 22, h = 26 + b.rnd() * 18;
+          nb(b, x, z, w, w * 0.8, h * 0.45, rock); nb(b, x, z, w * 0.66, w * 0.52, h * 0.3, dk(rock, 1.12), h * 0.45); nb(b, x, z, w * 0.36, w * 0.3, h * 0.25, snow, h * 0.75);
+        }
+        clouds(b, 12, [0.97, 0.98, 1], 34);
+      }
+    },
+    {
+      id: 'arena', name: 'Arena', desc: 'A white block arena high up in the clouds.',
+      hx: 26, hz: 17, seed: 51,
+      bases: [{ x: -21, z: 0 }, { x: 21, z: 0 }], spawns: spawnsAt(23.5, SPAWN_Z),
+      pads: [],
+      pal: { ground: [0.9, 0.92, 0.96], wall: [0.9, 0.92, 0.97] },
+      env: { skyTop: [0.13, 0.36, 0.9], fog: [0.84, 0.9, 0.99], sun: [0.4, 0.85, 0.25], sunCol: [0.36, 0.36, 0.38], amb: [0.8, 0.82, 0.88], fogD: 0.006 },
+      build(b) {
+        const W = [0.94, 0.95, 0.98], W2 = [0.86, 0.89, 0.95], edge = [0.6, 0.7, 0.88], blue = [0.35, 0.6, 1.0], grey = [0.7, 0.74, 0.82];
+        const hx = this.hx, hz = this.hz;
+        block(b, 0, 0, 5, 4, 2.4, W, edge);               // big block in the middle with a step on each side
+        block(b, -3.4, 0, 1.8, 2.4, 1.2, W2, edge);
+        block(b, -7, -8, 6, 1.6, 1.7, W, edge);            // long low wall
+        block(b, -7, 8.5, 1.6, 6, 2.2, W2, edge);
+        block(b, -12.5, 2, 3, 3, 2.3, W, edge);            // cube with a step
+        block(b, -12.5, -0.25, 3, 1.5, 1.15, W2, edge);
+        block(b, -15, -11.5, 4.5, 2.4, 1.2, W2, edge);     // low slab
+        block(b, -17.5, 10, 2.6, 2.6, 3.4, W, edge);       // tall tower
+        block(b, -18.4, -3.5, 1.4, 4.5, 1.7, W, edge);     // cover in front of each base
+        block(b, -2.5, 13, 5, 2, 1.1, W2, edge);
+        block(b, -9.5, -15.5, 3, 3, 2.4, W, edge);
+        // blue lines on the floor
+        for (const s of [-1, 1]) { nb(b, 0, s * 4.2, 11, 0.14, 0.02, blue, 0, 0.3); nb(b, s * 5.5, 0, 0.14, 8.4, 0.02, blue, 0, 0.3); }
+        nb(b, 0, 0, 0.16, 2 * hz, 0.015, grey);
+        nsym(b, -19.6, 0, 0.2, 2 * hz - 6, 0.045, edge); nsym(b, -11, 12.4, 12, 0.14, 0.02, grey); nsym(b, -11, -4.6, 0.14, 6, 0.02, grey);
+        for (let i = 0; i < 7; i++) nsym(b, -25 + i * 0.01, -12 + i * 4, 0.9, 0.9, 0.02, i % 2 ? edge : grey);
+        // glowing cubes sitting on top of the tall blocks
+        nsym(b, -17.5, 10, 0.8, 0.8, 0.8, blue, 3.4, 0.7); nb(b, 0, 0, 1, 1, 0.3, blue, 2.4, 0.7);
+        wallTrim(b, this, { band: blue, bandY: 3.2, bandH: 0.18, bandE: 0.6, skirt: grey, lamp: [1, 1, 1] });
+        // the arena floats in the sky: clouds all around it, some level with the walls
+        clouds(b, 22, [1, 1, 1], 8, 32); clouds(b, 14, [1, 1, 1], 30, 20);
+        for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4, r = 46 + b.rnd() * 14; nb(b, Math.cos(a) * r, Math.sin(a) * r, 5, 5, 2.4, W, 5 + b.rnd() * 12); }
+      }
+    }
+  ];
+
+  // Shared look for the lobby and the range: a bright sky room of white and black blocks with gift boxes.
+  const SKY_PAL = { ground: [0.84, 0.86, 0.9], wall: [0.6, 0.7, 0.8] };
+  const SKY_ENV = { skyTop: [0.16, 0.45, 0.95], fog: [0.86, 0.91, 0.98], sun: [0.35, 0.85, 0.3], sunCol: [0.62, 0.62, 0.64], amb: [0.56, 0.58, 0.64], fogD: 0.006 };
+  const WHITE = [0.93, 0.94, 0.97], BLACK = [0.1, 0.1, 0.13], RED = [0.85, 0.16, 0.18], GREEN = [0.1, 0.5, 0.26], GOLD = [1.0, 0.84, 0.25], SKYB = [0.45, 0.75, 1.0];
+  // A gift box: a solid block wrapped in a ribbon with a bow on top.
+  function present(b, x, z, s, h, col, rib) {
+    b.box(x, z, s, s, h, col, { flat: true });
+    b.box(x, z, s + 0.05, s * 0.14, h + 0.03, rib, { solid: false, flat: true });
+    b.box(x, z, s * 0.14, s + 0.05, h + 0.03, rib, { solid: false, flat: true });
+    b.box(x - s * 0.13, z, s * 0.2, s * 0.14, s * 0.12, rib, { y: h, solid: false, flat: true });
+    b.box(x + s * 0.13, z, s * 0.2, s * 0.14, s * 0.12, rib, { y: h, solid: false, flat: true });
+  }
+
+  // The walk-in lobby: every glowing pad teleports you into a match, the loadout or the shooting range.
+  TR.HUB = {
+    id: 'hub', name: 'Lobby', hx: 14, hz: 10, seed: 5, bases: null, pads: [],
+    spawns: [[{ x: -10.5, z: 0 }], [{ x: 10.5, z: 0 }]],
+    pal: SKY_PAL, env: SKY_ENV,
+    gates: [
+      { mode: '1v1', tip: 'Duel', x: 2.5, z: -7.5, col: [0.1, 0.75, 0.35] },
+      { mode: '2v2', tip: 'Duos', x: 4.5, z: -4.5, col: [0.0, 0.65, 0.75] },
+      { mode: '3v3', tip: 'Squads', x: 5.5, z: -1.5, col: [0.15, 0.4, 1.0] },
+      { mode: '4v4', tip: 'Big squads', x: 5.5, z: 1.5, col: [0.5, 0.3, 1.0] },
+      { mode: '5v5', tip: 'Full teams', x: 4.5, z: 4.5, col: [0.95, 0.25, 0.7] },
+      { mode: '1v7', tip: 'You vs seven', x: 2.5, z: 7.5, col: [1.0, 0.45, 0.1] },
+      { pvp: true, tip: 'Player vs player', x: 10.5, z: 0.5, col: [0.95, 0.7, 0.05] },
+      { loadout: true, tip: 'Pick your weapons', x: -8.5, z: -6.5, col: [0.25, 0.25, 0.35] },
+      { range: true, tip: 'Target practice', x: -8.5, z: 6.5, col: [0.9, 0.15, 0.2] }
+    ],
+    build(b) {
+      b.sym(-6, -7, 1.4, 1.4, 5, WHITE, { flat: true }); b.sym(-6, 7, 1.4, 1.4, 5, WHITE, { flat: true });
+      b.sym(-6, -7, 1.5, 1.5, 0.3, BLACK, { y: 5, solid: false, flat: true }); b.sym(-6, 7, 1.5, 1.5, 0.3, BLACK, { y: 5, solid: false, flat: true });
+      b.box(0, -10.4, 26, 0.3, 0.16, SKYB, { y: 3.4, e: 0.8, solid: false, flat: true });
+      b.box(0, 10.4, 26, 0.3, 0.16, SKYB, { y: 3.4, e: 0.8, solid: false, flat: true });
+      present(b, -2.5, 0, 2, 1.1, RED, GREEN);
+      present(b, -12, -8, 2.4, 1.7, GREEN, RED);
+      present(b, 12, 7.5, 2.6, 2.0, RED, WHITE);
+      present(b, 12.2, -7.6, 2.2, 1.4, GREEN, GOLD);
+      b.box(-0.5, 4.2, 3.4, 1.6, 0.7, WHITE, { flat: true });        // white and black blocks to hop on
+      b.box(-0.5, -4.2, 3.4, 1.6, 0.7, BLACK, { flat: true });
+      b.box(-12.5, 4, 1.6, 1.6, 1.3, BLACK, { flat: true });
+      b.box(-12.5, -3.6, 1.6, 1.6, 0.9, WHITE, { flat: true });
+      b.box(10.5, 0.5, 4, 4, 0.3, WHITE, { flat: true });             // stage for the PvP pad
+      b.box(13.2, 0.5, 0.3, 5, 3.4, GOLD, { e: 0.6, solid: false, flat: true });
+    }
+  };
+
+  // The shooting range: targets that stand still, walk, or soak up damage, at marked distances from the firing line.
+  TR.RANGE = {
+    id: 'range', name: 'Shooting range', hx: 22, hz: 9, seed: 9, bases: null, pads: [],
+    spawns: [[{ x: -18, z: 0 }], [{ x: 18, z: 0 }]],
+    pal: SKY_PAL, env: SKY_ENV,
+    gates: [
+      { exit: true, tip: 'Back to the lobby', x: -20, z: -6.5, col: [0.95, 0.7, 0.05] },
+      { loadout: true, tip: 'Change weapons', x: -20, z: 6.5, col: [0.25, 0.25, 0.35] }
+    ],
+    dummies: [
+      { name: 'Close', x: -15, z: -3.5 }, { name: '5 m', x: -9, z: -6 }, { name: '10 m', x: -4, z: -2.5 },
+      { name: '20 m', x: 6, z: 1 }, { name: '34 m', x: 20, z: 4 },
+      { name: 'Walker', x: 12, z: 0, span: 6.5, speed: 0.9 },
+      { name: 'Tank', x: -8, z: 6, hp: 2000 }
+    ],
+    build(b) {
+      b.box(-14, 0, 0.25, 18, 0.05, GOLD, { e: 0.5, solid: false, flat: true });             // firing line
+      for (const x of [-9, -4, 6, 20]) b.box(x, 0, 0.12, 18, 0.04, [0.45, 0.6, 0.8], { solid: false, flat: true });
+      b.box(0, -9.4, 42, 0.3, 0.16, SKYB, { y: 3.4, e: 0.8, solid: false, flat: true });
+      b.box(0, 9.4, 42, 0.3, 0.16, SKYB, { y: 3.4, e: 0.8, solid: false, flat: true });
+      b.box(-16.5, -7.6, 2.6, 2.6, 1.5, WHITE, { flat: true });                              // steps to practise jumps
+      b.box(-13.2, -7.6, 2.6, 2.6, 3.0, BLACK, { flat: true });
+      present(b, 0, -6, 2, 1.2, RED, GREEN);
+      present(b, 9, 6.5, 2.2, 1.5, GREEN, RED);
+    }
+  };
+
+  function builder(def) {
+    let seed = def.seed || 1;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const out = [];
+    return {
+      out, rnd,
+      box(x, z, sx, sz, h, c, o) {
+        o = o || {};
+        const y0 = o.y || 0, j = o.flat ? 0 : (rnd() - 0.5) * 0.07;
+        out.push({ x, y: y0 + h / 2, z, sx, sy: h, sz, c: [c[0] + j, c[1] + j, c[2] + j], e: o.e || 0, solid: o.solid !== false });
+      },
+      sym(x, z, sx, sz, h, c, o) { this.box(x, z, sx, sz, h, c, o); this.box(-x, -z, sx, sz, h, c, o); }
+    };
+  }
+
+  const GRAVITY = 21, STEP = 0.62;
+
+  const World = TR.World = {
+    def: null, hx: 0, hz: 0, boxes: [], pads: [], spawns: null, mini: null,
+
+    load(def) {
+      this.def = def; this.hx = def.hx; this.hz = def.hz;
+      const b = builder(def), P = def.pal, hx = def.hx, hz = def.hz;
+      def.build(b);
+      b.box(0, -hz - 0.5, 2 * hx + 2, 1, 6, P.wall, { flat: true });
+      b.box(0, hz + 0.5, 2 * hx + 2, 1, 6, P.wall, { flat: true });
+      b.box(-hx - 0.5, 0, 1, 2 * hz, 6, P.wall, { flat: true });
+      b.box(hx + 0.5, 0, 1, 2 * hz, 6, P.wall, { flat: true });
+      b.out.push({ x: 0, y: -0.25, z: 0, sx: 2 * hx + 2, sy: 0.5, sz: 2 * hz + 2, c: P.ground, e: 0, solid: false });
+      for (let t = 0; t < 2 && def.bases; t++) {
+        const f = def.bases[t], tc = TR.TEAM_COL[t];
+        const zone = [TR.lerp(P.ground[0], tc[0], 0.35), TR.lerp(P.ground[1], tc[1], 0.35), TR.lerp(P.ground[2], tc[2], 0.35)];
+        b.box(f.x + (t ? 2 : -2), f.z, 10, 18, 0.03, zone, { solid: false, flat: true });
+      }
+      this.pads = [];
+      def.pads.forEach((p, i) => {
+        const col = PAD_COLS[i % PAD_COLS.length], n = this.pads.length;
+        this.pads.push({ x: p[0], z: p[1], to: n + 1, col, pair: i }, { x: p[2], z: p[3], to: n, col, pair: i });
+      });
+      for (const p of this.pads) b.box(p.x, p.z, 1.7, 1.7, 0.1, [p.col[0] * 0.55, p.col[1] * 0.55, p.col[2] * 0.55], { e: 0.5, solid: false, flat: true });
+
+      for (const g of def.gates || []) b.box(g.x, g.z, 1.9, 1.9, 0.1, [g.col[0] * 0.55, g.col[1] * 0.55, g.col[2] * 0.55], { y: g.pvp ? 0.3 : 0, e: 0.5, solid: false, flat: true });
+      this.boxes = b.out.filter((o) => o.solid).map((o) => ({
+        minx: o.x - o.sx / 2, maxx: o.x + o.sx / 2, miny: o.y - o.sy / 2, maxy: o.y + o.sy / 2, minz: o.z - o.sz / 2, maxz: o.z + o.sz / 2
+      }));
+      this.spawns = def.spawns;
+      TR.R.setStatic(b.out);
+      Nav.build(this);
+      this.buildMini();
+      // sanity check: nothing important may sit inside a wall
+      const check = (x, z, what) => { if (Nav.blockedAt(x, z)) console.warn('Map ' + def.id + ': ' + what + ' is blocked at', x, z); };
+      (def.bases || []).forEach((f) => check(f.x, f.z, 'base'));
+      (def.gates || []).forEach((g) => check(g.x, g.z, 'lobby pad'));
+      def.spawns.forEach((s) => s.forEach((p) => check(p.x, p.z, 'spawn')));
+      this.pads.forEach((p) => check(p.x, p.z, 'teleporter'));
+    },
+
+    buildMini() {
+      const s = 2.5, c = document.createElement('canvas');
+      c.width = Math.round(this.hx * 2 * s); c.height = Math.round(this.hz * 2 * s);
+      const g = c.getContext('2d');
+      g.fillStyle = 'rgba(10,14,26,0.72)'; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = 'rgba(255,255,255,0.3)';
+      for (const b of this.boxes) {
+        if (b.maxy < 0.9 || Math.abs(b.minx) > this.hx || Math.abs(b.minz) > this.hz) continue;
+        g.fillRect((b.minx + this.hx) * s, (b.minz + this.hz) * s, (b.maxx - b.minx) * s, (b.maxz - b.minz) * s);
+      }
+      this.mini = c; this.miniScale = s;
+    },
+
+    // First solid box that overlaps a body of radius r and height h standing at (x,y,z).
+    overlap(x, y, z, r, h) {
+      const bs = this.boxes;
+      for (let i = 0; i < bs.length; i++) {
+        const b = bs[i];
+        if (x + r > b.minx && x - r < b.maxx && z + r > b.minz && z - r < b.maxz && y + h > b.miny && y < b.maxy) return b;
+      }
+      return null;
+    },
+
+    // Moves a character with gravity, wall sliding and automatic stair climbing.
+    move(e, dt) {
+      const r = e.radius, h = e.height;
+      e.hitWall = false;
+      let nx = e.x + e.vx * dt;
+      let hit = this.overlap(nx, e.y, e.z, r, h);
+      if (hit) {
+        const up = hit.maxy - e.y;
+        if (up > 0 && up <= STEP && e.onGround && !this.overlap(nx, hit.maxy + 0.002, e.z, r, h)) e.y = hit.maxy + 0.002;
+        else {
+          nx = e.vx > 0 ? hit.minx - r - 0.002 : hit.maxx + r + 0.002;
+          if (this.overlap(nx, e.y, e.z, r, h)) nx = e.x;
+          e.vx = 0; e.hitWall = true;
+        }
+      }
+      e.x = nx;
+      let nz = e.z + e.vz * dt;
+      hit = this.overlap(e.x, e.y, nz, r, h);
+      if (hit) {
+        const up = hit.maxy - e.y;
+        if (up > 0 && up <= STEP && e.onGround && !this.overlap(e.x, hit.maxy + 0.002, nz, r, h)) e.y = hit.maxy + 0.002;
+        else {
+          nz = e.vz > 0 ? hit.minz - r - 0.002 : hit.maxz + r + 0.002;
+          if (this.overlap(e.x, e.y, nz, r, h)) nz = e.z;
+          e.vz = 0; e.hitWall = true;
+        }
+      }
+      e.z = nz;
+      e.vy -= GRAVITY * dt;
+      let ny = e.y + e.vy * dt;
+      e.onGround = false;
+      if (ny <= 0) { ny = 0; if (e.vy < 0) e.vy = 0; e.onGround = true; }
+      else {
+        hit = this.overlap(e.x, ny, e.z, r, h);
+        if (hit) {
+          if (e.vy <= 0) { ny = hit.maxy + 0.002; e.onGround = true; }
+          else ny = Math.max(0, hit.miny - h - 0.002);
+          e.vy = 0;
+        }
+      }
+      e.y = ny;
+    },
+
+    // Distance to the first wall or floor along a ray, capped at maxT.
+    ray(ox, oy, oz, dx, dy, dz, maxT) {
+      let best = maxT;
+      if (dy < -1e-6) { const t = -oy / dy; if (t >= 0 && t < best) best = t; }
+      const bs = this.boxes;
+      for (let i = 0; i < bs.length; i++) {
+        const b = bs[i];
+        const t = TR.rayBox(ox, oy, oz, dx, dy, dz, b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz);
+        if (t > 0 && t < best) best = t;
+      }
+      return best;
+    },
+
+    // True when nothing solid sits between two points.
+    clear(ax, ay, az, bx, by, bz) {
+      const dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.hypot(dx, dy, dz);
+      if (d < 0.01) return true;
+      return this.ray(ax, ay, az, dx / d, dy / d, dz / d, d) >= d - 0.05;
+    }
+  };
+
+  // ---------- navigation grid for bots (1 unit cells) ----------
+  const hd = [], hi = [];
+  let hn = 0, popD = 0;
+  function hpush(d, i) {
+    let k = hn++; hd[k] = d; hi[k] = i;
+    while (k > 0) {
+      const p = (k - 1) >> 1;
+      if (hd[p] <= hd[k]) break;
+      const td = hd[p], ti = hi[p]; hd[p] = hd[k]; hi[p] = hi[k]; hd[k] = td; hi[k] = ti; k = p;
+    }
+  }
+  function hpop() {
+    const d = hd[0], i = hi[0];
+    hn--;
+    if (hn > 0) {
+      hd[0] = hd[hn]; hi[0] = hi[hn];
+      let k = 0;
+      for (;;) {
+        const l = 2 * k + 1, r = l + 1; let m = k;
+        if (l < hn && hd[l] < hd[m]) m = l;
+        if (r < hn && hd[r] < hd[m]) m = r;
+        if (m === k) break;
+        const td = hd[m], ti = hi[m]; hd[m] = hd[k]; hi[m] = hi[k]; hd[k] = td; hi[k] = ti; k = m;
+      }
+    }
+    popD = d;
+    return i;
+  }
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+  const Nav = TR.Nav = {
+    nx: 0, nz: 0, hx: 0, hz: 0, blocked: null, padCell: null,
+
+    build(W) {
+      const hx = W.hx, hz = W.hz, nx = hx * 2, nz = hz * 2;
+      this.nx = nx; this.nz = nz; this.hx = hx; this.hz = hz;
+      this.blocked = new Uint8Array(nx * nz);
+      this.padCell = new Int32Array(nx * nz).fill(-1);
+      this._dist = new Float64Array(nx * nz); // doubles: must compare exactly against the heap's values
+      this._prev = new Int32Array(nx * nz);
+      for (let j = 0; j < nz; j++) {
+        for (let i = 0; i < nx; i++) {
+          const cx = -hx + i + 0.5, cz = -hz + j + 0.5;
+          for (const b of W.boxes) {
+            if (b.maxy > STEP && b.miny < 1.8 && cx > b.minx - 0.5 && cx < b.maxx + 0.5 && cz > b.minz - 0.5 && cz < b.maxz + 0.5) { this.blocked[j * nx + i] = 1; break; }
+          }
+        }
+      }
+      // Stepping on a teleporter always sends you to its partner, so the bots' map treats a pad as a one-way jump.
+      for (const p of W.pads) {
+        const dest = W.pads[p.to], dc = this.cell(dest.x, dest.z), dci = dc % nx, dcj = (dc / nx) | 0;
+        let best = -1, bestD = Infinity;
+        for (const [dx, dz] of DIRS) {
+          const i = dci + dx, j = dcj + dz;
+          if (i < 0 || j < 0 || i >= nx || j >= nz || this.blocked[j * nx + i]) continue;
+          const d = Math.hypot(-hx + i + 0.5, -hz + j + 0.5);
+          if (d < bestD) { bestD = d; best = j * nx + i; }
+        }
+        this.padCell[this.cell(p.x, p.z)] = best;
+      }
+    },
+
+    cell(x, z) {
+      const i = TR.clamp(Math.floor(x + this.hx), 0, this.nx - 1), j = TR.clamp(Math.floor(z + this.hz), 0, this.nz - 1);
+      return j * this.nx + i;
+    },
+    blockedAt(x, z) { return this.blocked[this.cell(x, z)] === 1; },
+
+    // Nearest open cell to a point (used when a goal or a bot is pressed against a wall).
+    freeCell(x, z) {
+      const c = this.cell(x, z);
+      if (!this.blocked[c]) return c;
+      const ci = c % this.nx, cj = (c / this.nx) | 0;
+      let best = -1, bestD = Infinity;
+      for (let r = 1; r <= 5 && best < 0; r++) {
+        for (let j = cj - r; j <= cj + r; j++) {
+          for (let i = ci - r; i <= ci + r; i++) {
+            if (i < 0 || j < 0 || i >= this.nx || j >= this.nz || this.blocked[j * this.nx + i]) continue;
+            const d = Math.hypot(-this.hx + i + 0.5 - x, -this.hz + j + 0.5 - z);
+            if (d < bestD) { bestD = d; best = j * this.nx + i; }
+          }
+        }
+      }
+      return best;
+    },
+
+    // Straight-line walk test between two points on open cells (never across a teleporter).
+    walkable(x0, z0, x1, z1) {
+      const d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(d / 0.35));
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, c = this.cell(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
+        if (this.blocked[c]) return false;
+        if (this.padCell[c] >= 0 && i < n) return false;
+      }
+      return true;
+    },
+
+    // Shortest route as a list of waypoints. laneZ nudges a bot towards its own lane so teams spread out.
+    path(sx, sz, gx, gz, laneZ) {
+      const nx = this.nx, nz = this.nz, bl = this.blocked, pad = this.padCell;
+      const s = this.freeCell(sx, sz), g = this.freeCell(gx, gz);
+      if (s < 0 || g < 0) return [];
+      if (s === g) return [{ x: gx, z: gz, tp: false }];
+      const dist = this._dist, prev = this._prev;
+      dist.fill(Infinity); prev.fill(-1);
+      hn = 0; dist[s] = 0; hpush(0, s);
+      while (hn > 0) {
+        const u = hpop(), du = popD;
+        if (du > dist[u]) continue;
+        if (u === g) break;
+        if (pad[u] >= 0 && u !== s) {
+          const v = pad[u], nd = du + 2;
+          if (nd < dist[v]) { dist[v] = nd; prev[v] = u; hpush(nd, v); }
+          continue;
+        }
+        const ux = u % nx, uz = (u / nx) | 0;
+        for (let k = 0; k < 8; k++) {
+          const dx = DIRS[k][0], dz = DIRS[k][1], vx = ux + dx, vz = uz + dz;
+          if (vx < 0 || vz < 0 || vx >= nx || vz >= nz) continue;
+          const v = vz * nx + vx;
+          if (bl[v]) continue;
+          if (dx && dz) {
+            const a = uz * nx + vx, b = vz * nx + ux;
+            if (bl[a] || bl[b] || pad[a] >= 0 || pad[b] >= 0) continue;
+          }
+          let cost = dx && dz ? 1.414 : 1;
+          if (laneZ !== undefined) cost += 0.03 * Math.abs(vz + 0.5 - this.hz - laneZ);
+          const nd = du + cost;
+          if (nd < dist[v]) { dist[v] = nd; prev[v] = u; hpush(nd, v); }
+        }
+      }
+      if (prev[g] < 0) return [];
+      const out = [];
+      let c = g;
+      while (c !== s && c >= 0) {
+        const p = prev[c];
+        out.push({ x: -this.hx + (c % nx) + 0.5, z: -this.hz + ((c / nx) | 0) + 0.5, tp: p !== s && p >= 0 && pad[p] === c });
+        c = p;
+      }
+      out.reverse();
+      if (out.length && !bl[this.cell(gx, gz)]) { const last = out[out.length - 1]; if (!last.tp) { last.x = gx; last.z = gz; } }
+      return out;
+    }
+  };
+})();

@@ -1,0 +1,993 @@
+// Trigger Rivals - match rules, knockout rounds, lobby, HUD and the main loop
+(function () {
+  'use strict';
+  const TR = window.TR, M = TR.M, R = TR.R, World = TR.World, FX = TR.FX, A = TR.audio, I = TR.input, Combat = TR.Combat, Bots = TR.Bots;
+  const $ = (id) => document.getElementById(id);
+  const S = () => TR.save.data;
+
+  const MODES = [
+    { id: '1v1', n: [1, 1], tip: 'Duel' }, { id: '2v2', n: [2, 2], tip: 'Duos' }, { id: '3v3', n: [3, 3], tip: 'Squads' },
+    { id: '4v4', n: [4, 4], tip: 'Big squads' }, { id: '5v5', n: [5, 5], tip: 'Full teams' }, { id: '1v7', n: [1, 7], tip: 'You vs seven' }
+  ];
+  const BOT_NAMES = ['Pixel', 'Noodle', 'Zap', 'Biscuit', 'Turbo', 'Mango', 'Rocket', 'Waffle', 'Ziggy', 'Comet', 'Pickle', 'Bolt', 'Sprout', 'Echo', 'Nacho', 'Blip', 'Fizz', 'Tango'];
+  const WIN_ROUNDS = 5, ROUND_TIME = 100, PVP_WINS = 3; // a match goes to the first team to win 5 rounds
+  const LANES = [0, 0.6, -0.6, 0.3, -0.3, 0.8, -0.8];
+
+  const G = TR.G = {
+    inMatch: false, paused: false, phase: '', phaseT: 0, round: 1, wins: [0, 0], roundT: 0, time: 0, matchOver: false,
+    chars: [], player: null, teamKills: [0, 0], teamDmg: [0, 0], mode: MODES[2], roster: null,
+    cam: { x: 0, y: 16, z: 30, yaw: 0, pitch: -0.5, fov: TR.BASE_FOV },
+    hurtT: 0, hurtYaw: 0, hitT: 0, hitHead: false, flashT: 0, toastT: 0, adsK: 0, helpT: 0, orbit: 0, lastCount: 0
+  };
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nameHtml = (c) => '<span class="' + (c.team === 0 ? 'cb' : 'cr') + '">' + esc(c.name) + '</span>';
+  function setText(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
+  function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+  // ---------- knockout rounds ----------
+  // Knockouts last until the round ends: nobody comes back mid-round. A round goes to the team that knocks out every rival.
+  function aliveCount(team) { let n = 0; for (const c of G.chars) if (c.team === team && c.alive) n++; return n; }
+  function teamSize(team) { let n = 0; for (const c of G.chars) if (c.team === team) n++; return n; }
+  function checkKnockouts() {
+    const a0 = aliveCount(0), a1 = aliveCount(1);
+    if (a0 > 0 && a1 > 0) return;
+    if (a1 === 0 && a0 === 0) endRound(G.teamDmg[0] >= G.teamDmg[1] ? 0 : 1, 'Both teams are out: most damage dealt');
+    else if (a1 === 0) endRound(0, 'Every rival is knocked out');
+    else endRound(1, G.mode.id === '1v7' ? 'You were knocked out' : 'Your whole team is knocked out');
+  }
+
+  // ---------- messages ----------
+  function toast(main, sub, dur) {
+    $('toastMain').textContent = main; $('toastSub').textContent = sub || '';
+    $('toastMain').style.fontSize = '';
+    $('toast').style.opacity = 1; G.toastT = dur || 2.2;
+  }
+  function notice(main, sub) {
+    if (G.toastT > 1.2 && $('toastMain').style.fontSize === '') return; // never cover a big announcement
+    toast(main, sub, 2);
+    $('toastMain').style.fontSize = '28px';
+  }
+  function feed(html, mine) {
+    const el = document.createElement('div');
+    el.innerHTML = html; if (mine) el.className = 'mine';
+    const box = $('feed');
+    box.appendChild(el);
+    while (box.children.length > 5) box.removeChild(box.firstChild);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 5500);
+  }
+  // Knockout feed (top right): who, the weapon they used, and who they got.
+  const feedIcons = {};
+  function feedIcon(wid) {
+    if (!wid || !TR.GUNS[wid]) return '&#9656;';
+    return '<img class="fi" alt="" title="' + TR.WEAPONS[wid].name + '" src="' + (feedIcons[wid] || (feedIcons[wid] = TR.gunIcon(wid, 132, 44, true))) + '">';
+  }
+  G.onKill = function (att, v, head, wid, how) {
+    const mark = how === 'backstab' ? '<i class="fm">BACKSTAB</i>' : how === 'reflect' ? '<i class="fm">REFLECT</i>' : head ? '<i class="fm">HEADSHOT</i>' : '';
+    const mine = att === G.player || v === G.player;
+    feed(nameHtml(att) + feedIcon(wid) + mark + nameHtml(v), mine);
+    if (att === G.player) {
+      A.play('kill');
+      // the line under your crosshair when you get one
+      const el = $('elim');
+      el.innerHTML = '<b>You</b> eliminated ' + nameHtml(v) + ' <span>' + feedIcon(wid) + (TR.WEAPONS[wid] ? TR.WEAPONS[wid].name : '') + '</span>';
+      el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+      clearTimeout(G.elimTimer); G.elimTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+    if (G.phase === 'range' && G.rangeStat) G.rangeStat.kills++;
+    if (v === G.player) { $('deadTxt').textContent = 'by ' + att.name; }
+  };
+  G.onPlayerHurt = function (att) {
+    const p = G.player;
+    G.hurtT = 0.6; G.hurtYaw = TR.angDiff(Math.atan2(-(att.x - p.x), -(att.z - p.z)), p.yaw);
+    A.play('hurt');
+  };
+  // Floating damage numbers over whatever you hit. Hits that land together (shotgun pellets) add up into one number.
+  G.dnums = [];
+  G.onDamage = function (v, amt, head) {
+    const p = G.player, stab = !!G.backstab, purple = stab || (p.wep && p.wep.def.fx && Math.hypot(v.x - p.x, v.z - p.z) < 4);
+    let d = G.dnums[G.dnums.length - 1];
+    if (d && d.v === v && G.time - d.t < 0.02 && !stab) { d.amt += amt; if (head) d.cls = 'head'; }
+    else {
+      if (G.dnums.length > 24) G.dnums.shift();
+      d = { v, x: v.x, y: v.y + 1.95, z: v.z, amt, t: G.time, txt: stab ? 'BACKSTAB' : '', cls: purple ? 'purple' : head ? 'head' : '', ox: (Math.random() - 0.5) * 60 };
+      G.dnums.push(d);
+    }
+    if (G.phase === 'range' && G.rangeStat) { const s = G.rangeStat; s.total += amt; s.lastRef = d; s.hits.push({ t: G.time, amt }); }
+  };
+  G.tryEmote = function (c) {
+    myLoadout();
+    c.emote = { id: S().emote, t: 0 }; A.play('emote');
+  };
+  G.onPlayerHit = function (head) { G.hitT = 0.2; G.hitHead = head; A.play(head ? 'head' : 'hit', 0.8); };
+
+  // ---------- match flow ----------
+  function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function makeRoster(m) {
+    const mode = (m && m.n ? m : null) || MODES.find((x) => x.id === S().mode) || MODES[2];
+    const names = shuffle(BOT_NAMES.slice());
+    G.mode = mode;
+    G.roster = { blue: names.splice(0, mode.n[0] - 1), red: names.splice(0, mode.n[1]) };
+  }
+  // The player's loadout: a primary gun, the pistol, a melee weapon and a grenade. Some weapons are bought with money.
+  const PRIMARIES = ['rifle', 'heavyrifle', 'smg', 'carbine', 'burst', 'lmg', 'minigun', 'shotgun', 'dbarrel', 'autoshot', 'sniper', 'dmr', 'heavysniper', 'crossbow', 'laser', 'launcher', 'rpg', 'minirockets'];
+  const SECONDARIES = ['pistol', 'revolver', 'uzi', 'handcannon', 'dualies'], MELEES = ['fists', 'bat', 'katana', 'balisong', 'hammer', 'spear'], GRENADE = 'grenade';
+  const PRICES = { smg: 40, shotgun: 60, burst: 80, sniper: 100, lmg: 150, launcher: 200, rpg: 250, revolver: 30, uzi: 50, bat: 20, katana: 300, balisong: 10500,
+    heavyrifle: 70, carbine: 110, minigun: 400, dbarrel: 90, autoshot: 180, dmr: 120, heavysniper: 300, crossbow: 140, laser: 350, minirockets: 280, handcannon: 80, dualies: 90, hammer: 150, spear: 120, e_cheer: 20, e_spin: 40, e_dance: 60 }, WIN_MONEY = 10, SOLO_HP = 300000;
+  // TESTING: while this is true every weapon is free. Set it to false to make the prices above count.
+  const ALL_FREE = true;
+  const owns = (id) => ALL_FREE || !PRICES[id] || !!(S().owned && S().owned[id]);
+  // Emotes always cost money, also while the weapons are free for testing. Wave has no price: everyone starts with it.
+  const ownsEmote = (id) => !PRICES['e_' + id] || !!(S().owned && S().owned['e_' + id]);
+  const cash = (n) => '$' + Math.floor(n).toLocaleString('en-US');
+  function myLoadout() {
+    if (!S().owned || typeof S().owned !== 'object') S().owned = {};
+    if (!(S().money >= 0)) S().money = 0;
+    if (!PRIMARIES.includes(S().primary) || !owns(S().primary)) S().primary = PRIMARIES[0];
+    if (!SECONDARIES.includes(S().secondary) || !owns(S().secondary)) S().secondary = SECONDARIES[0];
+    if (!MELEES.includes(S().melee) || !owns(S().melee)) S().melee = MELEES[0];
+    if (!TR.EMOTES[S().emote] || !ownsEmote(S().emote)) S().emote = 'wave';
+    return { guns: [S().primary, S().secondary, S().melee, GRENADE], perk: S().perk };
+  }
+  function botLoadout() {
+    const pool = S().diff === 'l1' ? ['rifle', 'smg', 'shotgun'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper'];
+    return { guns: [TR.pick(pool), 'pistol'], perk: TR.pick(['armor', 'runner', 'hands', 'medic']) };
+  }
+
+  // PLAY on the main menu: a random mode on a random map, straight into the match.
+  function quickMatch() { A.init(); A.play('ui'); startMatch({ mode: TR.pick(MODES), def: TR.pick(TR.MAPS) }); }
+  function startMatch(o) {
+    A.init();
+    o = o && o.mode && o.def ? o : null; // (a click event lands here too when this is a button handler)
+    G.quick = !!o;
+    if (o) makeRoster(o.mode); else if (!G.roster) makeRoster();
+    const mode = G.mode, diff = TR.DIFFS[S().diff] || TR.DIFFS.l3;
+    const def = o ? o.def : TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);
+    World.load(def); FX.clear();
+    G.chars = []; G.earned = 0;
+    let id = 0;
+    const p = new TR.Char(id++, 'You', 0, true, myLoadout());
+    if (mode.id === '1v7') { p.hpFixed = SOLO_HP; p.dmgMul = 1.25; }
+    Bots.init(p, TR.DIFFS.l3, 'attack', 0); // only used by the ?auto test mode
+    G.player = p; G.chars.push(p);
+    [G.roster.blue, G.roster.red].forEach((names, team) => {
+      names.forEach((name, i) => {
+        const c = new TR.Char(id++, name, team, false, botLoadout());
+        c.dmgMul = diff.dmg;
+        Bots.init(c, diff, 'attack', LANES[i % LANES.length] * World.hz * 0.8);
+        G.chars.push(c);
+      });
+    });
+    G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
+    $('feed').innerHTML = '';
+    ['menu', 'lobby', 'results', 'pause', 'modal'].forEach((s) => show(s, false));
+    show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
+    lock();
+    startRound();
+    if (!TR.debug.auto) openLoadout(true); // choose your guns in the game before the first round starts
+  }
+
+  // The walk-in lobby: run around a small room and step on a pad to be teleported into a match.
+  // Walk-in rooms: the lobby and the shooting range. No rounds or timers, just you, the pads and (in the range) targets.
+  function enterRoom(def, phase, quiet) {
+    if (!quiet) { A.init(); A.play('ui'); }
+    World.load(def); FX.clear(); TR.Nades.clear();
+    const p = new TR.Char(0, 'You', 0, true, myLoadout());
+    G.player = p; G.chars = [p]; G.dnums = []; G.teamKills = [0, 0]; G.teamDmg = [0, 0];
+    p.spawn(World.spawns[0][0]); p.protectT = 0;
+    G.inMatch = true; G.paused = false; G.phase = phase; G.time = 0; G.helpT = 9; G.gateCd = 0;
+    G.flashT = 0; G.hurtT = 0; G.hitT = 0;
+    $('feed').innerHTML = '';
+    ['menu', 'lobby', 'results', 'pause', 'modal', 'dead', 'count', 'loadout', 'elim', 'specBar'].forEach((s) => show(s, false));
+    show('hud', true); show('help', true); $('hud').classList.add('hub'); $('hud').classList.toggle('range', phase === 'range');
+    if (phase === 'hub') unlock(); else lock();
+    FX.beam(p.x, p.z, TR.TEAM_COL[0], 0.8);
+    G.onLoadoutPad = false;
+  }
+  // The lobby is where the game starts. PLAY (or Enter) drops you into a random match; the pads pick a mode.
+  const NPC_SPOTS = [[-4, -2.2], [-1, 2.4], [-7, 1.5], [1.5, -0.5], [-9.5, -3], [7.5, -6.5], [8, 5.5]];
+  function enterHub(quiet) {
+    quiet = quiet === true; // (a click event lands here too when this is a button handler)
+    enterRoom(TR.HUB, 'hub', quiet);
+    // a few bots hang around the lobby so it does not feel empty
+    const names = shuffle(BOT_NAMES.slice()), guns = ['rifle', 'smg', 'shotgun', 'sniper', 'burst', 'lmg', 'dmr'];
+    NPC_SPOTS.forEach((s, i) => {
+      const c = new TR.Char(i + 1, names[i], i % 3 === 2 ? 1 : 0, false, { guns: [guns[i % guns.length], 'pistol'], perk: '' });
+      c.npc = { tx: s[0], tz: s[1], wait: 1 + Math.random() * 4, stuck: 0 };
+      c.spawn({ x: s[0], z: s[1] }); c.protectT = 0; c.yaw = Math.random() * 6.283;
+      G.chars.push(c);
+    });
+    toast('LOBBY', 'Press PLAY (or Enter) for a random match, or walk onto a pad to pick a mode.', 6);
+  }
+  // Lobby bots: stroll to a random spot, stand around for a bit, sometimes emote.
+  function npcStep(c, dt) {
+    const n = c.npc, W = World.def;
+    if (c.emote) { c.emote.t += dt; if (c.emote.t >= TR.EMOTES[c.emote.id].dur) c.emote = null; c.vx = c.vz = 0; return; }
+    if (n.wait > 0) {
+      n.wait -= dt; c.vx = c.vz = 0;
+      if (n.wait <= 0) {
+        if (Math.random() < 0.3) { c.emote = { id: TR.pick(Object.keys(TR.EMOTES)), t: 0 }; n.wait = 0.5 + Math.random() * 2; return; }
+        for (let i = 0; i < 12; i++) {
+          const x = (Math.random() * 2 - 1) * (W.hx - 1.5), z = (Math.random() * 2 - 1) * (W.hz - 1.5);
+          if (!TR.Nav.blockedAt(x, z) && !W.gates.some((g) => Math.hypot(g.x - x, g.z - z) < 1.6)) { n.tx = x; n.tz = z; break; }
+        }
+        n.stuck = 0; n.lx = c.x; n.lz = c.z;
+      }
+      return;
+    }
+    const dx = n.tx - c.x, dz = n.tz - c.z, d = Math.hypot(dx, dz);
+    n.stuck += dt;
+    if (n.stuck > 1) { if (Math.hypot(c.x - n.lx, c.z - n.lz) < 0.5) d0(); n.stuck = 0; n.lx = c.x; n.lz = c.z; }
+    if (d < 0.4) { d0(); return; }
+    c.vx = dx / d * 2.3; c.vz = dz / d * 2.3;
+    c.yaw += TR.angDiff(Math.atan2(-dx, -dz), c.yaw) * Math.min(1, 8 * dt); c.pitch = 0;
+    function d0() { n.wait = 1.5 + Math.random() * 5; c.vx = c.vz = 0; }
+  }
+  function enterRange() {
+    enterRoom(TR.RANGE, 'range');
+    G.rangeStat = { total: 0, kills: 0, hits: [], lastRef: null };
+    TR.RANGE.dummies.forEach((d, i) => {
+      const c = new TR.Char(i + 1, d.name, 1, false, { guns: ['pistol'], perk: '' });
+      c.dummy = d; if (d.hp) c.hpFixed = d.hp;
+      c.spawn(d); c.protectT = 0;
+      G.chars.push(c);
+    });
+    toast('SHOOTING RANGE', 'Try every weapon on the targets. Press M to change weapons, B to emote.', 6);
+  }
+  // Range targets never fight back. Some walk from side to side.
+  function dummyStep(c) {
+    const d = c.dummy;
+    if (!d.span) return;
+    const nz = d.z + Math.sin(G.time * d.speed) * d.span, dz = nz - c.z;
+    c.z = nz; c.walkAmt = 1; c.walkPhase += Math.abs(dz) * 2.1; c.yaw = dz > 0 ? Math.PI : 0;
+  }
+  function updateHub(dt) {
+    const p = G.player, gates = World.def.gates;
+    for (const c of G.chars) updateChar(c, dt);
+    G.gateCd -= dt;
+    const onPad = gates.find((g) => g.loadout && Math.hypot(p.x - g.x, p.z - g.z) <= 0.85);
+    if (onPad && !G.onLoadoutPad) { G.onLoadoutPad = true; openLoadout(); return; }
+    if (!onPad) G.onLoadoutPad = false;
+    for (const g of gates) {
+      if (g.loadout || Math.hypot(p.x - g.x, p.z - g.z) > 0.85) continue;
+      if (g.mode) {
+        S().mode = g.mode; TR.save.store(); makeRoster();
+        A.play('tp'); startMatch(); G.flashT = 0.4;
+        return;
+      }
+      if (g.range || g.exit) { if (g.range) enterRange(); else enterHub(); A.play('tp'); G.flashT = 0.4; return; }
+      if (G.gateCd <= 0) {
+        const w = S().botWins;
+        G.gateCd = 3; A.play('ui');
+        if (w < PVP_WINS) toast('PVP LOCKED', 'Win ' + (PVP_WINS - w) + ' more ' + (PVP_WINS - w === 1 ? 'match' : 'matches') + ' against bots to unlock it', 3);
+        else toast('PVP UNLOCKED', 'Online matchmaking is not connected in this build yet', 3);
+      }
+    }
+  }
+
+  function startRound() {
+    FX.clear(); TR.Nades.clear();
+    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = ROUND_TIME; G.phase = 'countdown'; G.phaseT = 3.4; G.lastCount = 4;
+    for (let t = 0; t < 2; t++) {
+      const pts = World.spawns[t].slice().sort((a, b) => Math.abs(a.z) - Math.abs(b.z));
+      G.chars.filter((c) => c.team === t).forEach((c, i) => c.spawn(pts[i % pts.length]));
+    }
+    G.player.pitch = 0;
+    show('dead', false); show('elim', false);
+    G.specI = 0; show('specBar', false);
+    const goal = G.mode.id === '1v7' ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
+    toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + goal, 3.5);
+  }
+
+  function specStep(d) {
+    const p = G.player, n = Math.max(1, G.chars.filter((c) => c !== p && c.team === p.team && c.alive).length);
+    G.specI = (((G.specI || 0) % n) + d + n) % n; A.play('ui');
+  }
+  function specView() { G.specTop = !G.specTop; A.play('ui'); }
+  function endRound(winner, reason) {
+    if (G.phase !== 'live') return;
+    G.phase = 'roundEnd'; G.phaseT = 4.2; G.wins[winner]++;
+    if (winner === 0) { S().money = (S().money || 0) + WIN_MONEY; G.earned += WIN_MONEY; TR.save.store(); reason += '  +' + cash(WIN_MONEY); }
+    G.matchOver = G.wins[winner] >= WIN_ROUNDS;
+    toast(winner === 0 ? 'ROUND WON' : 'ROUND LOST', reason, 4);
+    A.play(winner === 0 ? 'win' : 'lose');
+  }
+  function timeUp() {
+    // share of the team still standing, so 1v7 is fair too
+    const f0 = aliveCount(0) / teamSize(0), f1 = aliveCount(1) / teamSize(1);
+    const w = f0 > f1 ? 0 : f1 > f0 ? 1 : G.teamDmg[0] >= G.teamDmg[1] ? 0 : 1;
+    endRound(w, f0 === f1 ? 'Time up: most damage dealt' : 'Time up: more of the team still standing');
+  }
+
+  function scoreTable() {
+    let h = '<table class="sb"><tr><th>PLAYER</th><th>KNOCKOUTS</th><th>KNOCKED OUT</th><th>DAMAGE</th></tr>';
+    for (let t = 0; t < 2; t++) {
+      G.chars.filter((c) => c.team === t).sort((a, b) => b.kills - a.kills).forEach((c) => {
+        h += '<tr class="' + (t ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c.isPlayer ? '' : ' <small style="opacity:.5">BOT</small>') + '</td><td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
+      });
+    }
+    return h + '</table>';
+  }
+
+  function endMatch() {
+    const won = G.wins[0] > G.wins[1], before = S().botWins;
+    G.inMatch = false; G.phase = '';
+    unlock(); show('specBar', false);
+    if (won) { S().botWins = before + 1; TR.save.store(); }
+    $('resTitle').textContent = won ? 'VICTORY' : 'DEFEAT';
+    $('resTitle').style.color = won ? 'var(--gold)' : 'var(--red)';
+    $('resScore').innerHTML = '<span class="cb">BLUE ' + G.wins[0] + '</span> &ndash; <span class="cr">' + G.wins[1] + ' RED</span>';
+    $('resTable').innerHTML = scoreTable();
+    const w = S().botWins;
+    $('resUnlock').textContent = w >= PVP_WINS ? (before < PVP_WINS ? 'PVP UNLOCKED! You beat the bots ' + PVP_WINS + ' times.' : 'PvP is unlocked.') : 'PvP unlock: ' + w + ' / ' + PVP_WINS + ' wins against bots';
+    $('resMoney').textContent = 'You earned ' + cash(G.earned) + ' this match. You now have ' + cash(S().money || 0) + '.';
+    show('hud', false); show('results', true);
+    A.play(won ? 'win' : 'lose');
+  }
+
+  // Custom match: the setup screen where you pick mode, map and bot level yourself.
+  function toSetup() {
+    G.inMatch = false; G.paused = false; G.phase = '';
+    unlock();
+    ['hud', 'pause', 'results', 'menu', 'loadout'].forEach((s) => show(s, false));
+    openLobby();
+  }
+  function toMenu() {
+    G.inMatch = false; G.paused = false; G.phase = '';
+    unlock();
+    ['hud', 'pause', 'results', 'lobby', 'loadout'].forEach((s) => show(s, false));
+    World.load(TR.pick(TR.MAPS)); FX.clear(); show('menu', true);
+  }
+  // QUIT: from a match or the range you go back to the lobby; from the lobby you go to the title screen.
+  function quit() { if (G.phase === 'hub') toMenu(); else enterHub(); }
+
+  // ---------- pointer lock and pause ----------
+  function lock() {
+    if (TR.debug.nolock) { I.locked = true; return; }
+    try { const p = $('gl').requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* browser refused: stay paused */ }
+  }
+  function unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  // Aiming without mouse lock: the mouse still turns the view, and holding it near a screen edge keeps turning.
+  let freeHintT = 9;
+  function freeAim(dt) {
+    I.free = G.inMatch && !G.paused && !I.locked;
+    document.body.classList.toggle('aim', I.free);
+    document.body.classList.toggle('hubcur', G.inMatch && (G.phase === 'hub' || !$('specBar').classList.contains('hidden')));
+    if (!I.free || !I.inside || G.hubHover) return;
+    const E = 0.15, edge = (v) => (v < E ? (v - E) / E : v > 1 - E ? (v - (1 - E)) / E : 0);
+    I.mdx += edge(I.mx) * 950 * dt; I.mdy += edge(I.my) * 420 * dt;
+  }
+  function setPaused(p) {
+    if (!G.inMatch) return;
+    G.paused = p; show('pause', p); show('loadout', false);
+    if (p) { $('sens').value = S().sens; $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); }
+  }
+  document.addEventListener('pointerlockchange', () => {
+    if (TR.debug.nolock) return;
+    I.locked = document.pointerLockElement === $('gl');
+    if (!I.locked && G.inMatch && !G.paused && G.phase !== 'hub') setPaused(true);
+    else if (I.locked && G.paused) setPaused(false);
+  });
+
+  // ---------- per-frame game update ----------
+  function updateChar(c, dt) {
+    if (!c.alive) {
+      // only the range targets come back; in a match you stay out until the round ends
+      if (c.dummy) c.respawnT = Math.min(c.respawnT, 1.5);
+      c.respawnT -= dt;
+      if (c.dummy && c.respawnT <= 0) { c.spawn(c.dummy); c.protectT = 0; FX.beam(c.x, c.z, TR.TEAM_COL[1], 0.4); }
+      return;
+    }
+    c.protectT -= dt; c.tpCd -= dt; c.fireT -= dt; c.swapT -= dt;
+    c.kick = Math.max(0, c.kick - dt * 7);
+    for (const x of c.weapons) { x.cd -= dt; if (x !== c.wep && x.def.throw && x.reloadT > 0) { x.reloadT -= dt; if (x.reloadT <= 0) x.ammo = x.def.mag; } }
+    const w = c.wep;
+    if (w.reloadT > 0) {
+      const rl = TR.GUNS[w.id].rl;
+      if (c === G.player && rl) { const ev = TR.RELOAD_SND[rl.t], t = 1 - w.reloadT / w.reloadMax; while ((w.rs || 0) < ev.length && t >= ev[w.rs || 0][0]) { A.play(ev[w.rs || 0][1]); w.rs = (w.rs || 0) + 1; } }
+      w.reloadT -= dt; if (w.reloadT <= 0) w.ammo = w.def.mag;
+    }
+    if (c.hp < c.maxHp && G.time - c.lastHitT > (c.loadout.perk === 'medic' ? 3 : 6)) c.hp = Math.min(c.maxHp, c.hp + 14 * dt);
+    if (c.dummy) { dummyStep(c); return; }
+    if (c.npc) npcStep(c, dt);
+    else if (c.isPlayer && (!TR.debug.auto || G.phase === 'hub' || G.phase === 'range')) TR.Player.update(c, dt); else Bots.update(c, dt);
+    World.move(c, dt);
+    const sp = Math.hypot(c.vx, c.vz);
+    c.walkPhase += sp * dt * 2.1;
+    c.walkAmt += (Math.min(1, sp / 5) - c.walkAmt) * Math.min(1, 10 * dt);
+    // teleporters
+    if (c.tpCd <= 0 && c.y < 0.6) {
+      for (const p of World.pads) {
+        const dx = c.x - p.x, dz = c.z - p.z;
+        if (dx * dx + dz * dz > 0.49) continue;
+        const d = World.pads[p.to];
+        c.x = d.x; c.z = d.z; c.y = 0.02; c.tpCd = 2.5;
+        FX.beam(p.x, p.z, p.col, 0.5); FX.beam(d.x, d.z, p.col, 0.6);
+        if (c.bot) c.bot.repathT = 0;
+        if (c === G.player) { G.flashT = 0.35; A.play('tp'); }
+        else A.play('tp', TR.clamp(1 - Math.hypot(d.x - G.player.x, d.z - G.player.z) / 30, 0, 1) * 0.6);
+        break;
+      }
+    }
+  }
+
+  function update(dt) {
+    G.time += dt;
+    const p = G.player;
+    if (G.phase === 'countdown') {
+      G.phaseT -= dt;
+      const n = Math.ceil(G.phaseT);
+      if (n !== G.lastCount && n >= 1 && n <= 3) { G.lastCount = n; A.play('beep'); }
+      for (const c of G.chars) { if (c.isPlayer && !TR.debug.auto) TR.Player.update(c, dt); World.move(c, dt); }
+      if (G.phaseT <= 0) { G.phase = 'live'; A.play('go'); toast('GO!', '', 0.9); }
+    } else if (G.phase === 'live') {
+      G.roundT -= dt;
+      for (const c of G.chars) updateChar(c, dt);
+      checkKnockouts();
+      if (G.phase === 'live' && G.roundT <= 0) timeUp();
+      if (!p.alive) {
+        // out for the rest of the round: after a moment you watch a teammate (click to switch)
+        const watching = p.respawnT < TR.RESPAWN_TIME - 1.4 && G.spec;
+        if (watching) {
+          // spectate bar: left click / A / left arrow = previous teammate, right click / D / right arrow = next
+          if (I.justL || I.just.KeyA || I.just.ArrowLeft) specStep(-1);
+          if (I.justR || I.just.KeyD || I.just.ArrowRight) specStep(1);
+          if (I.just.KeyV) specView();
+          if (I.just.KeyL) { enterHub(); return; }
+          setText($('specName').firstChild, G.spec.name);
+          setText($('specName').lastChild, 'Watching  -  ' + Math.round(G.spec.hp) + ' HP  -  you are out until the round ends');
+        }
+        show('dead', !watching); show('specBar', !!watching);
+        setText($('deadTxt'), 'by ' + (p.lastAttacker ? p.lastAttacker.name : '?') + '  -  out until the round ends');
+      }
+    } else if (G.phase === 'hub' || G.phase === 'range') {
+      updateHub(dt);
+    } else if (G.phase === 'roundEnd') {
+      G.phaseT -= dt;
+      if (G.phaseT <= 0) { if (G.matchOver) { endMatch(); return; } G.round++; startRound(); }
+    }
+    FX.update(dt); TR.Nades.update(dt);
+    // camera
+    const cam = G.cam, d = p.wep ? p.wep.def : null;
+    if (p.alive && p.emote) {
+      // while you emote the camera steps out in front of you
+      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), dist = Math.max(0.9, Math.min(3.6, World.ray(p.x, p.y + 1.6, p.z, fx, 0, fz, 4) - 0.35));
+      cam.x = p.x + fx * dist; cam.y = p.y + 1.75; cam.z = p.z + fz * dist; cam.yaw = p.yaw + Math.PI; cam.pitch = -0.12;
+      cam.fov += (TR.BASE_FOV - cam.fov) * Math.min(1, 14 * dt); G.adsK = 0;
+    } else if (p.alive) {
+      cam.x = p.x; cam.y = p.y + 1.62 - (p.slideK || 0) * 0.62; cam.z = p.z; cam.yaw = p.yaw; cam.pitch = p.pitch;
+      const want = TR.BASE_FOV / (p.ads && d ? d.zoom : 1);
+      cam.fov += (want - cam.fov) * Math.min(1, 14 * dt);
+      G.adsK += ((p.ads ? 1 : 0) - G.adsK) * Math.min(1, 14 * dt);
+    } else {
+      const mates = G.chars.filter((c) => c !== p && c.team === p.team && c.alive);
+      const t = G.spec = mates.length ? mates[(G.specI || 0) % mates.length] : null;
+      if (t && p.respawnT < TR.RESPAWN_TIME - 1.4) {
+        // follow a living teammate from behind
+        const bx = Math.sin(t.yaw), bz = Math.cos(t.yaw), k = Math.min(1, 7 * dt);
+        if (G.specTop) {
+          // V switches to a view from high above
+          cam.x += (t.x + bx * 5 - cam.x) * k; cam.y += (t.y + 15 - cam.y) * k; cam.z += (t.z + bz * 5 - cam.z) * k;
+          cam.yaw += TR.angDiff(t.yaw, cam.yaw) * k; cam.pitch += (-1.2 - cam.pitch) * k;
+        } else {
+          const dist = Math.max(0.8, Math.min(3.6, World.ray(t.x, t.y + 2.2, t.z, bx, 0, bz, 4.2) - 0.35));
+          cam.x += (t.x + bx * dist - cam.x) * k; cam.y += (t.y + 2.35 - cam.y) * k; cam.z += (t.z + bz * dist - cam.z) * k;
+          cam.yaw += TR.angDiff(t.yaw, cam.yaw) * k; cam.pitch += (-0.2 + t.pitch * 0.5 - cam.pitch) * k;
+        }
+      } else {
+        cam.y += (p.y + 4.5 - cam.y) * Math.min(1, 2 * dt);
+        cam.pitch += (-0.75 - cam.pitch) * Math.min(1, 2 * dt);
+      }
+      cam.fov += (TR.BASE_FOV - cam.fov) * Math.min(1, 8 * dt); G.adsK = 0;
+    }
+  }
+
+  function menuCam(dt) {
+    G.orbit += dt * 0.07; G.time += dt;
+    const r = World.hx * 1.05, cx = Math.cos(G.orbit) * r, cz = Math.sin(G.orbit) * r * 0.8, cam = G.cam;
+    cam.x = cx; cam.y = 17; cam.z = cz; cam.yaw = Math.atan2(cx, cz); cam.pitch = -Math.atan2(17, Math.hypot(cx, cz)) + 0.08; cam.fov = TR.BASE_FOV;
+    FX.update(dt);
+  }
+
+  // ---------- drawing ----------
+  const base = M.create(), m1 = M.create(), m2 = M.create(), m3 = M.create(), m4 = M.create();
+  function part(lx, ly, lz, rx, ox, oy, oz, sx, sy, sz, r, g, b, e) {
+    M.trs(m1, lx, ly, lz, rx, 0, 1, 1, 1);
+    M.trs(m2, ox, oy, oz, 0, 0, sx, sy, sz);
+    M.mul(m3, base, m1); M.mul(m4, m3, m2);
+    R.box(m4, r, g, b, e);
+  }
+  const SKIN = [0.96, 0.8, 0.64];
+  function drawChar(c) {
+    const tc = TR.TEAM_COL[c.team], e = c.protectT > 0 ? 0.5 : 0;
+    // emote pose: turn, hop, leg swing and where each arm points (PI = straight up)
+    const em = c.emote, t = em ? em.t : 0;
+    let turn = 0, hop = 0, sw = Math.sin(c.walkPhase) * 0.75 * c.walkAmt, armL = Math.PI / 2 + c.pitch, armR = armL;
+    if (em) {
+      armL = 0.15; armR = 0.15;
+      if (em.id === 'wave') armR = Math.PI + Math.sin(t * 11) * 0.45;
+      else if (em.id === 'cheer') { armL = armR = Math.PI + Math.sin(t * 16) * 0.15; hop = Math.abs(Math.sin(t * 7)) * 0.4; }
+      else if (em.id === 'spin') { turn = t * 11; armL = armR = Math.PI * 0.55; hop = 0.08; }
+      else if (em.id === 'dance') { turn = Math.sin(t * 5) * 0.7; sw = Math.sin(t * 11) * 0.7; armL = Math.PI * 0.6 + Math.sin(t * 11) * 1.2; armR = Math.PI * 0.6 - Math.sin(t * 11) * 1.2; hop = Math.abs(Math.sin(t * 11)) * 0.12; }
+    }
+    M.trs(base, c.x, c.y + hop, c.z, 0, c.yaw + turn, 1, 1, 1);
+    const hp = em ? 0 : c.pitch * 0.5;
+    part(-0.15, 0.8, 0, sw, 0, -0.4, 0, 0.24, 0.8, 0.26, tc[0] * 0.42, tc[1] * 0.42, tc[2] * 0.42, e);
+    part(0.15, 0.8, 0, -sw, 0, -0.4, 0, 0.24, 0.8, 0.26, tc[0] * 0.42, tc[1] * 0.42, tc[2] * 0.42, e);
+    part(0, 1.12, 0, 0, 0, 0, 0, 0.6, 0.66, 0.32, tc[0], tc[1], tc[2], e);
+    part(0, 1.46, 0, hp, 0, 0.21, 0, 0.4, 0.4, 0.4, SKIN[0], SKIN[1], SKIN[2], e);
+    part(0, 1.46, 0, hp, 0, 0.25, -0.2, 0.42, 0.12, 0.06, tc[0], tc[1], tc[2], 0.7);
+    part(0, 1.46, 0, hp, 0, 0.43, 0, 0.44, 0.08, 0.44, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);
+    part(0, 1.46, 0, hp, 0, 0.3, 0.13, 0.44, 0.22, 0.18, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);          // helmet back
+    part(0, 1.46, 0, hp, -0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); part(0, 1.46, 0, hp, 0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); // ear pieces
+    part(-0.15, 0.8, 0, sw, 0, -0.75, -0.04, 0.26, 0.11, 0.36, 0.12, 0.12, 0.15, e);                           // shoes
+    part(0.15, 0.8, 0, -sw, 0, -0.75, -0.04, 0.26, 0.11, 0.36, 0.12, 0.12, 0.15, e);
+    part(-0.15, 0.8, 0, sw, 0, -0.42, -0.135, 0.2, 0.14, 0.03, 0.2, 0.2, 0.24, e); part(0.15, 0.8, 0, -sw, 0, -0.42, -0.135, 0.2, 0.14, 0.03, 0.2, 0.2, 0.24, e); // knee pads
+    part(0, 1.12, 0, 0, 0, -0.3, 0, 0.63, 0.09, 0.35, 0.12, 0.12, 0.15, e);                                    // belt
+    part(0, 1.12, 0, 0, 0, -0.3, -0.17, 0.12, 0.1, 0.03, 0.85, 0.72, 0.25, 0.3);                               // buckle
+    part(0, 1.12, 0, 0, 0, 0.08, -0.165, 0.4, 0.32, 0.03, tc[0] * 0.6, tc[1] * 0.6, tc[2] * 0.6, e);           // chest plate
+    part(0, 1.12, 0, 0, 0, 0.12, -0.185, 0.2, 0.06, 0.02, Math.min(1, tc[0] + 0.5), Math.min(1, tc[1] + 0.5), Math.min(1, tc[2] + 0.5), 0.6); // team light
+    part(0, 1.12, 0, 0, 0, 0.04, 0.23, 0.42, 0.46, 0.16, tc[0] * 0.5, tc[1] * 0.5, tc[2] * 0.5, e);            // backpack
+    part(0, 1.12, 0, 0, 0, 0.3, 0.23, 0.3, 0.08, 0.12, 0.2, 0.2, 0.24, e);
+    part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.26, 0, 0.16, 0.52, 0.16, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, e);
+    part(0.36, 1.34, 0, armR, 0, -0.26, 0, 0.16, 0.52, 0.16, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, e);
+    part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.56, 0, 0.17, 0.12, 0.17, SKIN[0], SKIN[1], SKIN[2], e); part(0.36, 1.34, 0, armR, 0, -0.56, 0, 0.17, 0.12, 0.17, SKIN[0], SKIN[1], SKIN[2], e); // hands
+    part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); part(0.36, 1.34, 0, armR, 0, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); // shoulder pads
+    const gun = TR.GUNS[c.wep.id], gs = 1.1, gz = -0.5 - gun.hand * gs;
+    if (!em) for (const a of gun.boxes) part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, a[6][0], a[6][1], a[6][2], a[7] || 0);
+    if (c.fireT > 0) {
+      M.trs(m1, 0.2, 1.3, 0, c.pitch, 0, 1, 1, 1); M.trs(m2, 0, 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.28, 0.28, 0.28);
+      M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9);
+    }
+  }
+
+  function drawPads() {
+    const gates = World.def.gates || [];
+    for (const p of World.pads.concat(gates)) {
+      const c = p.col, t = G.time * 2 + (p.pair || 0) * 2 + p.x;
+      M.trs(m1, p.x, 1.4, p.z, 0, t, 1.1, 2.8, 1.1); R.glow(m1, c[0], c[1], c[2], 0.16 + 0.05 * Math.sin(t * 2));
+      for (let i = 0; i < 3; i++) {
+        const a = t + i * 2.094, y = 0.4 + ((G.time * 0.9 + i * 0.33) % 1) * 2.2;
+        M.trs(m1, p.x + Math.cos(a) * 0.62, y, p.z + Math.sin(a) * 0.62, a, a, 0.14, 0.14, 0.14); R.glow(m1, c[0], c[1], c[2], 0.85);
+      }
+    }
+  }
+
+  // The gun in your hands. Aiming raises it so the top of the gun sits just under the crosshair.
+  const smooth = (a, b, t) => { const k = TR.clamp((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const SHELL = [0.8, 0.14, 0.12], BRASS = [0.9, 0.72, 0.25];
+  const GUARD = TR.GUARD = [0.2, 1.3, -0.02, 0.06]; // katana guard stance: tilt, turn, shift right, shift up
+  function drawViewmodel() {
+    const p = G.player, w = p.wep;
+    if (!p.alive || !w || (w.def.scope && G.adsK > 0.8)) return;
+    const gun = TR.GUNS[w.id], k = G.adsK, bobX = Math.sin(p.walkPhase) * 0.012 * p.walkAmt, bobY = Math.abs(Math.cos(p.walkPhase)) * 0.012 * p.walkAmt;
+    const ps0 = gun.pose || [0, 0, 0, 0]; // how a melee weapon is held: tilt up, turn in, shift
+    // a reflecting katana is held sideways across your view as a guard, hilt low on the right and the tip up to the left
+    G.guardK = (G.guardK || 0) + ((w.def.reflect && p.reflectT > 0 ? 1 : 0) - (G.guardK || 0)) * 0.25;
+    const gk = w.def.reflect ? G.guardK : 0, ps = gk > 0.01 ? [TR.lerp(ps0[0], GUARD[0], gk), TR.lerp(ps0[1], GUARD[1], gk), GUARD[2] * gk, GUARD[3] * gk, ps0[4]] : ps0;
+    let x = TR.lerp(0.24, 0, k) + bobX * (1 - k) + ps[2], y = TR.lerp(-0.22, -gun.top * 0.72 - 0.014, k) - bobY * (1 - k) + ps[3], z = TR.lerp(-0.5, -0.42, k) + p.kick * (w.def.melee ? -0.2 : 0.05) + p.charge * 0.14;
+    let rx = (w.def.melee ? -p.kick * 0.25 : p.kick * 0.07 + p.charge * 0.5) + ps[0], ry = 0.03 * (1 - k) + ps[1] + (w.def.melee ? p.kick * 0.45 : 0);
+    const armed = !w.def.throw || (w.ammo > 0 && w.reloadT <= 0);
+    // ---- reloading: the moving part gets an offset, a second hand does the work ----
+    const rl = gun.rl, t = w.reloadT > 0 && rl ? 1 - w.reloadT / w.reloadMax : -1;
+    let ox = 0, oy = 0, oz = 0, hidePart = false, hand2 = null, shell = null;
+    if (t >= 0) {
+      const hold = smooth(0, 0.12, t) * (1 - smooth(0.9, 1, t));          // gun is lifted and turned so you can see the work
+      const part = rl.x || gun.boxes[rl.i[0]];
+      rx += hold * 0.16; ry += hold * 0.62; x -= hold * 0.07; y += hold * 0.13; z -= hold * 0.1;
+      if (rl.t === 'mag') {
+        oy = t < 0.4 ? -smooth(0.14, 0.34, t) * 0.6 : -(1 - smooth(0.46, 0.74, t)) * 0.6;   // old magazine falls, new one comes up
+        if (t >= 0.42 && t < 0.82) hand2 = [part[0], part[1] + oy - part[4] / 2 - 0.035, part[2]];
+        y += smooth(0.74, 0.77, t) * (1 - smooth(0.77, 0.83, t)) * 0.022;                  // slapped home
+        z += smooth(0.84, 0.88, t) * (1 - smooth(0.88, 0.95, t)) * 0.06;                   // bolt racked
+      } else if (rl.t === 'shell') {
+        const u = TR.clamp((t - 0.1) / 0.68, 0, 0.999) * 4, f = u % 1;                     // four shells, one at a time
+        if (t > 0.1 && t < 0.78) {
+          const sk = smooth(0, 0.7, f);
+          shell = f < 0.78 ? [0, -0.075 - (1 - sk) * 0.34, -0.02 + (1 - sk) * 0.1] : null;
+          hand2 = [0, -0.13 - (1 - sk) * 0.34, -0.02 + (1 - sk) * 0.1];
+          y += smooth(0.7, 0.78, f) * (1 - smooth(0.78, 0.95, f)) * 0.012;
+        }
+        oz = smooth(0.82, 0.87, t) * (1 - smooth(0.87, 0.94, t)) * 0.11;                    // pump back and forward
+      } else if (rl.t === 'cyl') {
+        ox = -smooth(0.12, 0.24, t) * (1 - smooth(0.8, 0.9, t)) * 0.09;                    // swings out to the side
+        rx += smooth(0.26, 0.34, t) * (1 - smooth(0.4, 0.48, t)) * 0.5;                    // tipped up to shake the empties out
+        if (t >= 0.48 && t < 0.78) { const f = ((t - 0.48) / 0.1) % 1; hand2 = [part[0] + ox - 0.02, part[1] - 0.09 - Math.abs(Math.sin(f * Math.PI)) * 0.05, part[2] + 0.02]; shell = [hand2[0], hand2[1] + 0.05, hand2[2]]; }
+      } else if (rl.t === 'front') {
+        hidePart = t < 0.3;
+        oz = -(1 - smooth(0.3, 0.72, t)) * 0.5;                                            // new rocket slides in from the front
+        if (t >= 0.3 && t < 0.8) hand2 = [part[0], part[1] - part[4] / 2 - 0.04, part[2] + oz];
+        z += smooth(0.72, 0.76, t) * (1 - smooth(0.76, 0.84, t)) * 0.04;
+      }
+    } else if (w.reloadT > 0) { const dip = Math.sin((1 - w.reloadT / w.reloadMax) * Math.PI); y -= dip * 0.2; rx -= dip * 0.7; }
+    if (p.swapT > 0) y -= (p.swapT / 0.3) * 0.25;
+    const sc = 0.72 * (ps[4] || 1);
+    M.trs(base, x, y, z - 0.1, rx, ry, sc, sc, sc);
+    const tc = TR.TEAM_COL[0];
+    const vbox = (a, r, g, b, e) => { M.trs(m1, a[0], a[1], a[2], 0, 0, a[3], a[4], a[5]); M.mul(m2, base, m1); R.vm(m2, r, g, b, e); };
+    const moved = (a) => vbox([a[0] + ox, a[1] + oy, a[2] + oz, a[3], a[4], a[5]], a[6][0], a[6][1], a[6][2], a[7] || 0);
+    if (armed) gun.boxes.forEach((a, i) => {
+      if (t >= 0 && rl.i.includes(i)) { if (!hidePart) moved(a); } else vbox(a, a[6][0], a[6][1], a[6][2], a[7] || 0);
+    });
+    if (t >= 0 && rl.x && oy < -0.01) moved(rl.x);
+    if (shell) { vbox([shell[0], shell[1], shell[2], 0.032, 0.032, 0.07], SHELL[0], SHELL[1], SHELL[2], 0); vbox([shell[0], shell[1], shell[2] + 0.04, 0.034, 0.034, 0.016], BRASS[0], BRASS[1], BRASS[2], 0); }
+    if (hand2) {
+      vbox([hand2[0], hand2[1], hand2[2], 0.075, 0.07, 0.1], SKIN[0], SKIN[1], SKIN[2], 0);
+      vbox([hand2[0] - 0.03, hand2[1] - 0.24, hand2[2] + 0.06, 0.1, 0.42, 0.11], tc[0], tc[1], tc[2], 0);
+    }
+    if (!gun.noHand) {
+      vbox([0.012, -0.11, gun.hand + 0.02, 0.07, 0.1, 0.095], SKIN[0], SKIN[1], SKIN[2], 0);
+      vbox([0.07, -0.19, gun.hand + 0.3, 0.11, 0.11, 0.5], tc[0], tc[1], tc[2], 0);
+    }
+    if (gk > 0.3) {
+      // a soft glint runs along the guarding blade; a white star flashes where a shot is turned back
+      const since = G.time - (p.reflectHitT || -9), gl = 0.35 + 0.15 * Math.sin(G.time * 10);
+      vbox([0, 0.012, -0.42, 0.014, 0.012, 0.72], 0.7 + gl * 0.3, 0.95, 1, gl);
+      if (since < 0.22) {
+        const f = 1 - since / 0.22, len = 0.16 + 0.3 * f, zc = -0.36 - ((p.reflectHitT * 7.3) % 1) * 0.3;
+        vbox([0, -0.01, zc, 0.02, len, 0.02], 1, 1, 1, 1); vbox([0, -0.01, zc, 0.02, 0.02, len], 1, 1, 1, 1);
+        vbox([0, -0.01, zc, 0.03, len * 0.3, len * 0.3], 0.8, 0.95, 1, 1);
+      }
+    }
+    if (w.def.fx && p.kick > 0.08) for (let i = 1; i <= 4; i++) vbox([-0.07 * i * p.kick, 0.02 * i, -0.2 - 0.03 * i, 0.012, 0.05, 0.3], 0.78, 0.45, 1, 1); // purple trail behind the blade
+    if (p.fireT > 0) { const s = 0.09 + Math.random() * 0.06; vbox([0, 0.02, gun.muzzle - 0.04, s, s, s], 1, 0.9, 0.5, 1); }
+  }
+
+  function draw() {
+    R.begin();
+    drawPads();
+    for (const c of G.chars) { if (c.alive && !(c === G.player && G.inMatch && !c.emote)) drawChar(c); }
+    FX.draw();
+    if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote) drawViewmodel(); }
+    R.render(G.cam, World.def.env);
+  }
+
+  // ---------- HUD ----------
+  const pr = { x: 0, y: 0, ok: false }, tagPool = [], gateTags = [];
+  function pips(el, n, total) {
+    const key = n + '/' + total;
+    if (el._v === key) return;
+    el._v = key;
+    let h = '';
+    for (let i = 0; i < total; i++) h += '<span' + (i < n ? ' class="on"' : '') + '></span>';
+    el.innerHTML = h;
+  }
+  function rangeHud() {
+    const s = G.rangeStat;
+    if (!s) return;
+    while (s.hits.length && G.time - s.hits[0].t > 3) s.hits.shift();
+    let sum = 0;
+    for (const h of s.hits) sum += h.amt;
+    setText($('rangeTxt'), 'Last hit ' + Math.round(s.lastRef ? s.lastRef.amt : 0) + '  |  Damage per second ' + Math.round(sum / 3) + '  |  Total ' + Math.round(s.total).toLocaleString('en-US') + '  |  Knockouts ' + s.kills);
+  }
+  function hud(dt) {
+    const p = G.player, w = p.wep;
+    const hub = G.phase === 'hub' || G.phase === 'range';
+    if (hub) { hudBody(dt, p, w); if (G.phase === 'range') rangeHud(); return; }
+    pips($('pipsB'), G.wins[0], WIN_ROUNDS); pips($('pipsR'), G.wins[1], WIN_ROUNDS);
+    setText($('roundLbl'), 'ROUND ' + G.round + '  -  FIRST TO ' + WIN_ROUNDS);
+    const t = Math.max(0, Math.ceil(G.roundT));
+    setText($('timer'), ((t / 60) | 0) + ':' + String(t % 60).padStart(2, '0'));
+    const a0 = aliveCount(0), a1 = aliveCount(1), n0 = teamSize(0), n1 = teamSize(1), mine = $('koMine'), theirs = $('koEnemy');
+    setText(mine, 'Blue alive: ' + a0 + ' / ' + n0); setText(theirs, 'Red alive: ' + a1 + ' / ' + n1);
+    mine.className = a0 * n1 > a1 * n0 ? 'good' : ''; theirs.className = a1 * n0 > a0 * n1 ? 'warn' : '';
+    hudBody(dt, p, w);
+    minimap();
+  }
+  // The part of the HUD shared by matches and the lobby: health, ammo, hit feedback, messages and labels.
+  function hudBody(dt, p, w) {
+    setText($('hpNum'), Math.ceil(p.hp).toLocaleString('en-US'));
+    const hpK = TR.clamp(p.hp / p.maxHp, 0, 1), fill = $('hpFill');
+    fill.style.width = (hpK * 100).toFixed(0) + '%'; fill.style.background = hpK > 0.5 ? '#4be37a' : hpK > 0.25 ? '#ffd23f' : '#ff5a4d';
+    if (w) {
+      setText($('ammoNum'), w.def.melee ? '' : String(w.ammo)); const stabIn = w.def.backstab ? (G.player.stabAt || 0) - G.time : 0;
+      const refIn = (G.player.reflectAt || 0) - G.time;
+      setText($('ammoMag'), w.def.backstab ? (stabIn > 0 ? 'E BACKSTAB ' + stabIn.toFixed(1) + 's' : 'E BACKSTAB READY')
+        : w.def.reflect ? (G.player.reflectT > 0 ? 'REFLECTING ' + G.player.reflectT.toFixed(1) + 's' : refIn > 0 ? 'E REFLECT in ' + refIn.toFixed(1) + 's' : 'E REFLECT READY')
+        : w.def.melee ? 'MELEE' : ' / ' + w.def.mag);
+      setText($('wepName'), w.reloadT > 0 ? (w.def.throw ? 'RECHARGING...' : 'RELOADING...') : w.def.name.toUpperCase());
+      setText($('cash'), cash(S().money || 0));
+      const sl = $('slots');
+      if (sl.children.length !== p.weapons.length) sl.innerHTML = p.weapons.map(() => '<span></span>').join('');
+      p.weapons.forEach((x, i) => { const el = sl.children[i]; el.className = p.cur === i ? 'on' : ''; setText(el, (i + 1) + ' ' + x.def.kind); });
+      show('reloadBar', w.reloadT > 0 && p.alive);
+      if (w.reloadT > 0) $('reloadBar').firstChild.style.width = ((1 - w.reloadT / w.reloadMax) * 100).toFixed(0) + '%';
+      const scoped = p.alive && w.def.scope && G.adsK > 0.8;
+      show('scope', scoped); show('cross', p.alive && !scoped);
+    }
+    G.hurtT = Math.max(0, G.hurtT - dt); G.hitT = Math.max(0, G.hitT - dt); G.flashT = Math.max(0, G.flashT - dt);
+    $('hurt').style.opacity = Math.min(1, G.hurtT * 2 + (hpK < 0.3 && p.alive ? 0.35 : 0));
+    $('dmgdir').style.opacity = Math.min(1, G.hurtT * 2.5); $('dmgdir').style.transform = 'rotate(' + (-G.hurtYaw).toFixed(3) + 'rad)';
+    const hm = $('hitm'); hm.style.opacity = Math.min(1, G.hitT * 8); hm.className = G.hitHead ? 'head' : '';
+    $('flash').style.opacity = G.flashT * 2;
+    if (G.toastT > 0) { G.toastT -= dt; if (G.toastT <= 0) $('toast').style.opacity = 0; }
+    const cd = G.phase === 'countdown' && G.phaseT <= 3 && G.phaseT > 0;
+    show('count', cd); if (cd) setText($('count'), String(Math.ceil(G.phaseT)));
+    if (G.helpT > 0) { G.helpT -= dt; if (G.helpT <= 0) show('help', false); }
+    const tab = !!I.keys.Tab;
+    if (tab !== G.boardOn) { G.boardOn = tab; show('board', tab); }
+    if (tab && (G.boardT = (G.boardT || 0) - dt) <= 0) { G.boardT = 0.4; $('board').innerHTML = scoreTable(); }
+    if (I.free && freeHintT > 0) freeHintT -= dt;
+    show('clickhint', I.free && freeHintT > 0);
+    tags();
+  }
+
+  const dnumPool = [];
+  function tags() {
+    const cam = G.cam, box = $('tags');
+    let n = 0;
+    for (const c of G.chars) {
+      if (c === G.player || !c.alive) continue;
+      const dist = Math.hypot(c.x - cam.x, c.z - cam.z);
+      if (c.team !== 0 && (dist > 55 || !World.clear(cam.x, cam.y, cam.z, c.x, c.y + 1.5, c.z))) continue;
+      R.project(c.x, c.y + 2.15, c.z, pr);
+      if (!pr.ok) continue;
+      let el = tagPool[n];
+      if (!el) { el = tagPool[n] = document.createElement('div'); el.innerHTML = '<span></span><div class="bar"><i></i></div>'; box.appendChild(el); }
+      n++;
+      el.style.display = ''; el.className = 'ntag ' + (c.team === 0 ? 'b' : 'r');
+      setText(el.firstChild, c.name);
+      el.lastChild.firstChild.style.width = (TR.clamp(c.hp / c.maxHp, 0, 1) * 100).toFixed(0) + '%';
+      el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%)';
+      el.style.opacity = dist > 35 ? 0.6 : 1;
+    }
+    for (let i = n; i < tagPool.length; i++) tagPool[i].style.display = 'none';
+    const dn = G.dnums;
+    for (let i = dn.length - 1; i >= 0; i--) if (G.time - dn[i].t > 0.9) dn.splice(i, 1);
+    dn.forEach((d, i) => {
+      let el = dnumPool[i];
+      if (!el) { el = dnumPool[i] = document.createElement('div'); box.appendChild(el); }
+      const k = (G.time - d.t) / 0.9;
+      R.project(d.x, d.y + k * 0.9, d.z, pr);
+      if (!pr.ok) { el.style.display = 'none'; return; }
+      el.style.display = ''; el.className = 'dnum' + (d.cls ? ' ' + d.cls : '');
+      setText(el, d.txt || String(Math.round(d.amt)));
+      el.style.opacity = k < 0.6 ? 1 : ((1 - k) / 0.4).toFixed(2);
+      el.style.transform = 'translate(' + (pr.x + d.ox).toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%) scale(' + (1 + Math.max(0, 0.2 - k) * 2.5).toFixed(2) + ')';
+    });
+    for (let i = dn.length; i < dnumPool.length; i++) dnumPool[i].style.display = 'none';
+    const gates = ((G.phase === 'hub' || G.phase === 'range') && World.def.gates) || [];
+    gates.forEach((g, i) => {
+      let el = gateTags[i];
+      if (!el) { el = gateTags[i] = document.createElement('div'); el.className = 'gtag'; el.innerHTML = '<b></b><span></span>'; box.appendChild(el); }
+      R.project(g.x, g.pvp ? 4.6 : 2.9, g.z, pr);
+      if (!pr.ok) { el.style.display = 'none'; return; }
+      const locked = g.pvp && S().botWins < PVP_WINS;
+      el.style.display = ''; el.style.color = 'rgb(' + g.col.map((v) => (v * 255) | 0).join(',') + ')';
+      setText(el.firstChild, g.loadout ? 'LOADOUT' : g.range ? 'RANGE' : g.exit ? 'LOBBY' : g.pvp ? (locked ? 'PVP (locked)' : 'PVP') : g.mode);
+      setText(el.lastChild, g.pvp && locked ? S().botWins + ' / ' + PVP_WINS + ' bot wins' : g.tip);
+      el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%)';
+    });
+    for (let i = gates.length; i < gateTags.length; i++) gateTags[i].style.display = 'none';
+  }
+
+  function minimap() {
+    const cv = $('mini'), hx = World.hx, hz = World.hz, W = 190, H = Math.round(W * hz / hx);
+    if (cv.height !== H) cv.height = H;
+    const g = cv.getContext('2d'), s = W / (hx * 2), X = (x) => (x + hx) * s, Z = (z) => (z + hz) * s;
+    g.clearRect(0, 0, W, H); g.drawImage(World.mini, 0, 0, W, H);
+    for (const p of World.pads) { g.fillStyle = 'rgb(' + p.col.map((v) => (v * 255) | 0).join(',') + ')'; g.fillRect(X(p.x) - 3, Z(p.z) - 3, 6, 6); }
+    for (const c of G.chars) {
+      if (!c.alive || c === G.player) continue;
+      if (c.team !== 0 && c.fireT < -1.5) continue; // enemies only show up briefly after shooting
+      g.fillStyle = c.team === 0 ? '#8fbcff' : '#ff7a70';
+      g.beginPath(); g.arc(X(c.x), Z(c.z), 3, 0, 6.3); g.fill();
+    }
+    const p = G.player;
+    if (p.alive) {
+      g.save(); g.translate(X(p.x), Z(p.z)); g.rotate(-p.yaw);
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 5); g.lineTo(0, 2); g.lineTo(-5, 5); g.closePath(); g.fill(); g.restore();
+    }
+  }
+
+  // ---------- lobby ----------
+  const ICONS = {};
+  const gunTile = (id) => '<img alt="" src="' + (ICONS[id] || (ICONS[id] = TR.gunIcon(id, 96, 48))) + '"><b>' + esc(TR.WEAPONS[id].kind) + '</b><small>' + esc(TR.WEAPONS[id].name) + '</small>';
+  // One weapon tile. A weapon you do not own shows its price, and clicking it buys it if you have the money.
+  function weaponTile(box, id, slotKey, tag) {
+    const fixed = !slotKey, mine = owns(id), b = document.createElement(fixed ? 'div' : 'button');
+    b.className = 'tile' + (fixed || S()[slotKey] === id ? ' on' : '') + (mine ? '' : ' locked');
+    b.innerHTML = gunTile(id) + (tag ? '<i class="slot">' + tag + '</i>' : '') + (mine ? '' : '<i class="price">' + cash(PRICES[id]) + '</i>');
+    if (!fixed) b.onclick = () => {
+      A.init();
+      if (!owns(id)) {
+        const need = PRICES[id] - (S().money || 0);
+        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more to buy the ' + TR.WEAPONS[id].kind + '. You get ' + cash(WIN_MONEY) + ' for every round you win.', true); return; }
+        S().money -= PRICES[id]; S().owned[id] = true; A.play('buy');
+      } else A.play('ui');
+      S()[slotKey] = id; TR.save.store();
+      loMsg(TR.WEAPONS[id].kind + ': ' + TR.WEAPONS[id].tip + '.');
+      renderLoadout(true);
+      const p = G.player; if (p && G.inMatch) { p.loadout = myLoadout(); p.equip(); p.cur = { primary: 0, secondary: 1, melee: 2 }[slotKey]; }
+    };
+    box.appendChild(b);
+  }
+  // One emote tile: buy it with money, then B plays the one you picked.
+  function emoteTile(box, id) {
+    const em = TR.EMOTES[id], key = 'e_' + id, mine = ownsEmote(id), b = document.createElement('button');
+    b.className = 'tile' + (S().emote === id ? ' on' : '') + (mine ? '' : ' locked');
+    b.innerHTML = '<span class="emo">' + em.icon + '</span><b>' + esc(em.name) + '</b><small>' + esc(em.tip) + '</small>' + (mine ? '' : '<i class="price">' + cash(PRICES[key]) + '</i>');
+    b.onclick = () => {
+      A.init();
+      if (!mine) {
+        const need = PRICES[key] - (S().money || 0);
+        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more to buy the ' + em.name + ' emote. You get ' + cash(WIN_MONEY) + ' for every round you win.', true); return; }
+        S().money -= PRICES[key]; S().owned = S().owned || {}; S().owned[key] = true; A.play('buy');
+      } else A.play('ui');
+      S().emote = id; TR.save.store();
+      loMsg(em.name + ' emote picked. Press B in the game to play it.');
+      renderLoadout(true);
+    };
+    box.appendChild(b);
+  }
+  function loMsg(text, warn) { const el = $('loTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); }
+  // The loadout picker and shop. It opens over the game when a match starts, with the L key, or from the pause screen.
+  function renderLoadout(keepMsg) {
+    myLoadout();
+    const pb = $('loPrimary'), ob = $('loOther');
+    pb.innerHTML = ''; ob.innerHTML = '';
+    const mb = $('loMelee'); mb.innerHTML = '';
+    for (const id of PRIMARIES) weaponTile(pb, id, 'primary');
+    for (const id of SECONDARIES) weaponTile(ob, id, 'secondary');
+    weaponTile(ob, GRENADE, null, 'GRENADE');
+    for (const id of MELEES) weaponTile(mb, id, 'melee');
+    const eb = $('loEmote'); eb.innerHTML = '';
+    for (const id in TR.EMOTES) emoteTile(eb, id);
+    show('loCodeRow', !ALL_FREE);
+    $('loMoney').textContent = cash(S().money || 0);
+    if (!keepMsg) loMsg(ALL_FREE ? 'Test mode: every weapon is free. Emotes cost money: you get ' + cash(WIN_MONEY) + ' for every round you win.' : 'Click a weapon to use it. Weapons with a price are bought with the money you win.');
+  }
+  function openLoadout(atStart) {
+    $('loTitle').textContent = atStart === true ? 'CHOOSE YOUR LOADOUT' : 'LOADOUT & SHOP';
+    $('btnLoDone').textContent = atStart === true ? 'START' : 'DONE';
+    I.keys = {}; I.L = I.R = false;
+    if (G.inMatch) { G.paused = true; show('pause', false); unlock(); }
+    show('loadout', true);
+    renderLoadout();
+  }
+  function closeLoadout() { if (G.inMatch) { setPaused(false); if (G.phase !== 'hub') lock(); } else { show('loadout', false); renderLobby(); } }
+  // Owner code: unlocks the balisong on this device without paying.
+  function redeem() {
+    const t = $('loCode').value.trim().toUpperCase();
+    let h = 5381;
+    for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+    if (h !== 463900747) { A.init(); A.play('empty'); loMsg('That code did not work.', true); return; }
+    S().owned.balisong = true; S().melee = 'balisong'; TR.save.store(); $('loCode').value = '';
+    A.init(); A.play('buy'); loMsg('Balisong unlocked!'); renderLoadout(true);
+    const p = G.player; if (p && G.inMatch) { p.loadout = myLoadout(); p.equip(); }
+  }
+  function options(boxId, list, key, onPick, cls) {
+    const box = $(boxId);
+    box.innerHTML = '';
+    for (const o of list) {
+      const b = document.createElement('button');
+      b.className = 'opt' + (cls ? ' ' + cls : '') + (S()[key] === o.id ? ' on' : '');
+      b.innerHTML = esc(o.name) + (o.tip ? '<small>' + esc(o.tip) + '</small>' : '');
+      b.onclick = () => { S()[key] = o.id; TR.save.store(); A.init(); A.play('ui'); if (onPick) onPick(); renderLobby(); };
+      box.appendChild(b);
+    }
+  }
+  function renderLobby() {
+    options('optMode', MODES.map((m) => ({ id: m.id, name: m.id, tip: m.tip })), 'mode', makeRoster);
+    options('optMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat(TR.MAPS.map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] }))), 'map');
+    if (!TR.DIFFS[S().diff]) S().diff = S().diff === 'easy' ? 'l2' : 'l3'; // saves from before bot levels
+    options('optDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
+    myLoadout();
+    myLoadout();
+    $('shopInfo').textContent = 'Money: ' + cash(S().money || 0);
+    options('optPerk', Object.keys(TR.PERKS).map((id) => ({ id, name: TR.PERKS[id].name, tip: TR.PERKS[id].tip })), 'perk', null, 'left');
+    const row = (name, you) => '<div class="pl' + (you ? ' you' : '') + '">' + esc(name) + (you ? '' : '<i>BOT</i>') + '</div>';
+    $('rosterB').innerHTML = row('You', true) + G.roster.blue.map((n) => row(n)).join('');
+    $('rosterR').innerHTML = G.roster.red.map((n) => row(n)).join('');
+    $('rules').innerHTML = 'Team knockout: when you are knocked out you stay out until the round ends, and so does everyone else. Knock out the whole rival team to win the round. The first team to win ' + WIN_ROUNDS + ' rounds wins the match.'
+      + ' PLAY on the main menu picks a random mode and map for you. You win ' + cash(WIN_MONEY) + ' for every round you win. You choose your weapons in the game when the match starts, and M opens the loadout and shop again.' + (G.mode.id === '1v7' ? ' <b style="color:var(--gold)">1v7: you fight alone with 300,000 health and extra damage.</b>' : '');
+    const w = S().botWins, open = w >= PVP_WINS, pvp = $('btnPvp');
+    pvp.className = 'btn ' + (open ? 'pvp' : 'locked');
+    pvp.innerHTML = open ? 'PVP' : '&#128274; PVP';
+    let h = open ? 'PvP unlocked' : 'Win ' + (PVP_WINS - w) + ' more bot ' + (PVP_WINS - w === 1 ? 'game' : 'games') + ' to unlock PvP';
+    h += '<span class="pips">';
+    for (let i = 0; i < PVP_WINS; i++) h += '<span' + (i < w ? ' class="on"' : '') + '></span>';
+    $('unlockTxt').innerHTML = h + '</span>';
+  }
+  function openLobby() { makeRoster(); renderLobby(); show('menu', false); show('lobby', true); }
+  function modal(title, text) { $('modalTitle').textContent = title; $('modalText').textContent = text; show('modal', true); }
+
+  // ---------- boot ----------
+  function fit() { document.documentElement.style.setProperty('--s', TR.clamp(Math.min(window.innerWidth / 1280, window.innerHeight / 720), 0.4, 1.5).toFixed(3)); }
+  let last = 0;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (ts - last) / 1000);
+    last = ts;
+    if (dt <= 0) return;
+    freeAim(dt);
+    if (G.inMatch) { if (!G.paused) { for (let i = 0; i < TR.debug.speed && G.inMatch; i++) update(dt); if (G.inMatch) hud(dt); } }
+    else menuCam(dt);
+    draw();
+    I.endFrame();
+  }
+
+  // Test helper: advance the game by n ticks without waiting for the screen to refresh.
+  TR.debug.step = function (n) {
+    for (let i = 0; i < n && G.inMatch && !G.paused; i++) update(1 / 60);
+    if (G.inMatch) hud(1 / 60);
+    draw();
+  };
+
+  function boot() {
+    TR.save.load();
+    A.muted = !!S().muted;
+    fit(); window.addEventListener('resize', fit);
+    if (!R.init($('gl'))) {
+      const d = document.createElement('div');
+      d.id = 'nogl'; d.textContent = 'Trigger Rivals needs WebGL 2, which this browser does not support. Try a recent version of Chrome, Edge, Firefox or Safari.';
+      document.body.appendChild(d);
+      return;
+    }
+    makeRoster();
+    $('btnPlay').onclick = enterHub;
+    // lobby buttons (they also have keys, for when the mouse is locked)
+    const hubBtn = (id, fn) => {
+      const el = $(id);
+      el.addEventListener('mousedown', (e) => e.stopPropagation()); // a click on a button must not fire your gun
+      el.onclick = () => { el.blur(); if (G.inMatch && G.phase === 'hub' && !G.paused) fn(); };
+    };
+    hubBtn('hubPlay', quickMatch); hubBtn('hubLoadout', () => openLoadout()); hubBtn('hubRange', enterRange);
+    hubBtn('hubCustom', toSetup); hubBtn('hubEmote', () => { const p = G.player; if (p && !p.emote && p.onGround) G.tryEmote(p); });
+    // spectate bar buttons (the mouse buttons and keys do the same when the mouse is locked)
+    [['specPrev', () => specStep(-1)], ['specNext', () => specStep(1)], ['specView', specView], ['specLeave', () => enterHub()]].forEach(([id, fn]) => {
+      const el = $(id);
+      el.addEventListener('mousedown', (e) => e.stopPropagation());
+      el.onclick = () => { el.blur(); if (G.inMatch && !G.paused && !$('specBar').classList.contains('hidden')) fn(); };
+    });
+    $('hubBar').addEventListener('mouseenter', () => { G.hubHover = true; }); $('hubBar').addEventListener('mouseleave', () => { G.hubHover = false; });
+    const wake = () => { A.init(); window.removeEventListener('pointerdown', wake); window.removeEventListener('keydown', wake); };
+    window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
+    $('btnSetup').onclick = () => { A.init(); A.play('ui'); openLobby(); };
+    $('btnBack').onclick = enterHub;
+    $('btnBots').onclick = startMatch;
+    $('btnHub').onclick = enterHub;
+    $('btnPvp').onclick = () => {
+      A.init(); A.play('ui');
+      const w = S().botWins;
+      if (w < PVP_WINS) modal('PVP LOCKED', 'Win ' + (PVP_WINS - w) + ' more ' + (PVP_WINS - w === 1 ? 'game' : 'games') + ' against bots to unlock PvP.');
+      else modal('PVP UNLOCKED', 'You have unlocked PvP. Online matchmaking is not connected in this build yet, so for now you can keep playing against bots.');
+    };
+    $('btnOk').onclick = () => show('modal', false);
+    $('btnResume').onclick = () => { setPaused(false); lock(); };
+    $('btnMute').onclick = () => { S().muted = !S().muted; A.setMuted(S().muted); TR.save.store(); $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); };
+    $('btnQuit').onclick = quit;
+    $('btnLoadout').onclick = () => openLoadout();
+    $('btnLoDone').onclick = closeLoadout;
+    $('btnShop').onclick = () => openLoadout();
+    $('btnRange').onclick = enterRange;
+    $('btnCode').onclick = redeem;
+    $('sens').oninput = (e) => { S().sens = parseFloat(e.target.value) || 1; TR.save.store(); };
+    $('btnAgain').onclick = () => { if (G.quick) quickMatch(); else { makeRoster(); startMatch(); } };
+    $('btnLobby').onclick = enterHub;
+    $('gl').addEventListener('click', () => { if (G.inMatch && !G.paused && !I.locked) lock(); });
+    window.addEventListener('keydown', (e) => {
+      if (!G.inMatch || e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
+      const inHub = G.phase === 'hub' && !G.paused && $('loadout').classList.contains('hidden');
+      if (inHub && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); quickMatch(); return; }
+      if (inHub && e.code === 'KeyT') { enterRange(); return; }
+      if (inHub && e.code === 'KeyK') { toSetup(); return; }
+      if (e.code === 'KeyM') { if ($('loadout').classList.contains('hidden')) openLoadout(); else closeLoadout(); }
+      else if (e.code === 'KeyP') { if (G.paused) { setPaused(false); lock(); } else { setPaused(true); unlock(); } }
+      else if (e.code === 'Escape' && !document.pointerLockElement && !G.paused) setPaused(true);
+    });
+    enterHub(true); // you spawn in the lobby straight away
+    requestAnimationFrame(frame);
+  }
+  boot();
+})();
+
+// Local testing only: when the game runs from the test server on this computer, load a new build by itself
+// as soon as one is saved, unless a match is being played. Does nothing anywhere else.
+if (location.hostname === 'localhost') setInterval(() => {
+  if (TR.G && TR.G.inMatch && TR.G.phase !== 'hub') return; // the lobby is safe to reload from
+  fetch('index.html', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
+    const m = t.match(/\?v=(\d+)/), el = document.querySelector('script[src*="?v="]');
+    if (m && el && !el.src.includes('?v=' + m[1])) location.reload();
+  }).catch(() => {});
+}, 4000);

@@ -1,0 +1,210 @@
+// Trigger Rivals - core: math, input, sound, save data
+(function () {
+  'use strict';
+  const TR = window.TR = {};
+
+  TR.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  TR.lerp = (a, b, t) => a + (b - a) * t;
+  TR.rand = (a, b) => a + Math.random() * (b - a);
+  TR.pick = (arr) => arr[(Math.random() * arr.length) | 0];
+  // smallest signed difference a - b, wrapped to [-PI, PI]
+  TR.angDiff = (a, b) => {
+    let d = (a - b) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  };
+
+  const params = new URLSearchParams(location.search);
+  // Test switches: ?nolock plays without mouse capture, ?auto lets a bot drive the player.
+  TR.debug = { nolock: params.has('nolock'), auto: params.has('auto'), speed: TR.clamp(parseInt(params.get('speed'), 10) || 1, 1, 20) };
+
+  // ---------- 4x4 matrices (column-major) ----------
+  const M = TR.M = {
+    create() { return new Float32Array(16); },
+    perspective(o, fovy, aspect, n, f) {
+      const t = 1 / Math.tan(fovy / 2);
+      o.fill(0);
+      o[0] = t / aspect; o[5] = t; o[10] = (f + n) / (n - f); o[11] = -1; o[14] = 2 * f * n / (n - f);
+      return o;
+    },
+    mul(o, a, b) {
+      for (let c = 0; c < 4; c++) {
+        const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+        o[c * 4] = a[0] * b0 + a[4] * b1 + a[8] * b2 + a[12] * b3;
+        o[c * 4 + 1] = a[1] * b0 + a[5] * b1 + a[9] * b2 + a[13] * b3;
+        o[c * 4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+        o[c * 4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+      }
+      return o;
+    },
+    // Camera at (x,y,z); yaw 0 looks down -Z, positive yaw turns left, positive pitch looks up.
+    view(o, x, y, z, yaw, pitch) {
+      const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
+      const rx = cy, ry = 0, rz = -sy;
+      const fx = -sy * cp, fy = sp, fz = -cy * cp;
+      const ux = sy * sp, uy = cp, uz = cy * sp;
+      o[0] = rx; o[4] = ry; o[8] = rz; o[12] = -(rx * x + ry * y + rz * z);
+      o[1] = ux; o[5] = uy; o[9] = uz; o[13] = -(ux * x + uy * y + uz * z);
+      o[2] = -fx; o[6] = -fy; o[10] = -fz; o[14] = fx * x + fy * y + fz * z;
+      o[3] = 0; o[7] = 0; o[11] = 0; o[15] = 1;
+      return o;
+    },
+    // Translate * RotY(ry) * RotX(rx) * Scale
+    trs(o, x, y, z, rx, ry, sx, sy, sz) {
+      const c = Math.cos(ry), s = Math.sin(ry), ca = Math.cos(rx), sa = Math.sin(rx);
+      o[0] = c * sx; o[1] = 0; o[2] = -s * sx; o[3] = 0;
+      o[4] = sa * s * sy; o[5] = ca * sy; o[6] = sa * c * sy; o[7] = 0;
+      o[8] = ca * s * sz; o[9] = -sa * sz; o[10] = ca * c * sz; o[11] = 0;
+      o[12] = x; o[13] = y; o[14] = z; o[15] = 1;
+      return o;
+    }
+  };
+
+  // Ray vs axis-aligned box. Returns distance along the ray, or Infinity on a miss.
+  TR.rayBox = function (ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {
+    let tmin = 0, tmax = Infinity, t1, t2, inv;
+    if (Math.abs(dx) < 1e-9) { if (ox < x0 || ox > x1) return Infinity; }
+    else { inv = 1 / dx; t1 = (x0 - ox) * inv; t2 = (x1 - ox) * inv; if (t1 > t2) { const s = t1; t1 = t2; t2 = s; } if (t1 > tmin) tmin = t1; if (t2 < tmax) tmax = t2; if (tmin > tmax) return Infinity; }
+    if (Math.abs(dy) < 1e-9) { if (oy < y0 || oy > y1) return Infinity; }
+    else { inv = 1 / dy; t1 = (y0 - oy) * inv; t2 = (y1 - oy) * inv; if (t1 > t2) { const s = t1; t1 = t2; t2 = s; } if (t1 > tmin) tmin = t1; if (t2 < tmax) tmax = t2; if (tmin > tmax) return Infinity; }
+    if (Math.abs(dz) < 1e-9) { if (oz < z0 || oz > z1) return Infinity; }
+    else { inv = 1 / dz; t1 = (z0 - oz) * inv; t2 = (z1 - oz) * inv; if (t1 > t2) { const s = t1; t1 = t2; t2 = s; } if (t1 > tmin) tmin = t1; if (t2 < tmax) tmax = t2; if (tmin > tmax) return Infinity; }
+    return tmin;
+  };
+
+  // ---------- input ----------
+  const I = TR.input = { keys: {}, just: {}, mdx: 0, mdy: 0, L: false, R: false, justL: false, justR: false, wheel: 0, locked: false, free: false, mx: 0.5, my: 0.5, inside: true };
+  const GAME_KEYS = ['Tab', 'Space', 'KeyC', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+  window.addEventListener('keydown', (e) => {
+    if (e.target && e.target.tagName === 'INPUT') return; // typing in a text box is not a game key
+    if (!I.keys[e.code]) I.just[e.code] = true;
+    I.keys[e.code] = true;
+    if (TR.G && TR.G.inMatch && GAME_KEYS.includes(e.code)) e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => { I.keys[e.code] = false; });
+  window.addEventListener('blur', () => { I.keys = {}; I.L = I.R = false; });
+  window.addEventListener('mousemove', (e) => {
+    // "free" is the fallback for browsers that refuse to lock the mouse: plain mouse movement still aims.
+    I.mx = e.clientX / window.innerWidth; I.my = e.clientY / window.innerHeight; I.inside = true;
+    if (I.locked || I.free) { I.mdx += e.movementX || 0; I.mdy += e.movementY || 0; }
+  });
+  document.addEventListener('mouseleave', () => { I.inside = false; });
+  document.addEventListener('mouseenter', () => { I.inside = true; });
+  window.addEventListener('mousedown', (e) => {
+    if (e.button === 0) { I.L = true; I.justL = true; }
+    if (e.button === 2) { I.R = true; I.justR = true; }
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) I.L = false;
+    if (e.button === 2) I.R = false;
+  });
+  window.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('wheel', (e) => { I.wheel += Math.sign(e.deltaY); }, { passive: true });
+  I.endFrame = function () { I.just = {}; I.mdx = 0; I.mdy = 0; I.wheel = 0; I.justL = false; I.justR = false; };
+
+  // ---------- save data (works even when storage is blocked) ----------
+  TR.save = {
+    data: { botWins: 0, primary: 'rifle', perk: 'armor', mode: '3v3', map: 'random', diff: 'l3', emote: 'wave', money: 0, owned: {}, secondary: 'pistol', melee: 'fists', sens: 1, muted: false },
+    load() {
+      try {
+        const s = window.localStorage.getItem('trigger-rivals-save');
+        if (s) Object.assign(this.data, JSON.parse(s));
+      } catch (e) { /* storage unavailable: play without saving */ }
+    },
+    store() {
+      try { window.localStorage.setItem('trigger-rivals-save', JSON.stringify(this.data)); } catch (e) { /* ignore */ }
+    }
+  };
+
+  // ---------- sound: everything is synthesized, no audio files ----------
+  const A = TR.audio = {
+    ctx: null, master: null, noiseBuf: null, muted: false,
+    init() {
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      try { this.ctx = new AC(); } catch (e) { return; }
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.4;
+      this.master.connect(this.ctx.destination);
+      // Retro noise: a random on/off signal that only changes every few samples, like an old game console.
+      // Four versions, from hissy to rumbly.
+      const len = (this.ctx.sampleRate * 0.7) | 0;
+      this.noiseBufs = [3, 8, 18, 44].map((hold) => {
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0);
+        let v = 1;
+        for (let i = 0; i < len; i++) { if (i % hold === 0) v = Math.random() < 0.5 ? -1 : 1; d[i] = v; }
+        return buf;
+      });
+    },
+    setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.4; },
+    // Volume that falls in 12 flat steps instead of a smooth fade.
+    steps(g, vol, t, dur) { for (let i = 0; i < 12; i++) g.gain.setValueAtTime(vol * (1 - i / 12), t + dur * i / 12); g.gain.setValueAtTime(0, t + dur); },
+    // A beep from a square or triangle wave. A slide between two notes jumps from note to note.
+    tone(f0, f1, dur, type, vol, delay) {
+      const c = this.ctx; if (!c) return;
+      const t = c.currentTime + (delay || 0);
+      const o = c.createOscillator(), g = c.createGain(), n = Math.max(1, Math.ceil(dur * 45));
+      const tri = type === 'sine' || type === 'triangle';
+      o.type = tri ? 'triangle' : 'square';
+      for (let i = 0; i < n; i++) {
+        const f = Math.max(30, f0 * Math.pow(Math.max(20, f1) / f0, i / n));
+        o.frequency.setValueAtTime(440 * Math.pow(2, Math.round(12 * Math.log2(f / 440)) / 12), t + dur * i / n);
+      }
+      this.steps(g, vol * (tri ? 1.5 : 0.7), t, dur);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+    },
+    noise(dur, vol, freq, type) {
+      const c = this.ctx; if (!c) return;
+      const t = c.currentTime;
+      const s = c.createBufferSource();
+      s.buffer = this.noiseBufs[type === 'highpass' || freq > 3000 ? 0 : freq > 1500 ? 1 : freq > 650 ? 2 : 3];
+      const g = c.createGain();
+      this.steps(g, vol * 0.42, t, dur);
+      s.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + 0.02);
+    },
+    play(name, vol) {
+      if (!this.ctx) return;
+      const v = vol === undefined ? 1 : vol;
+      if (v <= 0.03) return;
+      switch (name) {
+        case 'rifle': this.noise(0.11, 0.5 * v, 2400); this.tone(190, 60, 0.09, 'square', 0.16 * v); break;
+        case 'smg': this.noise(0.07, 0.4 * v, 3400); this.tone(260, 90, 0.06, 'square', 0.12 * v); break;
+        case 'shotgun': this.noise(0.3, 0.75 * v, 1300); this.tone(120, 40, 0.2, 'sawtooth', 0.22 * v); break;
+        case 'sniper': this.noise(0.4, 0.75 * v, 1900); this.tone(320, 45, 0.3, 'sawtooth', 0.2 * v); break;
+        case 'pistol': this.noise(0.09, 0.42 * v, 2900); this.tone(330, 110, 0.07, 'square', 0.13 * v); break;
+        case 'revolver': this.noise(0.2, 0.6 * v, 1700); this.tone(210, 55, 0.16, 'square', 0.2 * v); break;
+        case 'punch': this.noise(0.07, 0.4 * v, 500); this.tone(170, 80, 0.08, 'sine', 0.22 * v); break;
+        case 'slash': this.noise(0.06, 0.28 * v, 5200, 'highpass'); this.tone(1300, 600, 0.06, 'triangle', 0.08 * v); break;
+        case 'throw': this.tone(300, 620, 0.12, 'sine', 0.1 * v); break;
+        case 'rocket': this.noise(0.35, 0.5 * v, 900); this.tone(150, 60, 0.3, 'sawtooth', 0.15 * v); break;
+        case 'thump': this.tone(230, 90, 0.12, 'sine', 0.3 * v); this.noise(0.08, 0.3 * v, 800); break;
+        case 'boom': this.noise(0.6, 0.9 * v, 520); this.tone(95, 30, 0.5, 'sawtooth', 0.3 * v); break;
+        case 'buy': this.tone(660, 660, 0.08, 'triangle', 0.2 * v); this.tone(990, 990, 0.14, 'triangle', 0.2 * v, 0.08); break;
+        case 'hit': this.tone(880, 660, 0.05, 'square', 0.12 * v); break;
+        case 'head': this.tone(1320, 990, 0.08, 'square', 0.15 * v); break;
+        case 'kill': this.tone(660, 660, 0.07, 'square', 0.14 * v); this.tone(990, 990, 0.12, 'square', 0.14 * v, 0.07); break;
+        case 'hurt': this.noise(0.12, 0.35 * v, 700); break;
+        case 'reload': this.tone(500, 300, 0.05, 'triangle', 0.14 * v); this.tone(300, 520, 0.06, 'triangle', 0.14 * v, 0.14); break;
+        case 'magout': this.tone(330, 160, 0.06, 'square', 0.13 * v); break;
+        case 'magin': this.tone(180, 360, 0.05, 'square', 0.15 * v); this.noise(0.04, 0.25 * v, 900); break;
+        case 'rack': this.noise(0.05, 0.3 * v, 2500); this.tone(520, 520, 0.03, 'square', 0.1 * v, 0.07); this.noise(0.05, 0.3 * v, 1200); break;
+        case 'shell': this.tone(260, 420, 0.04, 'square', 0.12 * v); break;
+        case 'slide': this.noise(0.28, 0.3 * v, 2000); this.tone(300, 120, 0.2, 'triangle', 0.08 * v); break;
+        case 'emote': [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.09, 'square', 0.13 * v, i * 0.08)); break;
+        case 'laser': this.tone(1500, 620, 0.06, 'square', 0.07 * v); break;
+        case 'bolt': this.tone(330, 110, 0.09, 'triangle', 0.22 * v); this.tone(900, 500, 0.03, 'square', 0.05 * v); break;
+        case 'empty': this.tone(900, 700, 0.03, 'square', 0.06 * v); break;
+        case 'win': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.18, 'triangle', 0.22 * v, i * 0.12)); break;
+        case 'lose': [440, 370, 311, 247].forEach((f, i) => this.tone(f, f, 0.2, 'triangle', 0.2 * v, i * 0.14)); break;
+        case 'tp': this.tone(300, 1500, 0.22, 'sine', 0.2 * v); this.noise(0.2, 0.12 * v, 5000, 'highpass'); break;
+        case 'spawn': this.tone(220, 660, 0.2, 'sine', 0.13 * v); break;
+        case 'beep': this.tone(660, 660, 0.09, 'square', 0.12 * v); break;
+        case 'go': this.tone(990, 990, 0.25, 'square', 0.14 * v); break;
+        case 'ui': this.tone(700, 900, 0.04, 'triangle', 0.1 * v); break;
+        case 'step': this.noise(0.04, 0.05 * v, 500); break;
+      }
+    }
+  };
+})();
