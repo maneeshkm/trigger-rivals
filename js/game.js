@@ -202,7 +202,7 @@
       c.spawn({ x: s[0], z: s[1] }); c.protectT = 0; c.yaw = Math.random() * 6.283;
       G.chars.push(c);
     });
-    toast('LOBBY', 'Press PLAY (or Enter) for a random match, or walk onto a pad to pick a mode.', 6);
+    toast('LOBBY', I.touch ? 'Tap PLAY for a random match, or walk onto a pad to pick a mode.' : 'Press PLAY (or Enter) for a random match, or walk onto a pad to pick a mode.', 6);
   }
   // Lobby bots: stroll to a random spot, stand around for a bit, sometimes emote.
   function npcStep(c, dt) {
@@ -237,7 +237,7 @@
       c.spawn(d); c.protectT = 0;
       G.chars.push(c);
     });
-    toast('SHOOTING RANGE', 'Try every weapon on the targets. Press M to change weapons, B to emote.', 6);
+    toast('SHOOTING RANGE', I.touch ? 'Try every weapon on the targets. WEAPONS changes them. PAUSE, then QUIT, takes you back.' : 'Try every weapon on the targets. Press M to change weapons, B to emote.', 6);
   }
   // Range targets never fight back. Some walk from side to side.
   function dummyStep(c) {
@@ -348,7 +348,7 @@
 
   // ---------- pointer lock and pause ----------
   function lock() {
-    if (TR.debug.nolock) { I.locked = true; return; }
+    if (TR.debug.nolock || I.touch) { I.locked = true; return; }
     try { const p = $('gl').requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* browser refused: stay paused */ }
   }
   function unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
@@ -368,7 +368,7 @@
     if (p) { $('sens').value = S().sens; $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); }
   }
   document.addEventListener('pointerlockchange', () => {
-    if (TR.debug.nolock) return;
+    if (TR.debug.nolock || I.touch) return;
     I.locked = document.pointerLockElement === $('gl');
     if (!I.locked && G.inMatch && !G.paused && G.phase !== 'hub') setPaused(true);
     else if (I.locked && G.paused) setPaused(false);
@@ -712,14 +712,16 @@
     if (w) {
       setText($('ammoNum'), w.def.melee ? '' : String(w.ammo)); const stabIn = w.def.backstab ? (G.player.stabAt || 0) - G.time : 0;
       const refIn = (G.player.reflectAt || 0) - G.time;
-      setText($('ammoMag'), w.def.backstab ? (stabIn > 0 ? 'E BACKSTAB ' + stabIn.toFixed(1) + 's' : 'E BACKSTAB READY')
-        : w.def.reflect ? (G.player.reflectT > 0 ? 'REFLECTING ' + G.player.reflectT.toFixed(1) + 's' : refIn > 0 ? 'E REFLECT in ' + refIn.toFixed(1) + 's' : 'E REFLECT READY')
+      const E = I.touch ? '' : 'E ';
+      setText($('ammoMag'), w.def.backstab ? (stabIn > 0 ? E + 'BACKSTAB ' + stabIn.toFixed(1) + 's' : E + 'BACKSTAB READY')
+        : w.def.reflect ? (G.player.reflectT > 0 ? 'REFLECTING ' + G.player.reflectT.toFixed(1) + 's' : refIn > 0 ? E + 'REFLECT in ' + refIn.toFixed(1) + 's' : E + 'REFLECT READY')
         : w.def.melee ? 'MELEE' : ' / ' + w.def.mag);
-      setText($('wepName'), w.def.util === 'satchel' && p.satchel ? 'CLICK TO SET IT OFF' : w.reloadT > 0 ? (w.def.throw ? 'RECHARGING...' : 'RELOADING...') : w.def.name.toUpperCase());
+      setText($('wepName'), w.def.util === 'satchel' && p.satchel ? (I.touch ? 'TAP FIRE TO SET IT OFF' : 'CLICK TO SET IT OFF') : w.reloadT > 0 ? (w.def.throw ? 'RECHARGING...' : 'RELOADING...') : w.def.name.toUpperCase());
       setText($('cash'), cash(S().money || 0));
       const sl = $('slots');
       if (sl.children.length !== p.weapons.length) sl.innerHTML = p.weapons.map(() => '<span></span>').join('');
       p.weapons.forEach((x, i) => { const el = sl.children[i]; el.className = p.cur === i ? 'on' : ''; setText(el, (i + 1) + ' ' + x.def.kind); });
+      if (I.touch) touchHud(p, w);
       show('reloadBar', w.reloadT > 0 && p.alive);
       if (w.reloadT > 0) $('reloadBar').firstChild.style.width = ((1 - w.reloadT / w.reloadMax) * 100).toFixed(0) + '%';
       const scoped = p.alive && w.def.scope && G.adsK > 0.8;
@@ -845,7 +847,7 @@
         S().money -= PRICES[key]; S().owned = S().owned || {}; S().owned[key] = true; A.play('buy');
       } else A.play('ui');
       S().emote = id; TR.save.store();
-      loMsg(em.name + ' emote picked. Press B in the game to play it.');
+      loMsg(em.name + ' emote picked. ' + (I.touch ? 'Tap EMOTE in the game to play it.' : 'Press B in the game to play it.'));
       renderLoadout(true);
     };
     box.appendChild(b);
@@ -924,7 +926,121 @@
   function modal(title, text) { $('modalTitle').textContent = title; $('modalText').textContent = text; show('modal', true); }
 
   // ---------- boot ----------
-  function fit() { document.documentElement.style.setProperty('--s', TR.clamp(Math.min(window.innerWidth / 1280, window.innerHeight / 720), 0.4, 1.5).toFixed(3)); }
+  // Sizes: --s scales the HUD, --p the small panels, --pw the match setup, --pl the loadout, --t the touch buttons.
+  let tScale = 1;
+  function fit() {
+    const w = window.innerWidth, h = window.innerHeight, st = document.documentElement.style, set = (k, v) => st.setProperty(k, v.toFixed(3));
+    const s = TR.clamp(Math.min(w / 1280, h / 720), 0.4, 1.5);
+    if (!I.touch) { set('--s', s); set('--p', s); set('--pw', s); set('--pl', s); return; }
+    // on a phone everything is drawn bigger, and the big menus fit the width and scroll up and down
+    tScale = TR.clamp(Math.min(w, h) / 390, 0.8, 1.7);
+    set('--t', tScale);
+    set('--s', TR.clamp(Math.min(w / 1000, h / 470), 0.5, 1.4));
+    set('--p', TR.clamp(Math.min(w / 700, h / 400), 0.45, 1.4));
+    set('--pw', TR.clamp(w / 1240, 0.3, 1.3)); set('--pl', TR.clamp(w / 800, 0.3, 1.3));
+    if (h > w && G.inMatch && !G.paused && G.phase !== 'hub') setPaused(true);   // phone turned upright in the middle of a match
+  }
+
+  // ---------- touch controls ----------
+  // The game works out by itself what it is being played on. A phone or tablet gets a move stick, drag-to-look and
+  // buttons on the screen; a laptop keeps keyboard and mouse. On a laptop with a touch screen, whichever you used last wins.
+  const PHONE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const KEY_HELP = 'WASD move \u00b7 Mouse look \u00b7 E aim or blade move \u00b7 Click shoot \u00b7 R reload \u00b7 1-4 swap weapon \u00b7 Space jump \u00b7 C slide \u00b7 Shift sprint \u00b7 B emote \u00b7 M weapons \u00b7 P pause';
+  const TOUCH_HELP = 'Left thumb moves \u00b7 Drag the right side to look';
+  const LOOK = 2.3;   // how far a finger drag turns you, compared with the same mouse movement
+  function setTouch(on) {
+    if (I.touch === on) return;
+    I.touch = on;
+    document.body.classList.toggle('touch', on);
+    I.ax = I.az = 0; I.sprint = false; I.keys = {}; I.L = I.R = false;
+    if (on) { if (document.pointerLockElement) document.exitPointerLock(); I.locked = true; }
+    else I.locked = TR.debug.nolock || document.pointerLockElement === $('gl');
+    $('help').textContent = on ? TOUCH_HELP : KEY_HELP;
+    $('sensLbl').textContent = on ? 'Look speed' : 'Mouse speed';
+    fit();
+  }
+  // Labels on the touch buttons follow the weapon in your hand.
+  let slotIds = '';
+  function touchHud(p, w) {
+    const d = w.def;
+    setText($('tAim'), d.reflect ? 'BLOCK' : d.backstab ? 'STAB' : 'AIM');
+    setText($('tFire'), d.throw ? (p.satchel ? 'BOOM' : 'THROW') : d.melee ? 'HIT' : 'FIRE');
+    const ids = p.weapons.map((x) => x.id).join(), bar = $('tSlots');
+    if (ids !== slotIds) { slotIds = ids; bar.innerHTML = p.weapons.map((x, i) => '<button class="tb w" data-slot="' + i + '"><img alt="" src="' + (ICONS[x.id] || (ICONS[x.id] = TR.gunIcon(x.id, 96, 48))) + '"></button>').join(''); }
+    for (let i = 0; i < bar.children.length; i++) bar.children[i].classList.toggle('on', p.cur === i);
+  }
+  function initTouch() {
+    const gl = $('gl'), stick = $('stick'), knob = stick.firstChild;
+    let sId = null, sx = 0, sy = 0, askedFull = false;
+    const looks = {}, held = {};   // fingers that turn the view, and fingers that hold a button down
+    const stickHome = () => { sId = null; I.ax = I.az = 0; I.sprint = false; stick.classList.remove('on'); stick.style.left = stick.style.top = ''; knob.style.transform = ''; };
+    const press = (el, down) => {
+      el.classList.toggle('down', down);
+      const k = el.dataset.k;
+      if (el.dataset.slot) { if (down) I.just['Digit' + (+el.dataset.slot + 1)] = true; }
+      else if (k === 'fire') { if (down) { I.L = true; I.justL = true; } else I.L = false; }
+      else if (k) { if (down && !I.keys[k]) I.just[k] = true; I.keys[k] = down; }
+      else if (down && el.id === 'tPause') setPaused(true);
+      else if (down && el.id === 'tGuns') openLoadout();
+    };
+    document.addEventListener('touchstart', (e) => {
+      I.lastTouch = performance.now(); setTouch(true);
+      for (const t of e.changedTouches) {
+        const el = t.target.closest ? t.target.closest('.tb') : null;
+        if (el) { e.preventDefault(); held[t.identifier] = el; press(el, true); if (el.classList.contains('lk')) looks[t.identifier] = [t.clientX, t.clientY]; continue; }
+        if (t.target !== gl || !G.inMatch || G.paused) continue;   // menus and their buttons work the normal way
+        e.preventDefault();
+        if (sId === null && t.clientX < window.innerWidth * 0.42) {
+          sId = t.identifier; sx = t.clientX; sy = t.clientY;
+          stick.classList.add('on'); stick.style.left = sx + 'px'; stick.style.top = sy + 'px';
+        } else looks[t.identifier] = [t.clientX, t.clientY];
+      }
+    }, { passive: false });
+    document.addEventListener('touchmove', (e) => {
+      I.lastTouch = performance.now();
+      for (const t of e.changedTouches) {
+        const id = t.identifier;
+        if (id === sId) {
+          e.preventDefault();
+          const rad = 50 * tScale; let dx = (t.clientX - sx) / rad, dy = (t.clientY - sy) / rad; const m = Math.hypot(dx, dy);
+          I.sprint = m > 1.3 && -dy / m > 0.7;
+          if (m > 1) { dx /= m; dy /= m; }
+          const dead = Math.min(m, 1) < 0.14;
+          I.ax = dead ? 0 : dx; I.az = dead ? 0 : -dy;
+          knob.style.transform = 'translate(' + (dx * rad).toFixed(1) + 'px,' + (dy * rad).toFixed(1) + 'px)';
+        } else if (looks[id]) {
+          e.preventDefault();
+          const q = looks[id];
+          if (G.inMatch && !G.paused) { I.mdx += (t.clientX - q[0]) * LOOK; I.mdy += (t.clientY - q[1]) * LOOK; }
+          q[0] = t.clientX; q[1] = t.clientY;
+        }
+      }
+    }, { passive: false });
+    const end = (e) => {
+      I.lastTouch = performance.now(); A.init();
+      // a phone gets the whole screen the first time you tap (where the browser allows it)
+      if (PHONE && !askedFull) {
+        askedFull = true;
+        try {
+          const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen;
+          const pr = f && !document.fullscreenElement ? f.call(el) : null;
+          if (pr && pr.then) pr.then(() => { try { const o = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (o && o.catch) o.catch(() => {}); } catch (x) { /* not allowed here */ } }).catch(() => {});
+        } catch (x) { /* not allowed here */ }
+      }
+      for (const t of e.changedTouches) {
+        const id = t.identifier;
+        if (id === sId) stickHome();
+        delete looks[id];
+        if (held[id]) { e.preventDefault(); press(held[id], false); delete held[id]; }
+      }
+    };
+    document.addEventListener('touchend', end, { passive: false }); document.addEventListener('touchcancel', end, { passive: false });
+    // a laptop with a touch screen goes back to keyboard and mouse as soon as you use them again
+    const back = () => { if (I.touch && !PHONE && !TR.debug.touch && performance.now() - I.lastTouch > 1500) setTouch(false); };
+    window.addEventListener('mousemove', (e) => { if (e.movementX || e.movementY) back(); }); window.addEventListener('keydown', back);
+    $('help').textContent = KEY_HELP;
+    setTouch(PHONE || TR.debug.touch);
+  }
   let last = 0;
   function frame(ts) {
     requestAnimationFrame(frame);
@@ -949,6 +1065,7 @@
     TR.save.load();
     A.muted = !!S().muted;
     fit(); window.addEventListener('resize', fit);
+    initTouch();
     if (!R.init($('gl'))) {
       const d = document.createElement('div');
       d.id = 'nogl'; d.textContent = 'Trigger Rivals needs WebGL 2, which this browser does not support. Try a recent version of Chrome, Edge, Firefox or Safari.';

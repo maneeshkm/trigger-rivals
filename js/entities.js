@@ -961,14 +961,15 @@
       if (I.just.KeyB && !c.emote && c.onGround) G.tryEmote(c);
       if (c.emote) {
         c.emote.t += dt;
-        const stop = I.keys.KeyW || I.keys.KeyA || I.keys.KeyS || I.keys.KeyD || I.keys.Space || I.L || I.just.KeyC;
+        const stop = I.keys.KeyW || I.keys.KeyA || I.keys.KeyS || I.keys.KeyD || I.keys.Space || I.L || I.just.KeyC || I.ax || I.az;
         if (stop || c.emote.t >= TR.EMOTES[c.emote.id].dur) c.emote = null;
         else { c.vx *= 0.7; c.vz *= 0.7; c.ads = false; c.eAim = false; c.charge = 0; return; }
       }
-      let mx = (I.keys.KeyD || I.keys.ArrowRight ? 1 : 0) - (I.keys.KeyA || I.keys.ArrowLeft ? 1 : 0);
-      let mz = (I.keys.KeyW || I.keys.ArrowUp ? 1 : 0) - (I.keys.KeyS || I.keys.ArrowDown ? 1 : 0);
+      // keys, plus the move stick on a touch screen (the stick can also walk slowly)
+      let mx = (I.keys.KeyD || I.keys.ArrowRight ? 1 : 0) - (I.keys.KeyA || I.keys.ArrowLeft ? 1 : 0) + I.ax;
+      let mz = (I.keys.KeyW || I.keys.ArrowUp ? 1 : 0) - (I.keys.KeyS || I.keys.ArrowDown ? 1 : 0) + I.az;
       const len = Math.hypot(mx, mz);
-      if (len > 0) { mx /= len; mz /= len; }
+      if (len > 1) { mx /= len; mz /= len; }
       // Aim with E: a quick tap switches aiming on or off, holding E aims until you let go. Right-click also aims.
       // With the katana E raises the blade: for 5 seconds every gun shot aimed at you flies back at the shooter.
       if (c.reflectT > 0) { c.reflectT -= dt; if (!d.reflect || c.reflectT <= 0) { c.reflectT = 0; c.reflectAt = G.time + TR.REFLECT_RELOAD; A.play('empty'); } }
@@ -982,7 +983,7 @@
       if (busy && !c.eHeld) c.eAim = false;
       c.ads = (I.R || c.eAim) && !busy && !d.melee && !d.throw;
       let sp = 6.4 * (c.loadout.perk === 'runner' ? 1.1 : 1) * (d.move || 1);
-      if (c.ads) sp *= 0.6; else if ((I.keys.ShiftLeft || I.keys.ShiftRight) && mz > 0) sp *= 1.3;
+      if (c.ads) sp *= 0.6; else if ((I.keys.ShiftLeft || I.keys.ShiftRight || I.sprint) && mz > 0) sp *= 1.3;
       if (c.slowT > 0) sp *= 0.4;
       const wx = -Math.sin(c.yaw) * mz + Math.cos(c.yaw) * mx, wz = -Math.cos(c.yaw) * mz - Math.sin(c.yaw) * mx;
       c.blastT = (c.blastT || 0) - dt;

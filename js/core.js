@@ -17,7 +17,7 @@
 
   const params = new URLSearchParams(location.search);
   // Test switches: ?nolock plays without mouse capture, ?auto lets a bot drive the player.
-  TR.debug = { nolock: params.has('nolock'), auto: params.has('auto'), speed: TR.clamp(parseInt(params.get('speed'), 10) || 1, 1, 20) };
+  TR.debug = { nolock: params.has('nolock'), auto: params.has('auto'), speed: TR.clamp(parseInt(params.get('speed'), 10) || 1, 1, 20), touch: params.has('touch') };
 
   // ---------- 4x4 matrices (column-major) ----------
   const M = TR.M = {
@@ -74,7 +74,10 @@
   };
 
   // ---------- input ----------
-  const I = TR.input = { keys: {}, just: {}, mdx: 0, mdy: 0, L: false, R: false, justL: false, justR: false, wheel: 0, locked: false, free: false, mx: 0.5, my: 0.5, inside: true };
+  const I = TR.input = { keys: {}, just: {}, mdx: 0, mdy: 0, L: false, R: false, justL: false, justR: false, wheel: 0, locked: false, free: false, mx: 0.5, my: 0.5, inside: true,
+    touch: false, ax: 0, az: 0, sprint: false, lastTouch: -1e9 };   // touch: on-screen controls are in use; ax/az: the move stick
+  // A phone sends pretend mouse events after every tap. They are ignored so a tap on a menu never fires your gun.
+  const fake = () => performance.now() - I.lastTouch < 900;
   const GAME_KEYS = ['Tab', 'Space', 'KeyC', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   window.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return; // typing in a text box is not a game key
@@ -86,16 +89,19 @@
   window.addEventListener('blur', () => { I.keys = {}; I.L = I.R = false; });
   window.addEventListener('mousemove', (e) => {
     // "free" is the fallback for browsers that refuse to lock the mouse: plain mouse movement still aims.
+    if (fake()) return;
     I.mx = e.clientX / window.innerWidth; I.my = e.clientY / window.innerHeight; I.inside = true;
     if (I.locked || I.free) { I.mdx += e.movementX || 0; I.mdy += e.movementY || 0; }
   });
   document.addEventListener('mouseleave', () => { I.inside = false; });
   document.addEventListener('mouseenter', () => { I.inside = true; });
   window.addEventListener('mousedown', (e) => {
+    if (fake()) return;
     if (e.button === 0) { I.L = true; I.justL = true; }
     if (e.button === 2) { I.R = true; I.justR = true; }
   });
   window.addEventListener('mouseup', (e) => {
+    if (fake()) return;
     if (e.button === 0) I.L = false;
     if (e.button === 2) I.R = false;
   });

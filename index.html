@@ -2,20 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Trigger Rivals</title>
-<meta name="claude:search" content="Trigger Rivals is a 3D first-person team knockout shooter played in the browser against bots with keyboard and mouse. You pick a loadout of blocky weapons, practise in a shooting range, and play first-to-five rounds from 1v1 up to 1v7 on four maps. It has a bright block-built look with pixelated weapons and retro sounds. Also called an FPS, gun game or arena shooter.">
+<meta name="claude:search" content="Trigger Rivals is a 3D first-person team knockout shooter played in the browser against bots, with keyboard and mouse on a computer or touch controls on a phone. You pick a loadout of blocky weapons, practise in a shooting range, and play first-to-five rounds from 1v1 up to 1v7 on four maps. It has a bright block-built look with pixelated weapons and retro sounds. Also called an FPS, gun game or arena shooter.">
 <style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none}
-html,body{width:100%;height:100%;overflow:hidden;background:#0b0f1a;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-weight:700}
-:root{--s:1;--blue:#3d8bff;--red:#ff5a4d;--gold:#ffd23f;--ink:#0d1220;--panel:rgba(16,22,40,.92)}
-#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#0b0f1a;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-weight:700}
+:root{--s:1;--p:1;--pw:1;--pl:1;--t:1;--blue:#3d8bff;--red:#ff5a4d;--gold:#ffd23f;--ink:#0d1220;--panel:rgba(16,22,40,.92)}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 .hidden{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 
 /* ---------- screens ---------- */
 .screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(8,11,22,.55)}
-.panel{zoom:var(--s);background:var(--panel);border:3px solid rgba(255,255,255,.12);border-radius:22px;padding:26px 30px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.panel{zoom:var(--p);background:var(--panel);border:3px solid rgba(255,255,255,.12);border-radius:22px;padding:26px 30px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
 .logo{font-size:84px;line-height:.9;letter-spacing:-2px;font-weight:900;font-style:italic;text-align:center;text-shadow:0 6px 0 rgba(0,0,0,.35)}
 .logo b{color:var(--gold)} .logo i{color:var(--blue);font-style:inherit} .logo u{color:var(--red);text-decoration:none}
 .tag{font-size:19px;opacity:.85;text-align:center;margin:14px 0 26px;font-weight:600}
@@ -31,7 +32,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #menu .panel{text-align:center;min-width:620px}
 
 /* ---------- lobby ---------- */
-#lobby .panel{width:1200px;padding:20px 24px}
+#lobby .panel{zoom:var(--pw);width:1200px;padding:20px 24px}
 .lhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .lhead h1{font-size:30px;font-weight:900;font-style:italic}
 .cols{display:grid;grid-template-columns:330px 1fr 400px;gap:16px}
@@ -50,7 +51,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .tile.on{border-color:var(--gold);background:linear-gradient(#a58a26,#3b3212)}
 .tile img{position:absolute;left:4%;top:4px;width:92%;height:66px;object-fit:contain}
 .tile b{position:absolute;left:0;right:0;bottom:15px;font-size:16px;font-weight:900;text-shadow:0 2px 0 #000,0 0 6px #000}
-#loadout .panel{width:1120px;text-align:center;padding:8px 20px}
+#loadout .panel{zoom:var(--pl);width:1120px;text-align:center;padding:8px 20px}
 #loadout .big{font-size:26px;margin:0}
 .locode.hidden{display:none}
 .g4{grid-template-columns:repeat(4,1fr)} .g6{grid-template-columns:repeat(6,1fr)} .g8{grid-template-columns:repeat(8,1fr)}
@@ -189,6 +190,55 @@ body.hubcur,body.hubcur *{cursor:default} body.hubcur #hubBar button{cursor:poin
 .hbtn:hover{background:#2a3350}
 #board{left:50%;top:50%;transform:translate(-50%,-50%);zoom:var(--s);background:rgba(10,14,26,.9);border-radius:16px;padding:14px 20px}
 #help{left:0;right:0;bottom:126px;text-align:center;font-size:14px;font-weight:600;opacity:.9;zoom:var(--s);text-shadow:0 1px 3px #000}
+
+/* ---------- touch controls: only shown on a phone or tablet (body.touch) ---------- */
+#tc,#rotate,.tp,.tpi{display:none}
+body.touch .tpi{display:inline}
+body.touch #tc{display:block;inset:0}
+body.touch .tp{display:block} body.touch kbd,body.touch .keys,body.touch .kb{display:none!important}
+.tp{font-size:15px;font-weight:600;opacity:.8;text-align:center;margin-top:18px;line-height:1.6}
+.tb{position:absolute;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(14,20,38,.5);border:2px solid rgba(255,255,255,.55);color:#fff;font-weight:900;font-size:calc(var(--t)*12px);letter-spacing:.5px;text-shadow:0 1px 2px #000}
+.tb.down{background:rgba(255,210,63,.8);color:#1a1300;text-shadow:none;transform:scale(.93)}
+#tFire{width:calc(var(--t)*88px);height:calc(var(--t)*88px);right:calc(var(--t)*26px + env(safe-area-inset-right));bottom:calc(var(--t)*64px);background:rgba(255,90,77,.5);font-size:calc(var(--t)*16px)}
+#tJump{width:calc(var(--t)*60px);height:calc(var(--t)*60px);right:calc(var(--t)*130px + env(safe-area-inset-right));bottom:calc(var(--t)*22px)}
+#tReload{width:calc(var(--t)*52px);height:calc(var(--t)*52px);right:calc(var(--t)*146px + env(safe-area-inset-right));bottom:calc(var(--t)*102px);font-size:calc(var(--t)*10px)}
+#tAim{width:calc(var(--t)*60px);height:calc(var(--t)*60px);right:calc(var(--t)*26px + env(safe-area-inset-right));bottom:calc(var(--t)*176px)}
+#tSlide{width:calc(var(--t)*52px);height:calc(var(--t)*52px);right:calc(var(--t)*116px + env(safe-area-inset-right));bottom:calc(var(--t)*170px);font-size:calc(var(--t)*10px)}
+#tTop{position:absolute;top:calc(6px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:grid;grid-template-columns:auto auto;gap:5px}
+.tb.s{position:static;border-radius:10px;height:calc(var(--t)*32px);padding:0 calc(var(--t)*7px);font-size:calc(var(--t)*10.5px)}
+#hud.hub #tScore,#hud.hub:not(.range) #tGuns,#hud.hub:not(.range) #tEmote{display:none}
+#tSlots{position:absolute;left:50%;bottom:calc(var(--t)*6px);transform:translateX(-50%);display:flex;gap:calc(var(--t)*5px)}
+.tb.w{position:static;border-radius:10px;width:calc(var(--t)*50px);height:calc(var(--t)*36px);padding:0}
+.tb.w img{width:86%;height:80%;object-fit:contain;image-rendering:pixelated;pointer-events:none}
+.tb.w.on{border-color:var(--gold);background:rgba(120,96,20,.75)}
+#stick{position:absolute;pointer-events:none;width:calc(var(--t)*104px);height:calc(var(--t)*104px);left:calc(var(--t)*34px + env(safe-area-inset-left));bottom:calc(var(--t)*34px);border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(14,20,38,.22);opacity:.6}
+#stick.on{opacity:1;bottom:auto;transform:translate(-50%,-50%)}
+#stick i{position:absolute;left:50%;top:50%;width:calc(var(--t)*46px);height:calc(var(--t)*46px);margin:calc(var(--t)*-23px) 0 0 calc(var(--t)*-23px);border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+/* the HUD moves out from under your thumbs */
+body.touch #slots{display:none}
+body.touch #ammo{right:auto;left:50%;transform:translateX(-50%);bottom:calc(var(--t)*48px / var(--s));padding:6px 14px;text-align:center;white-space:nowrap}
+body.touch #ammoNum{font-size:30px} body.touch #wepName{font-size:12px;margin-top:0}
+body.touch #hp{bottom:auto;top:142px;left:12px;padding:7px 11px} body.touch #hpBar{width:150px;height:14px} body.touch #hpNum{font-size:26px;min-width:50px}
+body.touch #cash{bottom:auto;top:196px;left:12px}
+body.touch #hud.hub #hp{top:12px} body.touch #hud.hub #cash{top:66px} body.touch #hud.hub:not(.range) #hpBar{display:none}
+body.touch #top{gap:8px;padding:6px 12px} body.touch #top .t{white-space:nowrap} body.touch #mid{min-width:148px}
+body.touch #feed{top:calc(var(--t)*84px / var(--s))}
+body.touch #help{bottom:calc(var(--t)*112px / var(--s));left:26%;right:26%;line-height:1.35}
+body.touch #hubBar{bottom:auto;top:8px;gap:7px} body.touch #hubPlay{padding:10px 34px 9px;font-size:30px} body.touch .hbtn{padding:12px 13px}
+body.touch #specBar{bottom:calc(var(--t)*96px / var(--s))}
+/* menus: fit the width and scroll up and down */
+body.touch .screen{align-items:flex-start;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+body.touch .screen .panel{margin:auto}
+body.touch #menu .panel{min-width:560px;padding:20px 26px} body.touch .logo{font-size:70px}
+body.touch #loadout .panel{width:760px;padding:8px 16px 0}
+body.touch #loadout .g8{grid-template-columns:repeat(6,1fr)}
+body.touch #loadout .tile{height:62px} body.touch #loadout .tile img{height:32px}
+body.touch #loadout .row{position:sticky;bottom:0;margin:6px -16px 0;padding:8px 0 10px;background:rgba(16,22,40,.96);border-top:2px solid rgba(255,255,255,.12)}
+body.touch #loadout .locode{margin:0;padding:8px 0 12px}
+body.touch #loadout .row .btn{font-size:20px;padding:9px 40px;border-radius:12px} body.touch #loadout .row{padding:6px 0 9px}
+body.touch .opt{padding:12px 8px}
+@media (orientation:portrait){body.touch #rotate{display:flex;position:fixed;inset:0;z-index:60;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px;background:#0b0f1a;font-size:22px}
+ #rotate b{font-size:64px;line-height:1;display:block;transform:rotate(90deg)}}
 #nogl{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px;background:#0b0f1a}
 </style>
 </head>
@@ -218,7 +268,7 @@ body.hubcur,body.hubcur *{cursor:default} body.hubcur #hubBar button{cursor:poin
   <div id="rangeInfo"><b>SHOOTING RANGE</b><span id="rangeTxt"></span></div>
   <div id="hp"><div id="hpNum">100</div><div id="hpBar"><div id="hpFill"></div></div></div>
   <div id="ammo"><span id="ammoNum">30</span><span id="ammoMag"> / 30</span><div id="wepName"></div><div id="slots"></div></div>
-  <div id="help">WASD move &middot; Mouse look &middot; E aim or blade move &middot; Click shoot &middot; R reload &middot; 1-4 swap weapon &middot; Space jump &middot; C slide &middot; Shift sprint &middot; B emote &middot; M weapons &middot; P pause</div>
+  <div id="help"></div>
   <div id="clickhint" class="hidden"><span>Move the mouse to aim. Hold it at the screen edge to keep turning. P pauses.</span></div>
   <div id="hubBar">
     <button class="hbtn" id="hubLoadout">WEAPONS<kbd>M</kbd></button>
@@ -233,7 +283,18 @@ body.hubcur,body.hubcur *{cursor:default} body.hubcur #hubBar button{cursor:poin
   </div>
   <div id="dead" class="hidden"><div><b>ELIMINATED</b><span id="deadTxt"></span></div></div>
   <div id="board" class="hidden"></div>
+  <div id="tc">
+    <div id="stick"><i></i></div>
+    <button class="tb lk" id="tFire" data-k="fire">FIRE</button>
+    <button class="tb lk" id="tAim" data-k="KeyE">AIM</button>
+    <button class="tb" id="tJump" data-k="Space">JUMP</button>
+    <button class="tb" id="tReload" data-k="KeyR">RELOAD</button>
+    <button class="tb" id="tSlide" data-k="KeyC">SLIDE</button>
+    <div id="tSlots"></div>
+    <div id="tTop"><button class="tb s" id="tGuns">WEAPONS</button><button class="tb s" id="tPause">PAUSE</button><button class="tb s" id="tEmote" data-k="KeyB">EMOTE</button><button class="tb s" id="tScore" data-k="Tab">SCORES</button></div>
+  </div>
 </div>
+<div id="rotate"><b>&#8635;</b>Turn your phone sideways to play</div>
 
 <div id="menu" class="screen">
   <div class="panel">
@@ -242,6 +303,7 @@ body.hubcur,body.hubcur *{cursor:default} body.hubcur #hubBar button{cursor:poin
     <div class="row"><button class="btn" id="btnPlay">PLAY</button><button class="btn alt" id="btnSetup">CUSTOM MATCH</button></div>
     <div class="tag small">PLAY takes you to the lobby. Press PLAY there to jump into a random match.</div>
     <div class="keys"><kbd>WASD</kbd> move <kbd>Mouse</kbd> look <kbd>E</kbd> aim <kbd>Click</kbd> shoot <kbd>R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd>Space</kbd> jump <kbd>C</kbd> slide <kbd>B</kbd> emote <kbd>M</kbd> weapons <kbd>Shift</kbd> sprint <kbd>Tab</kbd> scores <kbd>P</kbd> or <kbd>Esc</kbd> pause</div>
+    <div class="tp">Left thumb moves. Drag the right side of the screen to look around.<br>Buttons on the right shoot, aim, jump, reload and slide. Push the stick far up to sprint.</div>
   </div>
 </div>
 
@@ -276,9 +338,10 @@ body.hubcur,body.hubcur *{cursor:default} body.hubcur #hubBar button{cursor:poin
 <div id="pause" class="screen hidden">
   <div class="panel">
     <h1 class="big">PAUSED</h1>
-    <div class="set">Mouse speed <input type="range" id="sens" min="0.3" max="2.5" step="0.05"></div>
+    <div class="set"><span id="sensLbl">Mouse speed</span> <input type="range" id="sens" min="0.3" max="2.5" step="0.05"></div>
     <div class="row"><button class="btn" id="btnResume">RESUME</button><button class="btn alt" id="btnLoadout">LOADOUT</button><button class="btn alt" id="btnMute">SOUND: ON</button><button class="btn alt" id="btnQuit">QUIT</button></div>
     <div class="keys"><kbd>WASD</kbd> move <kbd>Mouse</kbd> look <kbd>E</kbd> aim <kbd>Click</kbd> shoot <kbd>R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd>Space</kbd> jump <kbd>C</kbd> slide <kbd>B</kbd> emote <kbd>M</kbd> weapons <kbd>Shift</kbd> sprint <kbd>Tab</kbd> scores</div>
+    <div class="tp">Left thumb moves. Drag the right side of the screen to look around.</div>
   </div>
 </div>
 
@@ -297,11 +360,11 @@ body.hubcur,body.hubcur *{cursor:default} body.hubcur #hubBar button{cursor:poin
   <div class="panel">
     <h1 class="big" id="loTitle">LOADOUT</h1>
     <div class="lomoney">Money: <b id="loMoney">$0</b></div>
-    <h2>Primary <i>key 1</i></h2><div class="grid g8" id="loPrimary"></div>
-    <h2>Secondary <i>key 2</i></h2><div class="grid g8" id="loOther"></div>
-    <h2>Melee <i>key 3</i></h2><div class="grid g8" id="loMelee"></div>
-    <h2>Explosive utilities <i>key 4: hold click to wind up, let go to throw</i></h2><div class="grid g8" id="loUtil"></div>
-    <h2>Emotes <i>buy with money, press B to play</i></h2><div class="grid g8" id="loEmote"></div>
+    <h2>Primary <i class="kb">key 1</i></h2><div class="grid g8" id="loPrimary"></div>
+    <h2>Secondary <i class="kb">key 2</i></h2><div class="grid g8" id="loOther"></div>
+    <h2>Melee <i class="kb">key 3</i></h2><div class="grid g8" id="loMelee"></div>
+    <h2>Explosive utilities <i class="kb">key 4: hold click to wind up, let go to throw</i><i class="tpi">hold the button to wind up, let go to throw</i></h2><div class="grid g8" id="loUtil"></div>
+    <h2>Emotes <i>buy with money</i></h2><div class="grid g8" id="loEmote"></div>
     <div class="lotip" id="loTip"></div>
     <div class="row"><button class="btn" id="btnLoDone">DONE</button></div>
     <div class="locode" id="loCodeRow"><input id="loCode" type="text" maxlength="20" placeholder="Code" autocomplete="off"><button id="btnCode">USE CODE</button></div>
@@ -312,10 +375,10 @@ body.hubcur,body.hubcur *{cursor:default} body.hubcur #hubBar button{cursor:poin
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798014220"></script>
-<script src="js/render.js?v=1798014220"></script>
-<script src="js/maps.js?v=1798014220"></script>
-<script src="js/entities.js?v=1798014220"></script>
-<script src="js/game.js?v=1798014220"></script>
+<script src="js/core.js?v=1798018093"></script>
+<script src="js/render.js?v=1798018093"></script>
+<script src="js/maps.js?v=1798018093"></script>
+<script src="js/entities.js?v=1798018093"></script>
+<script src="js/game.js?v=1798018093"></script>
 </body>
 </html>
