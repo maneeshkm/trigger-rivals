@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Trigger Rivals: who played</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+.viz-root{color-scheme:light;--surface-1:#ffffff;--surface-2:#f6f6f6;--text-primary:#191919;--text-secondary:#666666;--grid:#e6e6e6;--series-1:#257de0;--series-2:#f47230}
+@media (prefers-color-scheme:dark){.viz-root{color-scheme:dark;--surface-1:#191919;--surface-2:#232323;--text-primary:#efefef;--text-secondary:#9c9c9c;--grid:#333333;--series-1:#338ced;--series-2:#e76624}}
+body{background:var(--surface-1);color:var(--text-primary);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.45;padding:28px 18px 48px}
+main{max-width:760px;margin:0 auto}
+h1{font-size:26px;font-weight:800;letter-spacing:-.3px}
+.sub{color:var(--text-secondary);font-size:14px;margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}
+.tile{background:var(--surface-2);border-radius:12px;padding:14px 16px}
+.tile b{display:block;font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{display:block;font-size:13px;color:var(--text-secondary)} .tile i{display:block;font-style:normal;font-size:12px;color:var(--text-secondary);margin-top:6px}
+figure{background:var(--surface-1);border:1px solid var(--grid);border-radius:12px;padding:16px 16px 12px;position:relative}
+figcaption{font-size:16px;font-weight:700} figcaption small{display:block;font-size:13px;font-weight:400;color:var(--text-secondary)}
+.legend{display:flex;gap:18px;font-size:13px;margin:10px 0 4px;flex-wrap:wrap} .legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:3px;display:block}
+svg{display:block;width:100%;overflow:visible} svg text{font-size:12px;fill:var(--text-secondary);font-family:inherit}
+svg text.val{fill:var(--text-primary);font-weight:700}
+.band{fill:transparent;outline:none} .band:hover,.band:focus{fill:var(--grid);fill-opacity:.45}
+#tip{position:absolute;pointer-events:none;background:var(--text-primary);color:var(--surface-1);border-radius:8px;padding:8px 10px;font-size:12px;white-space:nowrap;display:none;z-index:2}
+#tip b{font-size:14px} #tip div{display:flex;align-items:center;gap:7px;margin-top:3px} #tip u{display:block;width:12px;height:3px;border-radius:2px;text-decoration:none}
+.bar{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px;color:var(--text-secondary);flex-wrap:wrap}
+button{font:inherit;font-size:13px;font-weight:600;color:var(--text-primary);background:var(--surface-2);border:1px solid var(--grid);border-radius:8px;padding:6px 12px;cursor:pointer}
+table{border-collapse:collapse;width:100%;margin-top:12px;font-size:14px;font-variant-numeric:tabular-nums} th,td{text-align:right;padding:6px 10px;border-top:1px solid var(--grid)} th:first-child,td:first-child{text-align:left} th{font-size:12px;color:var(--text-secondary);font-weight:600}
+.note{font-size:13px;color:var(--text-secondary);margin-top:18px} .note a{color:inherit}
+#empty{font-size:14px;margin:8px 0 2px;display:none} .hidden{display:none}
+@media (max-width:520px){.tiles{grid-template-columns:1fr}.tile b{font-size:28px}}
+</style>
+</head>
+<body class="viz-root">
+<main>
+  <h1>Trigger Rivals: who played</h1>
+  <p class="sub" id="sub">Counts from the public link. Days are in Singapore time.</p>
+  <div class="tiles">
+    <div class="tile"><b id="tDev">–</b><span>Different devices</span><i>phones and computers that opened it</i></div>
+    <div class="tile"><b id="tOpen">–</b><span>Times opened</span><i id="tOpenDay">&nbsp;</i></div>
+    <div class="tile"><b id="tMatch">–</b><span>Matches started</span><i id="tMatchDay">&nbsp;</i></div>
+  </div>
+  <figure>
+    <figcaption>Plays per day<small id="range"></small></figcaption>
+    <div class="legend"><span><i style="background:var(--series-1)"></i>Times opened</span><span><i style="background:var(--series-2)"></i>Matches started</span></div>
+    <p id="empty">Nobody has opened the game in these days yet. Play a match from the public link and it shows up here.</p>
+    <svg id="chart" role="img" aria-label="Bar chart of times opened and matches started per day"></svg>
+    <div id="tip"></div>
+    <div class="bar"><button id="btnTable">Show as table</button><button id="btnRefresh">Refresh</button><span id="status"></span></div>
+    <table id="table" class="hidden"><thead><tr><th>Day</th><th>Times opened</th><th>Matches started</th></tr></thead><tbody></tbody></table>
+  </figure>
+  <p class="note">Every time the game opens or a match starts on the public link, it adds 1 to a free counter. Nothing about the player is sent. Your own plays count too, and plays on Poki or in the artifact are not counted here. The counter is open, so treat the numbers as a rough guide.</p>
+  <p class="note"><a href="./">Back to the game</a></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  const q = new URLSearchParams(location.search);
+  const NS = /^[a-z0-9-]{3,40}$/.test(q.get('ns') || '') ? q.get('ns') : 'trgame-h0u2sdp34p';
+  const DEMO = q.has('demo'), DAYS = 7, API = 'https://abacus.jasoncameron.dev/get/' + NS + '/';
+  const $ = (id) => document.getElementById(id), SVG = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, text) => { const e = document.createElementNS(SVG, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+  const sg = (offset) => new Date(Date.now() + 8 * 3600e3 - offset * 864e5).toISOString().slice(0, 10);   // a date in Singapore
+  const nice = (iso) => { const d = new Date(iso + 'T00:00:00Z'); return d.getUTCDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()]; };
+  const fmt = (n) => n == null ? '?' : n.toLocaleString('en-US');
+  let rows = [], failed = 0;
+
+  // One number from the counter. A day nobody played has no counter yet, which counts as 0.
+  // Days that are over never change, so they are remembered on this device and not asked for again.
+  async function get(key, keep, again) {
+    const ck = 'tr-stat-' + NS + '-' + key;
+    if (keep) { try { const c = localStorage.getItem(ck); if (c != null) return +c; } catch (e) { /* no storage */ } }
+    try {
+      const r = await fetch(API + key, { cache: 'no-store' });
+      if (r.status === 404) { if (keep) try { localStorage.setItem(ck, '0'); } catch (e) { /* no storage */ } return 0; }
+      // the counter only answers so many questions every 10 seconds: wait and ask once more
+      if (r.status === 429 && !again) { $('status').textContent = 'Still loading, one moment...'; await new Promise((ok) => setTimeout(ok, 10500)); return get(key, keep, true); }
+      if (!r.ok) throw new Error(r.status);
+      const v = (await r.json()).value | 0;
+      if (keep) try { localStorage.setItem(ck, String(v)); } catch (e) { /* no storage */ }
+      return v;
+    } catch (e) { failed++; return null; }
+  }
+
+  async function load() {
+    failed = 0; $('status').textContent = 'Loading...';
+    const days = []; for (let i = DAYS - 1; i >= 0; i--) days.push(sg(i));
+    let totals;
+    if (DEMO) {
+      const fake = [0, 3, 2, 6, 4, 9, 5];
+      rows = days.map((d, i) => ({ day: d, opens: fake[i], matches: Math.round(fake[i] * 1.6) }));
+      totals = [11, 37, 59];
+      $('sub').textContent = 'DEMO NUMBERS: made up to show the layout. Not real plays.';
+    } else {
+      totals = await Promise.all([get('devices-total'), get('opens-total'), get('matches-total')]);
+      const got = await Promise.all(days.map((d, i) => Promise.all([get('opens-' + d, i < DAYS - 1), get('matches-' + d, i < DAYS - 1)])));
+      rows = days.map((d, i) => ({ day: d, opens: got[i][0], matches: got[i][1] }));
+    }
+    const today = rows[rows.length - 1];
+    $('tDev').textContent = fmt(totals[0]); $('tOpen').textContent = fmt(totals[1]); $('tMatch').textContent = fmt(totals[2]);
+    $('tOpenDay').textContent = fmt(today.opens) + ' today'; $('tMatchDay').textContent = fmt(today.matches) + ' today';
+    $('range').textContent = nice(days[0]) + ' to ' + nice(days[DAYS - 1]) + ', last ' + DAYS + ' days';
+    $('status').textContent = failed ? 'Some numbers did not load. Wait 10 seconds and press Refresh.' : 'Updated ' + new Date().toLocaleTimeString();
+    draw(); table();
+  }
+
+  function draw() {
+    const svg = $('chart'), W = Math.max(280, svg.clientWidth || 700), H = 230, L = 34, R = 8, T = 18, B = 26, pw = W - L - R, ph = H - T - B;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H); svg.textContent = '';
+    const max = Math.max(0, ...rows.map((r) => Math.max(r.opens || 0, r.matches || 0)));
+    $('empty').style.display = max === 0 ? 'block' : 'none';
+    const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find((s) => max / s <= 4) || 10000, top = Math.max(4 * (step === 1 ? 1 : 0), Math.ceil(max / step) * step) || 4;
+    const y = (v) => T + ph - (v / top) * ph;
+    for (let v = 0; v <= top; v += Math.max(1, top <= 4 ? 1 : step)) {
+      svg.appendChild(el('line', { x1: L, x2: W - R, y1: y(v) + 0.5, y2: y(v) + 0.5, stroke: 'var(--grid)', 'stroke-width': 1 }));
+      svg.appendChild(el('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, fmt(v)));
+    }
+    const band = pw / rows.length, bw = Math.max(4, Math.min(24, (band - 10) / 2 - 1)), skip = band < 46 ? 2 : 1;
+    const bar = (x, v, col) => { if (!v) return; const h = Math.max(2, (v / top) * ph), r = Math.min(4, h, bw / 2), y0 = T + ph, y1 = y0 - h; svg.appendChild(el('path', { fill: col, d: 'M' + x + ',' + y0 + 'V' + (y1 + r) + 'Q' + x + ',' + y1 + ' ' + (x + r) + ',' + y1 + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + y1 + ' ' + (x + bw) + ',' + (y1 + r) + 'V' + y0 + 'Z' })); };
+    rows.forEach((r, i) => {
+      const cx = L + band * (i + 0.5), last = i === rows.length - 1;
+      bar(cx - bw - 1, r.opens, 'var(--series-1)'); bar(cx + 1, r.matches, 'var(--series-2)');
+      if ((rows.length - 1 - i) % skip === 0) svg.appendChild(el('text', { x: cx, y: H - 8, 'text-anchor': 'middle' }, last ? 'Today' : nice(r.day)));
+      if (last && max > 0) {   // only today's bars carry their numbers; the rest are in the tooltip and the table
+        if (r.opens) svg.appendChild(el('text', { x: cx - bw / 2 - 1, y: y(r.opens) - 5, 'text-anchor': 'middle', class: 'val' }, fmt(r.opens)));
+        if (r.matches) svg.appendChild(el('text', { x: cx + bw / 2 + 1, y: y(r.matches) - 5, 'text-anchor': 'middle', class: 'val' }, fmt(r.matches)));
+      }
+      const hit = el('rect', { x: L + band * i, y: T, width: band, height: ph, class: 'band', tabindex: 0, 'aria-label': nice(r.day) + ': opened ' + fmt(r.opens) + ', matches ' + fmt(r.matches) });
+      const showTip = () => tip(r, cx / W), hide = () => { $('tip').style.display = 'none'; };
+      hit.addEventListener('pointermove', showTip); hit.addEventListener('focus', showTip); hit.addEventListener('pointerleave', hide); hit.addEventListener('blur', hide);
+      svg.insertBefore(hit, svg.firstChild);
+    });
+  }
+
+  function tip(r, kx) {
+    const t = $('tip'), svg = $('chart'); t.textContent = '';
+    const head = document.createElement('span'); head.textContent = nice(r.day); t.appendChild(head);
+    [['var(--series-1)', r.opens, 'times opened'], ['var(--series-2)', r.matches, 'matches started']].forEach(([c, v, name]) => {
+      const row = document.createElement('div'), key = document.createElement('u'), val = document.createElement('b'), lbl = document.createElement('span');
+      key.style.background = c; val.textContent = fmt(v); lbl.textContent = name; row.append(key, val, lbl); t.appendChild(row);
+    });
+    t.style.display = 'block';
+    const fr = svg.parentNode.getBoundingClientRect(), sr = svg.getBoundingClientRect(), left = sr.left - fr.left, w = t.offsetWidth;
+    t.style.left = Math.max(4, Math.min(left + sr.width - w - 4, left + kx * sr.width - w / 2)) + 'px'; t.style.top = (sr.top - fr.top - 6) + 'px';
+  }
+
+  function table() {
+    const tb = $('table').tBodies[0]; tb.textContent = '';
+    rows.slice().reverse().forEach((r) => { const tr = document.createElement('tr'); [nice(r.day), fmt(r.opens), fmt(r.matches)].forEach((v) => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); }); tb.appendChild(tr); });
+  }
+
+  $('btnTable').onclick = () => { const h = $('table').classList.toggle('hidden'); $('btnTable').textContent = h ? 'Show as table' : 'Hide table'; };
+  $('btnRefresh').onclick = load;
+  window.addEventListener('resize', () => { if (rows.length) draw(); });
+  load();
+})();
+</script>
+</body>
+</html>

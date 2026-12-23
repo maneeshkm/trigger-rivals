@@ -17,7 +17,8 @@
 
   const params = new URLSearchParams(location.search);
   // Test switches: ?nolock plays without mouse capture, ?auto lets a bot drive the player.
-  TR.debug = { nolock: params.has('nolock'), auto: params.has('auto'), speed: TR.clamp(parseInt(params.get('speed'), 10) || 1, 1, 20), touch: params.has('touch') };
+  TR.debug = { nolock: params.has('nolock'), auto: params.has('auto'), speed: TR.clamp(parseInt(params.get('speed'), 10) || 1, 1, 20), touch: params.has('touch'),
+    countns: /^[a-z0-9-]{3,40}$/.test(params.get('countns') || '') ? params.get('countns') : '' };   // countns: test the play counter under a throwaway name
 
   // ---------- 4x4 matrices (column-major) ----------
   const M = TR.M = {

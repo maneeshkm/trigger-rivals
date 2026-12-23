@@ -142,7 +142,7 @@
   // PLAY on the main menu: a random mode on a random map, straight into the match.
   function quickMatch() { A.init(); A.play('ui'); startMatch({ mode: TR.pick(MODES), def: TR.pick(TR.MAPS) }); }
   function startMatch(o) {
-    A.init();
+    A.init(); count('matches');
     o = o && o.mode && o.def ? o : null; // (a click event lands here too when this is a button handler)
     G.quick = !!o;
     if (o) makeRoster(o.mode); else if (!G.roster) makeRoster();
@@ -345,6 +345,27 @@
   }
   // QUIT: from a match or the range you go back to the lobby; from the lobby you go to the title screen.
   function quit() { if (G.phase === 'hub') toMenu(); else enterHub(); }
+
+  // ---------- play counter ----------
+  // On the public link only, the game tells a free counting service "the game was opened" and "a match started".
+  // Each message just adds 1 to a number; nothing about the player is sent. It never runs on Poki, in the
+  // artifact or on this computer. stats.html draws the numbers as a chart.
+  const COUNT_NS = 'trgame-h0u2sdp34p';
+  function count(what, totalOnly) {
+    const ns = TR.debug.countns || (/\.github\.io$/.test(location.hostname) ? COUNT_NS : '');
+    if (!ns || TR.debug.auto || !window.fetch) return;
+    const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);   // the date in Singapore
+    for (const k of totalOnly ? [what + '-total'] : [what + '-total', what + '-' + day]) {
+      try { fetch('https://abacus.jasoncameron.dev/hit/' + ns + '/' + k, { keepalive: true }).catch(() => {}); } catch (e) { /* counting must never break the game */ }
+    }
+  }
+  function countOpen() {
+    let seen = false, known = false;
+    try { seen = !!sessionStorage.getItem('tr-open'); sessionStorage.setItem('tr-open', '1'); } catch (e) { /* storage blocked */ }
+    try { known = !!localStorage.getItem('tr-known'); localStorage.setItem('tr-known', '1'); } catch (e) { known = true; }
+    if (!seen) count('opens');             // once each time the game is opened
+    if (!known) count('devices', true);    // once ever for each phone or computer
+  }
 
   // ---------- pointer lock and pause ----------
   function lock() {
@@ -1125,6 +1146,7 @@
       else if (e.code === 'Escape' && !document.pointerLockElement && !G.paused) setPaused(true);
     });
     enterHub(true); // you spawn in the lobby straight away
+    countOpen();
     requestAnimationFrame(frame);
   }
   boot();
