@@ -233,7 +233,7 @@
       bases: [{ x: -26, z: 0 }, { x: 26, z: 0 }], spawns: spawnsAt(29.5, SPAWN_Z),
       pads: [], // no teleporters in matches
       pal: { ground: [0.24, 0.22, 0.36], wall: [0.3, 0.28, 0.44] },
-      env: { skyTop: [0.04, 0.03, 0.14], fog: [0.17, 0.09, 0.32], sun: [-0.4, 0.8, 0.45], sunCol: [0.5, 0.52, 0.85], amb: [0.5, 0.45, 0.7], fogD: 0.012, weather: 'sparks' },
+      env: { skyTop: [0.04, 0.03, 0.14], fog: [0.17, 0.09, 0.32], sun: [-0.4, 0.8, 0.45], sunCol: [0.5, 0.52, 0.85], amb: [0.5, 0.45, 0.7], fogD: 0.012, weather: 'sparks', sunDisc: 0 },
       build(b) {
         const stone = [0.42, 0.4, 0.58], dark = [0.3, 0.28, 0.46], cyan = [0.2, 1.0, 0.95], pink = [1.0, 0.25, 0.85], violet = [0.6, 0.35, 1.0], moss = [0.25, 0.5, 0.42];
         const hx = this.hx, hz = this.hz;
@@ -557,7 +557,7 @@
         minx: o.x - o.sx / 2, maxx: o.x + o.sx / 2, miny: o.y - o.sy / 2, maxy: o.y + o.sy / 2, minz: o.z - o.sz / 2, maxz: o.z + o.sz / 2
       }));
       this.spawns = def.spawns;
-      TR.R.setStatic(b.out);
+      TR.R.setStatic(b.out); TR.R.shadowR = Math.hypot(this.hx, this.hz) + 5;
       Nav.build(this);
       this.buildMini();
       // sanity check: nothing important may sit inside a wall

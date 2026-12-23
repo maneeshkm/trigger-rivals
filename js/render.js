@@ -4,11 +4,12 @@
   const TR = window.TR, M = TR.M;
   const STRIDE = 21; // 16 matrix + 4 colour (rgb + glow) + 1 alpha
   const MAX_OP = 6000, MAX_BL = 3000, MAX_VM = 200;
-  const R = TR.R = { ok: false, width: 1, height: 1, WEAPON_ROWS: 210 }; // WEAPON_ROWS: how many chunky pixels tall the weapon layer is
+  const R = TR.R = { ok: false, width: 1, height: 1, WEAPON_ROWS: 210, shadows: true, low: false, soft: false, shadowR: 48, shadowSize: 2048 };   // low: lighter drawing for phones; shadowR: how wide the shadows reach // WEAPON_ROWS: how many chunky pixels tall the weapon layer is
 
   let gl, canvas, prog, U, skyProg, SU, cubeVBO, skyVAO;
   const stat = { vao: null, buf: null, n: 0 };
-  const dyn = { vao: null, buf: null };
+  // each kind of moving thing has its own buffer, sent to the graphics card once a frame (sending one buffer twice in a frame is slow)
+  const dynOp = { vao: null, buf: null }, dynBl = { vao: null, buf: null }, dynVm = { vao: null, buf: null };
   const op = new Float32Array(STRIDE * MAX_OP), bl = new Float32Array(STRIDE * MAX_BL), vm = new Float32Array(STRIDE * MAX_VM);
   let opN = 0, blN = 0, vmN = 0;
   const proj = M.create(), view = M.create(), vp = M.create(), vmProj = M.create();
@@ -34,23 +35,54 @@ void main(){
 precision highp float;
 in vec3 vN; in vec3 vW; in vec4 vColor; in float vAlpha; in vec3 vLocal; in vec3 vLN; in vec3 vScale;
 uniform vec3 uSun, uSunCol, uAmb, uFog, uCam;
-uniform float uFogD, uGrid, uNoFog;
+uniform float uFogD, uGrid, uNoFog, uShadowOn, uTexel, uQ;
+uniform mat4 uLVP;
+uniform highp sampler2DShadow uShadow;
+uniform lowp sampler3D uNoise;
 out vec4 o;
+// How much sun reaches a point: looked up in a picture of the world taken from the sun.
+float sunlight(vec3 w, vec3 n){
+  vec4 p = uLVP * vec4(w + n * 0.06, 1.0);
+  vec3 q = p.xyz * 0.5 + 0.5;
+  if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || q.z > 1.0) return 1.0;
+  float z = q.z - 0.0005;
+  if (uQ < 1.5) return texture(uShadow, vec3(q.xy, z));
+  // four soft lookups make the shadow edge smoother (only when the computer has speed to spare)
+  vec2 e = vec2(uTexel * 0.8, -uTexel * 0.8);
+  return (texture(uShadow, vec3(q.xy + e.xx, z)) + texture(uShadow, vec3(q.xy + e.xy, z)) + texture(uShadow, vec3(q.xy + e.yx, z)) + texture(uShadow, vec3(q.xy + e.yy, z))) * 0.25;
+}
+// Smooth random blotches, used to make flat colours look like worn concrete, metal or cloth.
+// They come from a small block of random numbers made once when the game starts, which is much cheaper than working them out per pixel.
+float noise(vec3 x){ return texture(uNoise, x * 0.03125).r; }
 void main(){
   vec3 n = normalize(vN);
-  float d = max(dot(n, uSun), 0.0);
   vec3 base = vColor.rgb;
-  if (uGrid > 0.5 && n.y > 0.9) {
+  float world = step(0.5, uGrid);
+  if (world > 0.5 && n.y > 0.9) {
     float c = mod(floor(vW.x * 0.5) + floor(vW.z * 0.5), 2.0);
     base *= mix(0.92, 1.0, c);
   }
-  // darken box edges so the blocky shapes read clearly
+  // surface texture: the world uses its place in the world, moving things their own shape so it travels with them
+  if (uNoFog < 0.5) {
+    vec3 tp = world > 0.5 ? vW : vLocal * vScale * 2.0;
+    float t = noise(tp * 1.4) * 0.5 + noise(tp * 6.0) * 0.32;
+    if (uQ > 0.5) t += noise(tp * 23.0) * 0.18; else t += 0.09;
+    base *= mix(1.0, 0.84 + 0.3 * t, mix(0.45, 1.0, world) * (1.0 - vColor.a));
+  }
+  // box edges and corners sit a little in the dark
   vec3 dE = (0.5 - abs(vLocal)) * vScale + abs(vLN) * 100.0;
   float m = min(dE.x, min(dE.y, dE.z));
-  float edge = smoothstep(0.0, 0.05, m);
+  float edge = smoothstep(0.0, 0.07, m);
   float hemi = 0.5 + 0.5 * n.y;
-  vec3 lit = base * (uAmb * (0.6 + 0.4 * hemi) + uSunCol * d);
-  lit *= mix(0.72, 1.0, edge);
+  // only sides that face the sun need to ask whether something is in the way
+  float d = max(dot(n, uSun), 0.0), sh = 1.0;
+  if (uShadowOn > 0.5 && d > 0.0) { sh = sunlight(vW, n); d *= sh; }
+  vec3 lit = base * (uAmb * (0.56 + 0.44 * hemi) + uSunCol * d * 1.25);
+  // walls get darker where they meet the ground
+  if (world > 0.5 && abs(n.y) < 0.5) lit *= mix(0.8, 1.0, smoothstep(0.0, 0.8, vW.y));
+  lit *= mix(0.8, 1.0, edge);
+  // a soft shine where the sun bounces towards your eye
+  if (uNoFog < 0.5 && d > 0.0) { vec3 h = normalize(normalize(uCam - vW) + uSun); lit += uSunCol * pow(max(dot(n, h), 0.0), 40.0) * 0.16 * sh; }
   lit = mix(lit, base * 1.25, vColor.a);
   float dist = length(vW - uCam);
   float f = (1.0 - exp(-dist * dist * uFogD * uFogD)) * (1.0 - uNoFog);
@@ -67,15 +99,101 @@ void main(){
   const SKY_FS = `#version 300 es
 precision highp float;
 in vec2 v;
-uniform vec3 uTop, uHor;
-uniform float uPitch, uHalf;
+uniform vec3 uTop, uHor, uF, uR, uU, uSun, uSunCol;
+uniform float uDisc;
 out vec4 o;
 void main(){
-  float y = sin(clamp(uPitch + v.y * uHalf, -1.57, 1.57));
+  vec3 dir = normalize(uF + uR * v.x + uU * v.y);
+  float y = dir.y;
   vec3 c = mix(uHor, uTop, smoothstep(0.0, 0.7, y));
   c = mix(c, uHor * 0.75, smoothstep(0.0, 0.5, -y));
+  // the sun: a bright disc with a soft glow around it
+  float s = max(dot(dir, uSun), 0.0);
+  c += (uSunCol + 0.35) * uDisc * (smoothstep(0.9990, 0.9995, s) * 0.9 + pow(s, 180.0) * 0.45 + pow(s, 12.0) * 0.14);
   o = vec4(c, 1.0);
 }`;
+  // Shadows: the world is first drawn from the sun's point of view, keeping only how far away everything is.
+  const SHADOW_VS = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=2) in mat4 iModel;
+uniform mat4 uVP;
+void main(){
+  // clouds and other things high in the sky cast no shadow
+  gl_Position = iModel[3].y > 22.0 ? vec4(2.0, 2.0, 2.0, 1.0) : uVP * (iModel * vec4(aPos, 1.0));
+}`;
+  const SHADOW_FS = `#version 300 es
+precision mediump float;
+void main(){}`;
+  let noiseTex = null;
+  function makeNoise() {
+    const N = 32, d = new Uint8Array(N * N * N);
+    let s = 20261223;
+    for (let i = 0; i < d.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; d[i] = s >>> 24; }
+    noiseTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_3D, noiseTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.R8, N, N, N, 0, gl.RED, gl.UNSIGNED_BYTE, d);
+    gl.generateMipmap(gl.TEXTURE_3D);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.REPEAT);
+    gl.bindTexture(gl.TEXTURE_3D, null);
+  }
+  let shProg, ShU, shFbo = null, shTex = null, shSize = 0, shOk = false;
+  let shBaseFbo = null, shBaseTex = null, shKey = '', statVer = 0;   // the map's own shadows are drawn once and kept
+  const lightV = M.create(), lightP = M.create(), lightVP = M.create();
+  function shadowTarget(size) {
+    if (size === shSize) return;
+    shSize = size; shOk = false;
+    shKey = '';
+    if (!shFbo) { shFbo = gl.createFramebuffer(); shTex = gl.createTexture(); shBaseFbo = gl.createFramebuffer(); shBaseTex = gl.createTexture(); }
+    shOk = true;
+    for (const [fbo, tex, cmp] of [[shFbo, shTex, true], [shBaseFbo, shBaseTex, false]]) {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, cmp ? gl.LINEAR : gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, cmp ? gl.LINEAR : gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (cmp) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+      gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) shOk = false;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  // Draw the shadow picture for this frame. Returns false when shadows are off or not possible here.
+  function shadowPass(env) {
+    if (!R.shadows) return false;
+    shadowTarget(R.low ? 1024 : R.shadowSize);
+    if (!shOk) return false;
+    const s = env.sun, sl = Math.hypot(s[0], s[1], s[2]) || 1, sx = s[0] / sl, sy = s[1] / sl, sz = s[2] / sl, r = R.shadowR, far = 120;
+    M.view(lightV, sx * far, 3 + sy * far, sz * far, Math.atan2(sx, sz), -Math.asin(sy));
+    const n = far - r - 30, f = far + r + 6;
+    lightP.fill(0); lightP[0] = 1 / r; lightP[5] = 1 / r; lightP[10] = -2 / (f - n); lightP[14] = -(f + n) / (f - n); lightP[15] = 1;
+    M.mul(lightVP, lightP, lightV);
+    gl.viewport(0, 0, shSize, shSize);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
+    gl.useProgram(shProg);
+    gl.uniformMatrix4fv(ShU.uVP, false, lightVP);
+    // the map never moves, so its shadows are drawn once and kept; each frame starts from that copy
+    const key = statVer + '|' + shSize + '|' + r + '|' + sx.toFixed(4) + '|' + sy.toFixed(4) + '|' + sz.toFixed(4);
+    if (key !== shKey) {
+      shKey = key;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, shBaseFbo);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.bindVertexArray(stat.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, stat.n);
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, shBaseFbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, shFbo);
+    gl.blitFramebuffer(0, 0, shSize, shSize, 0, 0, shSize, shSize, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, shFbo);
+    // then the things that move (players, crates of loot, grenades) are added on top
+    drawDyn(dynOp, opN);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return true;
+  }
 
   // The weapon in your hands is the only pixelated thing: it is drawn on its own small picture,
   // which is then stretched over the sharp world with hard edges.
@@ -165,9 +283,12 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) return false;
     prog = link(VS, FS);
-    U = uniforms(prog, ['uVP', 'uSun', 'uSunCol', 'uAmb', 'uFog', 'uCam', 'uFogD', 'uGrid', 'uNoFog']);
+    U = uniforms(prog, ['uVP', 'uSun', 'uSunCol', 'uAmb', 'uFog', 'uCam', 'uFogD', 'uGrid', 'uNoFog', 'uShadowOn', 'uTexel', 'uQ', 'uLVP', 'uShadow', 'uNoise']);
+    makeNoise();
+    shProg = link(SHADOW_VS, SHADOW_FS);
+    ShU = uniforms(shProg, ['uVP']);
     skyProg = link(SKY_VS, SKY_FS);
-    SU = uniforms(skyProg, ['uTop', 'uHor', 'uPitch', 'uHalf']);
+    SU = uniforms(skyProg, ['uTop', 'uHor', 'uF', 'uR', 'uU', 'uSun', 'uSunCol', 'uDisc']);
     blitProg = link(SKY_VS, BLIT_FS);
     BU = uniforms(blitProg, ['uTex']);
     cubeVBO = gl.createBuffer();
@@ -175,10 +296,12 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.bufferData(gl.ARRAY_BUFFER, cubeData(), gl.STATIC_DRAW);
     stat.buf = gl.createBuffer();
     stat.vao = makeInstancedVAO(stat.buf);
-    dyn.buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, dyn.buf);
-    gl.bufferData(gl.ARRAY_BUFFER, STRIDE * 4 * MAX_OP, gl.DYNAMIC_DRAW);
-    dyn.vao = makeInstancedVAO(dyn.buf);
+    for (const [d, max] of [[dynOp, MAX_OP], [dynBl, MAX_BL], [dynVm, MAX_VM]]) {
+      d.buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, d.buf);
+      gl.bufferData(gl.ARRAY_BUFFER, STRIDE * 4 * max, gl.DYNAMIC_DRAW);
+      d.vao = makeInstancedVAO(d.buf);
+    }
     skyVAO = gl.createVertexArray();
     gl.enable(gl.CULL_FACE);
     R.ok = true;
@@ -200,7 +323,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     });
     gl.bindBuffer(gl.ARRAY_BUFFER, stat.buf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    stat.n = boxes.length;
+    stat.n = boxes.length; statVer++;
   };
 
   R.begin = function () { opN = blN = vmN = 0; };
@@ -209,17 +332,20 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
   R.vm = function (m, r, g, b, e) { if (vmN < MAX_VM) put(vm, vmN++, m, r, g, b, e || 0, 1); };
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, R.low ? 1.5 : 2);
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     R.width = canvas.clientWidth || 1; R.height = canvas.clientHeight || 1;
   }
 
-  function drawDyn(arr, n) {
+  function upload(d, arr, n) {
     if (!n) return;
-    gl.bindBuffer(gl.ARRAY_BUFFER, dyn.buf);
+    gl.bindBuffer(gl.ARRAY_BUFFER, d.buf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, arr.subarray(0, n * STRIDE));
-    gl.bindVertexArray(dyn.vao);
+  }
+  function drawDyn(d, n) {
+    if (!n) return;
+    gl.bindVertexArray(d.vao);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, n);
   }
 
@@ -227,6 +353,9 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     if (!R.ok) return;
     resize();
     const aspect = canvas.width / canvas.height;
+    if (!shTex) shadowTarget(R.low ? 1024 : R.shadowSize);
+    upload(dynOp, op, opN); upload(dynBl, bl, blN); upload(dynVm, vm, vmN);
+    const lit = shadowPass(env);
     gl.viewport(0, 0, canvas.width, canvas.height);
     M.perspective(proj, cam.fov, aspect, 0.08, 320);
     M.view(view, cam.x, cam.y, cam.z, cam.yaw, cam.pitch);
@@ -238,7 +367,16 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(skyProg);
     gl.uniform3fv(SU.uTop, env.skyTop); gl.uniform3fv(SU.uHor, env.fog);
-    gl.uniform1f(SU.uPitch, cam.pitch); gl.uniform1f(SU.uHalf, cam.fov / 2);
+    {
+      // which way each corner of the screen looks, so the sky can put the sun in the right place
+      const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch), th = Math.tan(cam.fov / 2);
+      const sl = Math.hypot(env.sun[0], env.sun[1], env.sun[2]) || 1;
+      gl.uniform3f(SU.uF, -sy * cp, sp, -cy * cp);
+      gl.uniform3f(SU.uR, cy * th * aspect, 0, -sy * th * aspect);
+      gl.uniform3f(SU.uU, sy * sp * th, cp * th, cy * sp * th);
+      gl.uniform3f(SU.uSun, env.sun[0] / sl, env.sun[1] / sl, env.sun[2] / sl); gl.uniform3fv(SU.uSunCol, env.sunCol);
+      gl.uniform1f(SU.uDisc, env.sunDisc === undefined ? 1 : env.sunDisc);
+    }
     gl.bindVertexArray(skyVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -249,18 +387,22 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.uniform3fv(U.uAmb, env.amb); gl.uniform3fv(U.uFog, env.fog);
     gl.uniform3f(U.uCam, cam.x, cam.y, cam.z);
     gl.uniform1f(U.uFogD, env.fogD); gl.uniform1f(U.uNoFog, 0);
+    gl.uniform1f(U.uShadowOn, lit ? 1 : 0); gl.uniform1f(U.uQ, R.low ? 0 : R.soft ? 2 : 1); gl.uniform1f(U.uTexel, 1 / (shSize || 1));
+    gl.uniformMatrix4fv(U.uLVP, false, lightVP);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.uniform1i(U.uShadow, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, noiseTex); gl.uniform1i(U.uNoise, 2); gl.activeTexture(gl.TEXTURE0);
 
     gl.uniform1f(U.uGrid, 1);
     gl.bindVertexArray(stat.vao);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, stat.n);
 
     gl.uniform1f(U.uGrid, 0);
-    drawDyn(op, opN);
+    drawDyn(dynOp, opN);
 
     // glowing things: additive, no depth writes
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
-    gl.uniform1f(U.uNoFog, 1);
-    drawDyn(bl, blN);
+    gl.uniform1f(U.uNoFog, 1); gl.uniform1f(U.uShadowOn, 0);
+    drawDyn(dynBl, blN);
     gl.disable(gl.BLEND); gl.depthMask(true);
 
     // first-person gun: drawn last in camera space so it never clips into walls
@@ -272,9 +414,10 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(U.uVP, false, vmProj);
+      gl.uniform1f(U.uNoFog, 0); gl.uniform1f(U.uShadowOn, 0);
       gl.uniform3f(U.uCam, 0, 0, 0);
       gl.uniform3f(U.uSun, 0.3, 0.8, 0.5);
-      drawDyn(vm, vmN);
+      drawDyn(dynVm, vmN);
       // stretch the small weapon picture over the screen
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height);

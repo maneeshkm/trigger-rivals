@@ -413,7 +413,7 @@
     }
     spawn(p) {
       this.x = p.x; this.y = 0; this.z = p.z; this.vx = this.vy = this.vz = 0;
-      this.yaw = this.team === 0 ? -Math.PI / 2 : Math.PI / 2; this.pitch = 0;
+      this.yaw = this.team === 0 ? -Math.PI / 2 : Math.PI / 2; this.pitch = 0; this.recoil = 0;
       this.hp = this.maxHp; this.alive = true; this.ads = false; this.eAim = false;
       this.protectT = 1.5; this.tpCd = 0; this.fireT = 0; this.onGround = true; this.emote = null; this.stabAt = 0; this.reflectT = 0; this.reflectAt = 0; this.slowT = 0; this.blindT = 0; this.satchel = null;
       this.equip();
@@ -599,7 +599,7 @@
         // a bounce launcher grenade behaves like a thrown one: it bounces, then bursts on a short fuse or when it touches a rival
         if (d.proj === 'bounce') { shot.util = 'frag'; shot.fuse = 1.6; shot.touch = true; shot.col = [0.25, 0.45, 0.9]; } else shot.kind = d.proj;
         TR.Nades.list.push(shot);
-        if (c.isPlayer) { c.pitch = TR.clamp(c.pitch + d.kick, -1.5, 1.5); }
+        if (c.isPlayer) { const kk = d.kick * 1.4; c.pitch = TR.clamp(c.pitch + kk, -1.5, 1.5); c.recoil = Math.min(0.5, (c.recoil || 0) + kk); }
         const ear0 = G.player;
         A.play(d.snd, c === ear0 ? 1 : TR.clamp(1 - Math.hypot(c.x - ear0.x, c.z - ear0.z) / 55, 0, 1) * 0.55);
         if (w.ammo <= 0) this.reload(c);
@@ -659,7 +659,7 @@
         }
       }
       if (!d.tracer && !d.flame && (c === G.player || Math.random() < 0.5)) FX.casing(c);
-      if (human) { c.pitch = TR.clamp(c.pitch + d.kick * (0.6 + Math.random() * 0.6), -1.5, 1.5); c.yaw += (Math.random() - 0.5) * d.kick * 0.7; }
+      if (human) { const kk = d.kick * 1.4 * (0.6 + Math.random() * 0.6); c.pitch = TR.clamp(c.pitch + kk, -1.5, 1.5); c.recoil = Math.min(0.5, (c.recoil || 0) + kk); c.yaw += (Math.random() - 0.5) * d.kick * 0.9; }
       const ear = G.player;
       const vol = c === ear ? 1 : TR.clamp(1 - Math.hypot(c.x - ear.x, c.z - ear.z) / 55, 0, 1) * 0.55;
       A.play(d.snd, vol);
@@ -857,6 +857,7 @@
       o = o || {};
       const G = TR.G, R = n.radius || this.RADIUS, ear = G.player, col = o.col || [1, 0.75, 0.25], big = R >= 3;
       this.blasts.push({ x: n.x, y: n.y, z: n.z, life: 0.35, r: R, col: o.col });
+      if (big && ear.alive) G.shake = Math.max(G.shake || 0, TR.clamp(1.25 - Math.hypot(n.x - ear.x, n.y - ear.y - 1, n.z - ear.z) / (R * 3.2), 0, 1));
       FX.burst(n.x, n.y + 0.2, n.z, col, big ? 30 : 8, 9, 0.22); if (big) FX.burst(n.x, n.y + 0.2, n.z, [0.4, 0.4, 0.42], 14, 5, 0.3);
       A.play(o.snd || 'boom', TR.clamp(1.1 - Math.hypot(n.x - ear.x, n.z - ear.z) / 50, 0, 1) * (big ? 1 : 0.4));
       if (n.y < 0.7 && big) FX.mark(n.x, 0.014, n.z, R * 0.5, 0.02, R * 0.5, o.slow ? [0.75, 0.9, 1] : [0.13, 0.12, 0.12], 22);
@@ -956,6 +957,12 @@
       const sens = 0.0023 * S.sens * (G.cam.fov / TR.BASE_FOV);
       c.yaw -= I.mdx * sens;
       c.pitch = TR.clamp(c.pitch - I.mdy * sens, -1.5, 1.5);
+      // Recoil settles: the gun climbs while you shoot and the view comes back down by itself when you stop.
+      // Pulling the view down yourself uses the climb up, so it never drags you below where you aimed.
+      if (c.recoil > 0) {
+        if (I.mdy > 0) c.recoil = Math.max(0, c.recoil - I.mdy * sens);
+        if (c.fireT < -0.16) { const back = Math.min(c.recoil, (0.04 + c.recoil * 7) * dt); c.pitch = TR.clamp(c.pitch - back, -1.5, 1.5); c.recoil -= back; }
+      }
       if (G.phase !== 'live' && G.phase !== 'hub' && G.phase !== 'range') { c.vx = 0; c.vz = 0; c.ads = false; return; }
       // Emote: B plays it. You stand still while it runs; moving, jumping or clicking stops it.
       if (I.just.KeyB && !c.emote && c.onGround) G.tryEmote(c);

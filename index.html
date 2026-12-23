@@ -111,6 +111,24 @@ table.sb tr.b td:first-child{color:#8fbcff} table.sb tr.r td:first-child{color:#
 #koInfo .warn{background:rgba(255,90,77,.85)} #koInfo .good{background:rgba(61,139,255,.85)}
 #feed{top:12px;right:12px;zoom:var(--s);text-align:right;font-size:14px}
 #feed div{background:rgba(10,14,26,.72);border-radius:8px;padding:5px 12px;margin-bottom:4px;display:flex;align-items:center;gap:9px;width:max-content;margin-left:auto;font-weight:800}
+/* chat: what was said (left side), and the box you type in */
+#chat{left:12px;top:146px;width:310px;zoom:var(--s);font-size:14px;font-weight:700}
+#hud.hub #chat{top:14px}
+#chatLog{display:flex;flex-direction:column;justify-content:flex-end;min-height:22px}
+#chatLog div{background:rgba(10,14,26,.62);border-radius:7px;padding:3px 9px;margin-bottom:3px;width:max-content;max-width:100%;overflow-wrap:anywhere;transition:opacity .6s}
+#chatLog div.old{opacity:0}
+#chat.open #chatLog div.old{opacity:.85}
+#chatLog b.me{color:var(--gold)} #chatLog b.cb{color:#9cc4ff} #chatLog b.cr{color:#ffa39b}
+#chatRow{display:flex;gap:6px;pointer-events:auto;margin-top:2px}
+#chatRow.hidden{display:none}
+#chatIn{flex:1;min-width:0;font:inherit;font-size:15px;color:#fff;background:rgba(10,14,26,.9);border:2px solid rgba(255,255,255,.55);border-radius:8px;padding:6px 10px;outline:none}
+#chatIn:focus{border-color:var(--gold)}
+#chatSend{font:inherit;font-size:13px;font-weight:800;color:#fff;background:#2a3350;border:0;border-radius:8px;padding:0 12px;cursor:pointer}
+#chatHint{margin-top:3px;font-size:11px;opacity:.75;text-shadow:0 1px 2px #000}
+#chatHint kbd{font:inherit;font-weight:800;background:rgba(10,14,26,.72);border-radius:5px;padding:1px 6px;margin-right:3px}
+#chat.open #chatHint{display:none}
+.ntag em{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:3px;font-style:normal;font-size:13px;font-weight:700;color:#10141f;background:rgba(255,255,255,.94);border-radius:9px;padding:2px 9px;text-shadow:none;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.ntag em:empty{display:none}
 #feed div.mine{background:rgba(10,14,26,.9);box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
 .fi{height:18px;width:auto;display:block;image-rendering:pixelated;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
 .fm{font-style:normal;font-size:10px;letter-spacing:1px;color:var(--gold)}
@@ -222,7 +240,10 @@ body.touch #hp{bottom:auto;top:142px;left:12px;padding:7px 11px} body.touch #hpB
 body.touch #cash{bottom:auto;top:196px;left:12px}
 body.touch #hud.hub #hp{top:12px} body.touch #hud.hub #cash{top:66px} body.touch #hud.hub:not(.range) #hpBar{display:none}
 body.touch #top{gap:8px;padding:6px 12px} body.touch #top .t{white-space:nowrap} body.touch #mid{min-width:148px}
-body.touch #feed{top:calc(var(--t)*84px / var(--s))}
+body.touch #feed{top:calc(var(--t)*122px / var(--s))}
+body.touch #chat{top:228px;width:250px;font-size:12px} body.touch #hud.hub #chat{top:100px}
+body.touch #chatLog div:nth-last-child(n+4){display:none}
+body.touch #chatRow{position:fixed;left:50%;top:8px;transform:translateX(-50%);width:min(64vw,440px);zoom:1;z-index:30} body.touch #chatIn{font-size:16px;padding:9px 12px}
 body.touch #help{bottom:calc(var(--t)*112px / var(--s));left:26%;right:26%;line-height:1.35}
 body.touch #hubBar{bottom:auto;top:8px;gap:7px} body.touch #hubPlay{padding:10px 34px 9px;font-size:30px} body.touch .hbtn{padding:12px 13px}
 body.touch #specBar{bottom:calc(var(--t)*96px / var(--s))}
@@ -257,6 +278,7 @@ body.touch .opt{padding:12px 8px}
   </div>
   <div id="koInfo"><span id="koMine"></span><span id="koEnemy"></span></div>
   <div id="feed"></div>
+  <div id="chat"><div id="chatLog"></div><div id="chatRow" class="hidden"><input id="chatIn" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="Say something" aria-label="Chat message"><button id="chatSend">SEND</button></div><div id="chatHint" class="kb"><kbd>Y</kbd> Chat</div></div>
   <div id="toast"><div id="toastMain"></div><div id="toastSub"></div></div>
   <div id="count" class="hidden"></div>
   <div id="elim" class="hidden"></div>
@@ -291,7 +313,7 @@ body.touch .opt{padding:12px 8px}
     <button class="tb" id="tReload" data-k="KeyR">RELOAD</button>
     <button class="tb" id="tSlide" data-k="KeyC">SLIDE</button>
     <div id="tSlots"></div>
-    <div id="tTop"><button class="tb s" id="tGuns">WEAPONS</button><button class="tb s" id="tPause">PAUSE</button><button class="tb s" id="tEmote" data-k="KeyB">EMOTE</button><button class="tb s" id="tScore" data-k="Tab">SCORES</button></div>
+    <div id="tTop"><button class="tb s" id="tGuns">WEAPONS</button><button class="tb s" id="tPause">PAUSE</button><button class="tb s" id="tEmote" data-k="KeyB">EMOTE</button><button class="tb s" id="tScore" data-k="Tab">SCORES</button><button class="tb s" id="tChat">CHAT</button></div>
   </div>
 </div>
 <div id="rotate"><b>&#8635;</b>Turn your phone sideways to play</div>
@@ -302,7 +324,7 @@ body.touch .opt{padding:12px 8px}
     <div class="tag">Knock out your rivals. First team to win 5 rounds takes the match.</div>
     <div class="row"><button class="btn" id="btnPlay">PLAY</button><button class="btn alt" id="btnSetup">CUSTOM MATCH</button></div>
     <div class="tag small">PLAY takes you to the lobby. Press PLAY there to jump into a random match.</div>
-    <div class="keys"><kbd>WASD</kbd> move <kbd>Mouse</kbd> look <kbd>E</kbd> aim <kbd>Click</kbd> shoot <kbd>R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd>Space</kbd> jump <kbd>C</kbd> slide <kbd>B</kbd> emote <kbd>M</kbd> weapons <kbd>Shift</kbd> sprint <kbd>Tab</kbd> scores <kbd>P</kbd> or <kbd>Esc</kbd> pause</div>
+    <div class="keys"><kbd>WASD</kbd> move <kbd>Mouse</kbd> look <kbd>E</kbd> aim <kbd>Click</kbd> shoot <kbd>R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd>Space</kbd> jump <kbd>C</kbd> slide <kbd>B</kbd> emote <kbd>M</kbd> weapons <kbd>Shift</kbd> sprint <kbd>Y</kbd> chat <kbd>Tab</kbd> scores <kbd>P</kbd> or <kbd>Esc</kbd> pause</div>
     <div class="tp">Left thumb moves. Drag the right side of the screen to look around.<br>Buttons on the right shoot, aim, jump, reload and slide. Push the stick far up to sprint.</div>
   </div>
 </div>
@@ -375,10 +397,10 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798019746"></script>
-<script src="js/render.js?v=1798019746"></script>
-<script src="js/maps.js?v=1798019746"></script>
-<script src="js/entities.js?v=1798019746"></script>
-<script src="js/game.js?v=1798019746"></script>
+<script src="js/core.js?v=1798021268"></script>
+<script src="js/render.js?v=1798021268"></script>
+<script src="js/maps.js?v=1798021268"></script>
+<script src="js/entities.js?v=1798021268"></script>
+<script src="js/game.js?v=1798021268"></script>
 </body>
 </html>

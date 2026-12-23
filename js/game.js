@@ -17,7 +17,10 @@
     inMatch: false, paused: false, phase: '', phaseT: 0, round: 1, wins: [0, 0], roundT: 0, time: 0, matchOver: false,
     chars: [], player: null, teamKills: [0, 0], teamDmg: [0, 0], mode: MODES[2], roster: null,
     cam: { x: 0, y: 16, z: 30, yaw: 0, pitch: -0.5, fov: TR.BASE_FOV },
-    hurtT: 0, hurtYaw: 0, hitT: 0, hitHead: false, flashT: 0, toastT: 0, adsK: 0, helpT: 0, orbit: 0, lastCount: 0
+    hurtT: 0, hurtYaw: 0, hitT: 0, hitHead: false, flashT: 0, toastT: 0, adsK: 0, helpT: 0, orbit: 0, lastCount: 0,
+    shake: 0,
+    // how the view and the weapon in your hands move with your body
+    feel: { yaw: 0, pitch: 0, sx: 0, sy: 0, tilt: 0, air: 0, land: 0, dip: 0, bob: 0, ground: true, vy: 0, step: 0 }
   };
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -56,6 +59,84 @@
     while (box.children.length > 5) box.removeChild(box.firstChild);
     setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 5500);
   }
+
+  // ---------- chat ----------
+  // A chat box like the ones in online games: press Y (or tap CHAT), type, press Enter.
+  // Only you and the bots are in the game for now, so it is the bots who answer. Nothing you type leaves your device.
+  const SAY = {
+    start: ['gl hf', 'lets go!', 'ready?', 'good luck all', 'this map is cool', 'here we go'],
+    gotYou: ['got you!', 'gotcha', 'too slow', 'boom', 'sorry not sorry'],
+    niceShot: ['nice shot', 'how??', 'ouch', 'wow', 'ok that was good', 'nooo', 'you are good'],
+    over: ['gg', 'gg wp', 'good game', 'that was fun', 'rematch?'],
+    hello: ['hi!', 'hey', 'hello :)', 'yo', 'hi there'], gg: ['gg', 'gg wp', 'good game'], thanks: ['np', 'anytime', ':)'],
+    help: ['on my way', 'coming', 'hold on', 'i got you'], nice: ['ty', 'thanks!', 'you too', ':D'], sorry: ['its ok', 'no worries', 'all good'],
+    q: ['idk', 'maybe', 'yes', 'no lol', 'good question', 'not sure'], any: ['lol', 'ok', 'haha', 'nice', 'true', ':)', 'lets go', 'cool', 'same']
+  };
+  const chat = { open: false, queue: [], quiet: 0 };
+  const pick = (a) => a[(Math.random() * a.length) | 0];
+  function say(who, text) {
+    const el = document.createElement('div'), b = document.createElement('b');
+    b.textContent = who.name + ': '; b.className = who === G.player ? 'me' : who.team === 0 ? 'cb' : 'cr';
+    el.appendChild(b); el.appendChild(document.createTextNode(text));
+    const box = $('chatLog');
+    box.appendChild(el);
+    while (box.children.length > 7) box.removeChild(box.firstChild);
+    setTimeout(() => el.classList.add('old'), 9000);
+    who.sayTxt = text; who.sayT = G.time + 4;   // also shown over their head for a moment
+    if (who !== G.player) A.play('chat', 0.5);
+  }
+  // A bot says one of its lines a moment later. Bots never talk over each other.
+  function botSay(c, kind, delay, force) {
+    if (!c || c === G.player || c.dummy || (!force && G.time < chat.quiet)) return;
+    chat.quiet = G.time + 4;
+    chat.queue.push({ t: G.time + delay, c, text: pick(SAY[kind]) });
+  }
+  function chatStep() {
+    for (let i = chat.queue.length - 1; i >= 0; i--) {
+      const q = chat.queue[i];
+      if (G.time >= q.t) { chat.queue.splice(i, 1); if (G.chars.includes(q.c)) say(q.c, q.text); }
+    }
+  }
+  function anyBot(team) {
+    let l = G.chars.filter((c) => c !== G.player && !c.dummy && (team === undefined || c.team === team));
+    const up = l.filter((c) => c.alive);
+    if (up.length) l = up;
+    return l.length ? pick(l) : null;
+  }
+  function openChat() {
+    if (!G.inMatch || G.paused || chat.open || !$('loadout').classList.contains('hidden')) return;
+    chat.open = true; I.keys = {}; I.L = I.R = false; I.ax = I.az = 0;
+    $('chat').classList.add('open'); show('chatRow', true);
+    const inp = $('chatIn'); inp.value = ''; inp.focus();
+  }
+  function closeChat(send) {
+    if (!chat.open) return;
+    chat.open = false;
+    const inp = $('chatIn'), text = inp.value.replace(/\s+/g, ' ').trim().slice(0, 80);
+    $('chat').classList.remove('open'); show('chatRow', false); inp.value = ''; inp.blur();
+    if (!send || !text) return;
+    say(G.player, text);
+    // somebody answers
+    const t = text.toLowerCase();
+    const kind = /\b(hi|hello|hey|yo|sup|hii+)\b/.test(t) ? 'hello' : /\bgg\b/.test(t) ? 'gg' : /\b(ty|thx|thanks|thank you)\b/.test(t) ? 'thanks' :
+      /\b(help|cover|come|push)\b/.test(t) ? 'help' : /\b(nice|good|wp|gj|well played|cool)\b/.test(t) ? 'nice' : /\b(sorry|sry|my bad)\b/.test(t) ? 'sorry' : /\?\s*$/.test(t) ? 'q' : 'any';
+    const a = anyBot(kind === 'help' ? 0 : undefined) || anyBot();
+    if (a && Math.random() < 0.9) botSay(a, kind, 0.7 + Math.random() * 1.1, true);
+    const b = anyBot();
+    if (b && b !== a && Math.random() < 0.3) botSay(b, kind === 'q' ? 'q' : kind === 'hello' ? 'hello' : 'any', 2 + Math.random() * 1.5, true);
+  }
+  function initChat() {
+    const inp = $('chatIn');
+    inp.addEventListener('keydown', (e) => {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.key === 'Enter') { e.preventDefault(); closeChat(true); }
+      else if (e.code === 'Escape') { e.preventDefault(); closeChat(false); }
+      e.stopPropagation();
+    });
+    inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp && document.activeElement !== $('chatSend')) closeChat(false); }, 120));
+    $('chatSend').addEventListener('mousedown', (e) => e.preventDefault());   // keep the typing box in focus while SEND is pressed
+    $('chatSend').addEventListener('click', () => closeChat(true));
+  }
+
   // Knockout feed (top right): who, the weapon they used, and who they got.
   const feedIcons = {};
   function feedIcon(wid) {
@@ -74,12 +155,14 @@
       el.classList.remove('hidden'); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
       clearTimeout(G.elimTimer); G.elimTimer = setTimeout(() => el.classList.add('hidden'), 2600);
     }
+    if (att === G.player && !v.dummy && Math.random() < 0.35) botSay(v, 'niceShot', 0.8 + Math.random());
+    else if (v === G.player && Math.random() < 0.45) botSay(att, 'gotYou', 0.6 + Math.random());
     if (G.phase === 'range' && G.rangeStat) G.rangeStat.kills++;
     if (v === G.player) { $('deadTxt').textContent = 'by ' + att.name; }
   };
   G.onPlayerHurt = function (att) {
     const p = G.player;
-    G.hurtT = 0.6; G.hurtYaw = TR.angDiff(Math.atan2(-(att.x - p.x), -(att.z - p.z)), p.yaw);
+    G.shake = Math.max(G.shake, 0.35); G.hurtT = 0.6; G.hurtYaw = TR.angDiff(Math.atan2(-(att.x - p.x), -(att.z - p.z)), p.yaw);
     A.play('hurt');
   };
   // Floating damage numbers over whatever you hit. Hits that land together (shotgun pellets) add up into one number.
@@ -181,7 +264,7 @@
     G.player = p; G.chars = [p]; G.dnums = []; G.teamKills = [0, 0]; G.teamDmg = [0, 0];
     p.spawn(World.spawns[0][0]); p.protectT = 0;
     G.inMatch = true; G.paused = false; G.phase = phase; G.time = 0; G.helpT = 9; G.gateCd = 0;
-    G.flashT = 0; G.hurtT = 0; G.hitT = 0;
+    G.flashT = 0; G.hurtT = 0; G.hitT = 0; G.shake = 0;
     $('feed').innerHTML = '';
     ['menu', 'lobby', 'results', 'pause', 'modal', 'dead', 'count', 'loadout', 'elim', 'specBar'].forEach((s) => show(s, false));
     show('hud', true); show('help', true); $('hud').classList.add('hub'); $('hud').classList.toggle('range', phase === 'range');
@@ -282,6 +365,8 @@
     G.specI = 0; show('specBar', false);
     const goal = G.mode.id === '1v7' ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
     toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + goal, 3.5);
+    if (G.round === 1) { chat.queue.length = 0; chat.quiet = 0; $('chatLog').textContent = ''; }
+    if (G.round === 1 || Math.random() < 0.3) botSay(anyBot(), 'start', 0.8 + Math.random() * 1.5);
   }
 
   function specStep(d) {
@@ -294,6 +379,7 @@
     G.phase = 'roundEnd'; G.phaseT = 4.2; G.wins[winner]++;
     if (winner === 0) { S().money = (S().money || 0) + WIN_MONEY; G.earned += WIN_MONEY; TR.save.store(); reason += '  +' + cash(WIN_MONEY); }
     G.matchOver = G.wins[winner] >= WIN_ROUNDS;
+    if (G.matchOver) botSay(anyBot(), 'over', 0.5, true);
     toast(winner === 0 ? 'ROUND WON' : 'ROUND LOST', reason, 4);
     A.play(winner === 0 ? 'win' : 'lose');
   }
@@ -385,7 +471,7 @@
   }
   function setPaused(p) {
     if (!G.inMatch) return;
-    G.paused = p; show('pause', p); show('loadout', false);
+    G.paused = p; show('pause', p); show('loadout', false); if (p) closeChat(false);
     if (p) { $('sens').value = S().sens; $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); }
   }
   document.addEventListener('pointerlockchange', () => {
@@ -472,7 +558,7 @@
       G.phaseT -= dt;
       if (G.phaseT <= 0) { if (G.matchOver) { endMatch(); return; } G.round++; startRound(); }
     }
-    FX.update(dt); TR.Nades.update(dt);
+    FX.update(dt); TR.Nades.update(dt); chatStep();
     // camera
     const cam = G.cam, d = p.wep ? p.wep.def : null;
     if (p.alive && p.emote) {
@@ -482,7 +568,29 @@
       cam.fov += (TR.BASE_FOV - cam.fov) * Math.min(1, 14 * dt); G.adsK = 0;
     } else if (p.alive) {
       cam.x = p.x; cam.y = p.y + 1.62 - (p.slideK || 0) * 0.62; cam.z = p.z; cam.yaw = p.yaw; cam.pitch = p.pitch;
-      const want = TR.BASE_FOV / (p.ads && d ? d.zoom : 1);
+      // ---- body feel: the weapon lags behind when you turn, your head bobs as you walk and dips when you land ----
+      const F = G.feel, q = Math.min(1, 9 * dt), sp = Math.hypot(p.vx, p.vz), sliding = (p.slideK || 0) > 0.3;
+      if (dt > 0) {
+        const dyaw = TR.angDiff(p.yaw, F.yaw), dpit = p.pitch - F.pitch;
+        F.sx += (TR.clamp(dyaw / dt * 0.011, -0.05, 0.05) - F.sx) * q; F.sy += (TR.clamp(dpit / dt * 0.011, -0.04, 0.04) - F.sy) * q;
+        F.tilt += (TR.clamp((p.vx * Math.cos(p.yaw) - p.vz * Math.sin(p.yaw)) / 8, -1, 1) - F.tilt) * q;
+        F.air += ((p.onGround ? 0 : TR.clamp(-p.vy / 16, -0.6, 0.8)) - F.air) * q;
+        if (p.onGround && !F.ground && F.vy < -5) { F.land = Math.min(1, -F.vy / 15); A.play('land', 0.4 + F.land * 0.6); }
+        F.land *= Math.exp(-7 * dt); F.dip += (F.land - F.dip) * Math.min(1, 20 * dt);
+        F.bob += ((p.onGround && !sliding ? p.walkAmt : 0) - F.bob) * q;
+        // footsteps: one soft tick each time a foot comes down
+        const st = Math.floor(p.walkPhase / Math.PI);
+        if (st !== F.step) { F.step = st; if (p.onGround && !sliding && sp > 2.5) A.play('step', sp > 7.5 ? 1 : 0.7); }
+      }
+      F.yaw = p.yaw; F.pitch = p.pitch; F.ground = p.onGround; F.vy = p.vy;
+      cam.y += Math.abs(Math.cos(p.walkPhase)) * 0.034 * F.bob * (1 - G.adsK * 0.7) - F.dip * 0.24;
+      if (G.shake > 0) {
+        // a blast close by rattles the view for a moment
+        const s = G.shake * G.shake * 0.05;
+        cam.yaw += (Math.random() - 0.5) * s; cam.pitch += (Math.random() - 0.5) * s; cam.y += (Math.random() - 0.5) * s * 2;
+        G.shake = Math.max(0, G.shake - dt * 2.6);
+      }
+      const want = TR.BASE_FOV / (p.ads && d ? d.zoom : 1) * (!p.ads && sp > 7.6 ? 1.06 : 1);   // the view opens up a little when you sprint or slide
       cam.fov += (want - cam.fov) * Math.min(1, 14 * dt);
       G.adsK += ((p.ads ? 1 : 0) - G.adsK) * Math.min(1, 14 * dt);
     } else {
@@ -594,6 +702,12 @@
     const gk = w.def.reflect ? G.guardK : 0, ps = gk > 0.01 ? [TR.lerp(ps0[0], GUARD[0], gk), TR.lerp(ps0[1], GUARD[1], gk), GUARD[2] * gk, GUARD[3] * gk, ps0[4]] : ps0;
     let x = TR.lerp(0.24, 0, k) + bobX * (1 - k) + ps[2], y = TR.lerp(-0.22, -gun.top * 0.72 - 0.014, k) - bobY * (1 - k) + ps[3], z = TR.lerp(-0.5, -0.42, k) + p.kick * (w.def.melee ? -0.2 : 0.05) + p.charge * 0.14;
     let rx = (w.def.melee ? -p.kick * 0.25 : p.kick * 0.07 + p.charge * 0.5) + ps[0], ry = 0.03 * (1 - k) + ps[1] + (w.def.melee ? p.kick * 0.45 : 0);
+    {
+      // the weapon has weight: it trails behind a turn, leans when you strafe, floats in a jump, drops on landing and breathes when still
+      const F = G.feel, h = 1 - k * 0.75;
+      x += (F.sx * 0.55 + F.tilt * 0.01) * h; y += (-F.sy * 0.5 + F.air * 0.022 - F.dip * 0.05 + Math.sin(G.time * 1.7) * 0.0025) * h;
+      ry += (F.sx * 1.3 - F.tilt * 0.035) * h; rx += (-F.sy * 1.1 - F.air * 0.06 + F.dip * 0.12) * h;
+    }
     const armed = !w.def.throw || remote || (w.ammo > 0 && w.reloadT <= 0);
     // ---- reloading: the moving part gets an offset, a second hand does the work ----
     const rl = gun.rl, t = w.reloadT > 0 && rl ? 1 - w.reloadT / w.reloadMax : -1;
@@ -776,10 +890,10 @@
       R.project(c.x, c.y + 2.15, c.z, pr);
       if (!pr.ok) continue;
       let el = tagPool[n];
-      if (!el) { el = tagPool[n] = document.createElement('div'); el.innerHTML = '<span></span><div class="bar"><i></i></div>'; box.appendChild(el); }
+      if (!el) { el = tagPool[n] = document.createElement('div'); el.innerHTML = '<span></span><em></em><div class="bar"><i></i></div>'; box.appendChild(el); }
       n++;
       el.style.display = ''; el.className = 'ntag ' + (c.team === 0 ? 'b' : 'r');
-      setText(el.firstChild, c.name);
+      setText(el.firstChild, c.name); setText(el.children[1], c.sayT > G.time ? c.sayTxt : '');
       el.lastChild.firstChild.style.width = (TR.clamp(c.hp / c.maxHp, 0, 1) * 100).toFixed(0) + '%';
       el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%)';
       el.style.opacity = dist > 35 ? 0.6 : 1;
@@ -966,12 +1080,13 @@
   // The game works out by itself what it is being played on. A phone or tablet gets a move stick, drag-to-look and
   // buttons on the screen; a laptop keeps keyboard and mouse. On a laptop with a touch screen, whichever you used last wins.
   const PHONE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const KEY_HELP = 'WASD move \u00b7 Mouse look \u00b7 E aim or blade move \u00b7 Click shoot \u00b7 R reload \u00b7 1-4 swap weapon \u00b7 Space jump \u00b7 C slide \u00b7 Shift sprint \u00b7 B emote \u00b7 M weapons \u00b7 P pause';
+  const KEY_HELP = 'WASD move \u00b7 Mouse look \u00b7 E aim or blade move \u00b7 Click shoot \u00b7 R reload \u00b7 1-4 swap weapon \u00b7 Space jump \u00b7 C slide \u00b7 Shift sprint \u00b7 B emote \u00b7 M weapons \u00b7 Y chat \u00b7 P pause';
   const TOUCH_HELP = 'Left thumb moves \u00b7 Drag the right side to look';
   const LOOK = 2.3;   // how far a finger drag turns you, compared with the same mouse movement
   function setTouch(on) {
     if (I.touch === on) return;
     I.touch = on;
+    R.low = on;   // phones get lighter shadows and textures so the game stays smooth
     document.body.classList.toggle('touch', on);
     I.ax = I.az = 0; I.sprint = false; I.keys = {}; I.L = I.R = false;
     if (on) { if (document.pointerLockElement) document.exitPointerLock(); I.locked = true; }
@@ -1003,6 +1118,7 @@
       else if (k) { if (down && !I.keys[k]) I.just[k] = true; I.keys[k] = down; }
       else if (down && el.id === 'tPause') setPaused(true);
       else if (down && el.id === 'tGuns') openLoadout();
+      else if (!down && el.id === 'tChat') openChat();
     };
     document.addEventListener('touchstart', (e) => {
       I.lastTouch = performance.now(); setTouch(true);
@@ -1063,11 +1179,22 @@
     setTouch(PHONE || TR.debug.touch);
   }
   let last = 0;
+  const perf = { t: 0, n: 0, skip: 1 };
   function frame(ts) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (ts - last) / 1000);
+    const real = (ts - last) / 1000, dt = Math.min(0.05, real);
     last = ts;
     if (dt <= 0) return;
+    // Keeps the game smooth on slower computers: if frames keep coming slowly, first switch to the lighter
+    // drawing (as phones use), and if that is not enough, turn the shadows off. It never switches back mid-game.
+    if (G.inMatch && !G.paused && !document.hidden && real < 0.5 && TR.debug.speed === 1) {
+      perf.t += real; perf.n++;
+      if (perf.t >= 2.5) {
+        const avg = perf.t / perf.n; perf.t = perf.n = 0;
+        if (perf.skip > 0) perf.skip--;
+        else if (avg > 0.0235) { if (!R.low) R.low = true; else if (R.shadows) R.shadows = false; perf.skip = 1; }
+      }
+    }
     freeAim(dt);
     if (G.inMatch) { if (!G.paused) { for (let i = 0; i < TR.debug.speed && G.inMatch; i++) update(dt); if (G.inMatch) hud(dt); } }
     else menuCam(dt);
@@ -1137,6 +1264,7 @@
     $('gl').addEventListener('click', () => { if (G.inMatch && !G.paused && !I.locked) lock(); });
     window.addEventListener('keydown', (e) => {
       if (!G.inMatch || e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
+      if ((e.code === 'KeyY' || e.code === 'Slash') && !G.paused) { e.preventDefault(); openChat(); return; }
       const inHub = G.phase === 'hub' && !G.paused && $('loadout').classList.contains('hidden');
       if (inHub && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); quickMatch(); return; }
       if (inHub && e.code === 'KeyT') { enterRange(); return; }
@@ -1145,6 +1273,7 @@
       else if (e.code === 'KeyP') { if (G.paused) { setPaused(false); lock(); } else { setPaused(true); unlock(); } }
       else if (e.code === 'Escape' && !document.pointerLockElement && !G.paused) setPaused(true);
     });
+    initChat();
     enterHub(true); // you spawn in the lobby straight away
     countOpen();
     requestAnimationFrame(frame);
