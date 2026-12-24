@@ -79,9 +79,9 @@
   };
   // Bot levels. "see" is how far away a bot can spot you.
   TR.DIFFS = {
-    l1: { name: 'Level 1', tip: 'Dumb bots', react: 1.6, aim: 0.2, turn: 2.4, dmg: 0.3, speed: 4.2, pause: 3.2, see: 22 },
-    l2: { name: 'Level 2', tip: 'Medium', react: 0.95, aim: 0.105, turn: 3.6, dmg: 0.42, speed: 4.9, pause: 2.0, see: 38 },
-    l3: { name: 'Level 3', tip: 'Smart', react: 0.62, aim: 0.066, turn: 5.4, dmg: 0.58, speed: 5.6, pause: 1.3, see: 55 }
+    l1: { name: 'Level 1', tip: 'Dumb bots', react: 1.6, aim: 0.2, turn: 2.4, dmg: 0.3, speed: 4.2, pause: 3.2, see: 22, nade: 0, dodge: 0 },
+    l2: { name: 'Level 2', tip: 'Medium', react: 0.95, aim: 0.105, turn: 3.6, dmg: 0.42, speed: 4.9, pause: 2.0, see: 38, nade: 0.5, dodge: 0.5 },
+    l3: { name: 'Level 3', tip: 'Smart', react: 0.62, aim: 0.066, turn: 5.4, dmg: 0.58, speed: 5.6, pause: 1.3, see: 55, nade: 1, dodge: 1 }
   };
 
   // ---------- gun models ----------
@@ -1344,7 +1344,7 @@
   // ---------- bots ----------
   const Bots = TR.Bots = {
     init(c, diff, role, laneZ) {
-      c.bot = { diff, role, laneZ, gx: 0, gz: 0, path: [], pi: 0, repathT: 0, target: null, targetDist: 20, reactT: 0, burstT: 0, pauseT: 0, semiT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, scanT: Math.random() * 0.2, alert: null, alertT: 0, stuckT: 0, lx: 0, lz: 0, patrol: null, patrolT: 0 };
+      c.bot = { diff, role, laneZ, gx: 0, gz: 0, path: [], pi: 0, repathT: 0, target: null, targetDist: 20, reactT: 0, burstT: 0, pauseT: 0, semiT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, scanT: Math.random() * 0.2, alert: null, alertT: 0, stuckT: 0, lx: 0, lz: 0, patrol: null, patrolT: 0, nadeT: 4 + Math.random() * 9, hitSeen: -99 };
     },
 
     // Decide where this bot wants to go right now: toward the nearest rival, but never deep into the rivals' spawn area.
@@ -1426,11 +1426,14 @@
       if (t) {
         const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1;
         b.strafeT -= dt;
+        // dodge: when a shot lands, the better bots change direction and sometimes jump
+        if (b.diff.dodge && c.lastHitT !== b.hitSeen) { b.hitSeen = c.lastHitT; if (Math.random() < b.diff.dodge * 0.4) { b.strafeT = 0; if (c.onGround && Math.random() < 0.45) c.vy = 7.2; } }
         if (b.strafeT <= 0 || c.hitWall) { b.strafe = -b.strafe; b.strafeT = 0.5 + Math.random() * 1.1; }
         const sx = -dz / dist * b.strafe, sz = dx / dist * b.strafe;
         const hold = b.role === 'defend' || dist < d.best ? 0.15 : 0.6;
         let ax = wx * hold + sx * 0.75, az = wz * hold + sz * 0.75;
         if (dist < d.best * 0.5) { ax -= dx / dist * 0.5; az -= dz / dist * 0.5; }
+        if (b.diff.dodge && !d.melee && c.hp < c.maxHp * 0.3) { ax -= dx / dist * 0.7 * b.diff.dodge; az -= dz / dist * 0.7 * b.diff.dodge; }   // badly hurt: back away while shooting
         if (d.melee) { const direct = dist < 4 || !hasWp; ax = direct ? dx / dist : wx; az = direct ? dz / dist : wz; }   // a blade or fists: run straight in
         const l = Math.hypot(ax, az) || 1;
         wx = ax / l; wz = az / l; sp *= d.melee ? 1 : 0.8;
@@ -1444,6 +1447,28 @@
       if (b.stuckT > 0.9) {
         if ((wx || wz) && Math.hypot(c.x - b.lx, c.z - b.lz) < 0.3) { if (c.onGround) c.vy = 7.4; b.repathT = 0; b.strafe = -b.strafe; }
         b.stuckT = 0; b.lx = c.x; b.lz = c.z;
+      }
+
+      // --- out of bullets with a rival close: pull the pistol instead of reloading in their face ---
+      const side = c.weapons[1];
+      if (b.diff.dodge && side && !side.def.melee && !side.def.throw && c.swapT <= 0) {
+        if (c.cur === 0 && t && c.wep.ammo <= 0 && b.targetDist < 14 && side.ammo > 0) Combat.swap(c, 1);
+        else if (c.cur === 1 && (!t || c.wep.ammo <= 0)) { Combat.swap(c, 0); if (c.wep.ammo <= 0) Combat.reload(c); }
+      }
+      // --- a grenade now and then: at a rival in the open, or at the spot where one just ducked out of sight ---
+      b.nadeT -= dt;
+      const nt = t || (b.alertT > 0 && b.alert && b.alert.alive && TR.foe(c, b.alert) ? b.alert : null);
+      if (b.diff.nade && b.nadeT <= 0 && nt && c.protectT <= 0 && c.swapT <= 0) {
+        const ui = c.weapons.findIndex((x) => x.def.throw && x.def.util !== 'satchel' && x.def.util !== 'mine'), ndx = nt.x - c.x, ndz = nt.z - c.z, nd = Math.hypot(ndx, ndz);
+        b.nadeT = 1.5;   // not now: look again in a moment
+        if (ui >= 0 && c.weapons[ui].ammo > 0 && c.weapons[ui].reloadT <= 0 && nd > 7 && nd < 25 && Math.random() < b.diff.nade * 0.6) {
+          const keep = c.cur, yaw = c.yaw, pitch = c.pitch, power = TR.clamp((Math.sqrt(18 * nd) * 1.06 - 7) / 15, 0.2, 1), sp = 7 + 15 * power;
+          c.cur = ui; c.yaw = Math.atan2(-ndx, -ndz) + (Math.random() - 0.5) * 0.14;
+          c.pitch = 0.5 * Math.asin(TR.clamp(18 * nd / (sp * sp), 0, 1)) - 0.14;   // the angle that lands it at that distance
+          Combat.throwNade(c, power);
+          c.cur = keep; c.yaw = yaw; c.pitch = pitch;
+          b.nadeT = TR.rand(9, 16) / b.diff.nade;
+        }
       }
 
       // --- aim and shoot ---

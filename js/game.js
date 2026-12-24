@@ -357,11 +357,16 @@
     if (!MELEES.includes(S().melee) || !owns(S().melee)) S().melee = MELEES[0];
     if (!UTILS.includes(S().util) || !owns(S().util)) S().util = UTILS[0];
     if (!TR.EMOTES[S().emote] || !ownsEmote(S().emote)) S().emote = 'wave';
-    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk };
+    if (!FINISHES[S().skin] || !ownsLook('skin', S().skin)) S().skin = '';
+    if (!OUTFITS[S().fit] || OUTFITS[S().fit].hidden || !ownsLook('fit', S().fit)) S().fit = '';
+    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit };
   }
   function botLoadout(level) {
     const pool = (level || S().diff) === 'l1' ? ['rifle', 'smg', 'shotgun', 'tommy'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper', 'tommy', 'heavyrifle'];
-    return { guns: [TR.pick(pool), 'pistol'], perk: TR.pick(['armor', 'runner', 'hands', 'medic']) };
+    const lv = level || S().diff, util = lv === 'l3' ? TR.pick(['grenade', 'grenade', 'impact', 'molotov', 'flash']) : 'grenade';   // the better bots throw these
+    // some bots dress up and carry a coloured weapon, so a match has some variety
+    const fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden), fins = Object.keys(FINISHES).filter((k) => k);
+    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '' };
   }
 
   // A loadout that came from another computer: only real weapons, each in its own slot.
@@ -369,7 +374,7 @@
     const g = lo && Array.isArray(lo.guns) ? lo.guns : [], perk = lo && TR.PERKS[lo.perk] ? lo.perk : 'armor';
     const guns = [PRIMARIES.includes(g[0]) ? g[0] : PRIMARIES[0], SECONDARIES.includes(g[1]) ? g[1] : SECONDARIES[0]];
     if (g.length > 2) guns.push(MELEES.includes(g[2]) ? g[2] : MELEES[0], UTILS.includes(g[3]) ? g[3] : UTILS[0]);
-    return { guns, perk };
+    return { guns, perk, skin: lo && FINISHES[lo.skin] ? lo.skin : '', fit: lo && OUTFITS[lo.fit] && !OUTFITS[lo.fit].hidden ? lo.fit : '' };
   }
   const pvpOpen = () => ALL_FREE || S().botWins >= PVP_WINS;   // online play opens after 3 wins against bots (open for everyone in test mode)
 
@@ -415,6 +420,7 @@
   // The walk-in lobby: run around a small room and step on a pad to be teleported into a match.
   // Walk-in rooms: the lobby and the shooting range. No rounds or timers, just you, the pads and (in the range) targets.
   function enterRoom(def, phase, quiet) {
+    G.tut = null; show('tut', false); show('tutCard', false);
     if (!quiet) { A.init(); A.play('ui'); }
     if (Net.state !== 'off') Net.leave();   // walking back into the lobby or the range leaves an online room
     World.load(def); FX.clear(); TR.Nades.clear();
@@ -445,6 +451,7 @@
       G.chars.push(c);
     });
     TR.Prog.card();
+    show('tutCard', !S().tut);   // first time here: offer the tutorial
     toast('LOBBY', I.touch ? 'Tap PLAY for a random match, or walk onto a pad to pick a mode.' : 'Press PLAY (or Enter) for a random match, or walk onto a pad to pick a mode.', 6);
   }
   // Lobby bots: stroll to a random spot, stand around for a bit, sometimes emote.
@@ -471,7 +478,8 @@
     c.yaw += TR.angDiff(Math.atan2(-dx, -dz), c.yaw) * Math.min(1, 8 * dt); c.pitch = 0;
     function d0() { n.wait = 1.5 + Math.random() * 5; c.vx = c.vz = 0; }
   }
-  function enterRange() {
+  function enterRange(tut) {
+    tut = tut === true;
     enterRoom(TR.RANGE, 'range');
     G.rangeStat = { total: 0, kills: 0, hits: [], lastRef: null };
     TR.RANGE.dummies.forEach((d, i) => {
@@ -480,7 +488,7 @@
       c.spawn(d); c.protectT = 0;
       G.chars.push(c);
     });
-    toast('SHOOTING RANGE', I.touch ? 'Try every weapon on the targets. WEAPONS changes them. PAUSE, then QUIT, takes you back.' : 'Try every weapon on the targets. Press M to change weapons, B to emote.', 6);
+    if (!tut) toast('SHOOTING RANGE', I.touch ? 'Try every weapon on the targets. WEAPONS changes them. PAUSE, then QUIT, takes you back.' : 'Try every weapon on the targets. Press M to change weapons, B to emote.', 6);
   }
   // Range targets never fight back. Some walk from side to side.
   function dummyStep(c) {
@@ -490,6 +498,7 @@
     c.z = nz; c.walkAmt = 1; c.walkPhase += Math.abs(dz) * 2.1; c.yaw = dz > 0 ? Math.PI : 0;
   }
   function updateHub(dt) {
+    if (G.tut) tutStep(dt);
     const p = G.player, gates = World.def.gates;
     for (const c of G.chars) updateChar(c, dt);
     G.gateCd -= dt;
@@ -654,7 +663,7 @@
   }
   function setPaused(p) {
     if (!G.inMatch) return;
-    G.paused = p; show('pause', p); show('loadout', false); if (p) closeChat(false);
+    G.paused = p; show('pause', p); show('loadout', false); show('settings', false); if (p) closeChat(false);
     $('pauseTitle').textContent = Net.live ? 'MENU' : 'PAUSED';
     show('pauseNet', Net.live); if (Net.live) $('pauseNet').textContent = 'Online: the match keeps going while this menu is open.' + (Net.isHost ? ' You made this room, so QUIT closes it for everyone.' : '');
     if (p) { $('sens').value = S().sens; $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); }
@@ -846,11 +855,72 @@
     blob(mx, my, mz, 0.17, 0.12, 0.17, 0.2, 0.2, 0.24, e);                             // elbow pad
     blob(tx, ty, tz, 0.15, 0.12, 0.16, 0.12, 0.12, 0.15, e);                           // glove
   }
+
+  // ---------- looks: weapon skins and outfits, bought with money ----------
+  // A weapon skin recolours every weapon you hold. An outfit changes your hat, arms and legs; the chest keeps your team colour.
+  const FINISHES = {
+    '': { name: 'Standard', col: [0.45, 0.47, 0.52] },
+    snow: { name: 'Snow', col: [0.96, 0.97, 1.0], price: 100 }, ruby: { name: 'Ruby', col: [0.92, 0.14, 0.2], price: 150 },
+    ice: { name: 'Ice', col: [0.5, 0.85, 1.0], price: 150 }, toxic: { name: 'Toxic', col: [0.45, 0.95, 0.28], price: 150 },
+    void: { name: 'Void', col: [0.62, 0.3, 0.98], price: 200 }, gold: { name: 'Gold', col: [1.0, 0.8, 0.22], price: 300 },
+    rainbow: { name: 'Rainbow', col: [1, 0.4, 0.8], price: 500, rainbow: true }
+  };
+  const DARK = [0.1, 0.1, 0.13], WHITEC = [0.95, 0.95, 0.97], GOLDC = [1.0, 0.8, 0.22];
+  const OUTFITS = {
+    '': { name: 'Soldier', sw: [0.3, 0.45, 0.8] },
+    ninja: { name: 'Ninja', hat: 'ninja', arms: [0.13, 0.13, 0.17], legs: [0.1, 0.1, 0.13], sw: [0.13, 0.13, 0.17], price: 150 },
+    gent: { name: 'Top Hat', hat: 'tophat', arms: [0.16, 0.16, 0.2], legs: [0.12, 0.12, 0.15], sw: [0.2, 0.2, 0.26], price: 180 },
+    santa: { name: 'Santa', hat: 'santa', arms: [0.82, 0.12, 0.14], legs: [0.7, 0.1, 0.12], sw: [0.82, 0.12, 0.14], price: 200 },
+    viking: { name: 'Viking', hat: 'horns', arms: [0.5, 0.36, 0.24], legs: [0.36, 0.26, 0.18], sw: [0.5, 0.36, 0.24], price: 220 },
+    robot: { name: 'Robot', hat: 'antenna', arms: [0.6, 0.63, 0.68], legs: [0.42, 0.44, 0.5], skin: [0.7, 0.73, 0.78], sw: [0.6, 0.63, 0.68], price: 250 },
+    king: { name: 'King', hat: 'crown', arms: [0.5, 0.2, 0.7], legs: [0.36, 0.14, 0.5], sw: [0.5, 0.2, 0.7], price: 400 },
+    zombie: { name: 'Zombie', hat: 'none', skin: [0.52, 0.72, 0.42], hidden: true }
+  };
+  const lookPrice = (kind, id) => ((kind === 'skin' ? FINISHES[id] : OUTFITS[id]) || {}).price || 0;
+  const ownsLook = (kind, id) => !lookPrice(kind, id) || !!(S().owned && S().owned[(kind === 'skin' ? 'f_' : 'o_') + id]);
+  const fcol = [0, 0, 0];
+  // the colour of one block of a weapon once the skin is on it: the skin's colour, as light or dark as the block was
+  function finish3(id, c) {
+    const f = id && FINISHES[id];
+    if (!f) return c;
+    let col = f.col;
+    if (f.rainbow) { const h = G.time * 1.6 + c[0] * 3 + c[1] * 5; col = [0.5 + 0.5 * Math.sin(h), 0.5 + 0.5 * Math.sin(h + 2.09), 0.5 + 0.5 * Math.sin(h + 4.19)]; }
+    const L = 0.3 + (c[0] + c[1] + c[2]) / 3 * 1.25;
+    fcol[0] = Math.min(1, col[0] * L); fcol[1] = Math.min(1, col[1] * L); fcol[2] = Math.min(1, col[2] * L);
+    return fcol;
+  }
+  // what sits on the head instead of the helmet (hp = head pitch)
+  function hat(kind, x, z, hp, tc, e) {
+    const P = (ox, oy, oz, sx, sy, sz, c, em) => part(x, 1.46, z, hp, ox, oy, oz, sx, sy, sz, c[0], c[1], c[2], em === undefined ? e : em);
+    if (kind === 'ninja') {
+      P(0, 0.42, 0, 0.42, 0.05, 0.42, DARK); P(0, 0.12, -0.2, 0.42, 0.17, 0.05, DARK); P(0, 0.2, 0.19, 0.42, 0.4, 0.05, DARK);
+      P(0, 0.33, 0, 0.44, 0.07, 0.44, tc, 0.4); P(0.1, 0.3, 0.26, 0.06, 0.05, 0.14, tc, 0.4);                  // headband with a tail
+    } else if (kind === 'tophat') {
+      P(0, 0.42, 0, 0.58, 0.04, 0.58, DARK); P(0, 0.58, 0, 0.36, 0.3, 0.36, DARK); P(0, 0.47, 0, 0.375, 0.06, 0.375, tc, 0.4);
+    } else if (kind === 'santa') {
+      P(0, 0.41, 0, 0.47, 0.08, 0.47, WHITEC); P(0, 0.51, 0.02, 0.36, 0.14, 0.36, [0.82, 0.12, 0.14]); P(0, 0.6, 0.1, 0.22, 0.12, 0.24, [0.82, 0.12, 0.14]);
+      P(0, 0.62, 0.24, 0.13, 0.13, 0.13, WHITEC); P(0, 0.07, -0.2, 0.34, 0.14, 0.06, WHITEC);                    // pom-pom and beard
+    } else if (kind === 'horns') {
+      P(0, 0.42, 0, 0.45, 0.1, 0.45, [0.55, 0.57, 0.62]); P(0, 0.3, -0.2, 0.08, 0.18, 0.05, [0.55, 0.57, 0.62]);
+      P(-0.27, 0.46, 0, 0.12, 0.1, 0.1, WHITEC); P(0.27, 0.46, 0, 0.12, 0.1, 0.1, WHITEC); P(-0.33, 0.56, 0, 0.08, 0.16, 0.08, WHITEC); P(0.33, 0.56, 0, 0.08, 0.16, 0.08, WHITEC);
+    } else if (kind === 'antenna') {
+      P(0, 0.25, -0.2, 0.36, 0.1, 0.05, tc, 0.9); P(0, 0.43, 0, 0.44, 0.06, 0.44, [0.42, 0.44, 0.5]);
+      P(0.1, 0.53, 0, 0.04, 0.16, 0.04, DARK); P(0.1, 0.63, 0, 0.09, 0.09, 0.09, tc, 0.9);
+    } else if (kind === 'crown') {
+      P(0, 0.42, 0, 0.4, 0.04, 0.4, [0.3, 0.2, 0.12]); P(0, 0.46, 0, 0.44, 0.09, 0.44, GOLDC, 0.35);
+      for (let i = 0; i < 4; i++) P(i < 2 ? -0.17 : 0.17, 0.55, i % 2 ? -0.17 : 0.17, 0.09, 0.11, 0.09, GOLDC, 0.35);
+      P(0, 0.47, -0.225, 0.08, 0.07, 0.02, [0.9, 0.15, 0.2], 0.5);
+    } else if (kind === 'none') {
+      P(0, 0.42, 0.02, 0.41, 0.05, 0.38, [0.2, 0.26, 0.16]); P(-0.09, 0.24, -0.205, 0.07, 0.06, 0.02, [0.95, 0.9, 0.3], 0.7); P(0.09, 0.24, -0.205, 0.07, 0.06, 0.02, [0.95, 0.9, 0.3], 0.7);   // a zombie: bare head, yellow eyes
+    }
+  }
   // Players who carry one of these stand like a marksman: side-on, feet apart, the rifle up in the shoulder
   // with the scope at the eye, one hand on the grip and the other under the barrel.
   const MARKSMAN = { sniper: 1, heavysniper: 1, scout: 1, dmr: 1, railgun: 1 };
   function drawChar(c) {
     const tc = TR.colOf(c), e = c.protectT > 0 ? 0.5 : 0;
+    const fit = OUTFITS[c.zombie ? 'zombie' : c.loadout.fit] || OUTFITS[''], sk = fit.skin || SKIN, fin = c.loadout.skin;
+    const lg = fit.legs || [tc[0] * 0.42, tc[1] * 0.42, tc[2] * 0.42], ar = fit.arms || [tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8], atc = fit.arms ? [ar[0] / 0.8, ar[1] / 0.8, ar[2] / 0.8] : tc;
     // emote pose: turn, hop, leg swing and where each arm points (PI = straight up)
     const em = c.emote, t = em ? em.t : 0;
     let turn = 0, hop = 0, sw = Math.sin(c.walkPhase) * 0.75 * c.walkAmt, armL = Math.PI / 2 + c.pitch, armR = armL;
@@ -869,8 +939,8 @@
     // ---- the body: legs, hips and chest ----
     M.trs(base, c.x, by, c.z, 0, c.yaw + turn + bt, 1, 1, 1);
     const hp = em ? 0 : c.pitch * 0.5;
-    part(-0.15, 0.8, 0, legL, 0, -0.4, 0, 0.24, 0.8, 0.26, tc[0] * 0.42, tc[1] * 0.42, tc[2] * 0.42, e);
-    part(0.15, 0.8, 0, legR, 0, -0.4, 0, 0.24, 0.8, 0.26, tc[0] * 0.42, tc[1] * 0.42, tc[2] * 0.42, e);
+    part(-0.15, 0.8, 0, legL, 0, -0.4, 0, 0.24, 0.8, 0.26, lg[0], lg[1], lg[2], e);
+    part(0.15, 0.8, 0, legR, 0, -0.4, 0, 0.24, 0.8, 0.26, lg[0], lg[1], lg[2], e);
     part(0, 1.12, 0, 0, 0, 0, 0, 0.6, 0.66, 0.32, tc[0], tc[1], tc[2], e);
     part(-0.15, 0.8, 0, legL, 0, -0.75, -0.04, 0.26, 0.11, 0.36, 0.12, 0.12, 0.15, e);                         // shoes
     part(0.15, 0.8, 0, legR, 0, -0.75, -0.04, 0.26, 0.11, 0.36, 0.12, 0.12, 0.15, e);
@@ -884,34 +954,37 @@
     // ---- everything that follows the aim: head, arms and the gun ----
     if (mk) M.trs(base, c.x, by, c.z, 0, c.yaw + turn, 1, 1, 1);
     const hx0 = mk ? 0.05 : 0, hz0 = mk ? -0.05 : 0, hd = hp - (mk ? 0.07 : 0);   // a marksman leans the head onto the stock
-    part(hx0, 1.46, hz0, hd, 0, 0.21, 0, 0.4, 0.4, 0.4, SKIN[0], SKIN[1], SKIN[2], e);
+    part(hx0, 1.46, hz0, hd, 0, 0.21, 0, 0.4, 0.4, 0.4, sk[0], sk[1], sk[2], e);
+    if (fit.hat) hat(fit.hat, hx0, hz0, hd, tc, e);
+    else {
     part(hx0, 1.46, hz0, hd, 0, 0.25, -0.2, 0.42, 0.12, 0.06, tc[0], tc[1], tc[2], 0.7);
     part(hx0, 1.46, hz0, hd, 0, 0.43, 0, 0.44, 0.08, 0.44, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);
     part(hx0, 1.46, hz0, hd, 0, 0.3, 0.13, 0.44, 0.22, 0.18, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);        // helmet back
+    }
     part(hx0, 1.46, hz0, hd, -0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); part(hx0, 1.46, hz0, hd, 0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); // ear pieces
     const gun = TR.GUNS[c.wep.id], gs = 1.1;
     if (mk) {
       if (gun.butt === undefined) gun.butt = Math.max.apply(null, gun.boxes.map((a) => a[2] + a[5] / 2));
       // the gun turns about the shoulder; its butt sits in the shoulder and the scope comes up to the eye
       const gx = 0.13, py = 1.5, oy = 1.64 - (gun.top - 0.04) * gs - py, gz = 0.07 - gun.butt * gs, ca = Math.cos(c.pitch), sa = Math.sin(c.pitch);
-      for (const a of gun.boxes) part(gx, py, 0, c.pitch, a[0] * gs, oy + a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, a[6][0], a[6][1], a[6][2], a[7] || 0);
+      for (const a of gun.boxes) { const q = finish3(fin, a[6]); part(gx, py, 0, c.pitch, a[0] * gs, oy + a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); }
       // where each hand holds it: the grip, and under the barrel
       const ry = oy - 0.11 * gs, rz = gz + 0.07 * gs, ly = oy - 0.07 * gs, lz = gz - 0.3 * gs;
       const sx = 0.36 * Math.cos(bt), sz = -0.36 * Math.sin(bt);   // the shoulders turn with the body
-      arm(sx, 1.34, sz, gx + 0.03, py + ry * ca - rz * sa, ry * sa + rz * ca, 0.5, -0.87, tc, e);
-      arm(-sx, 1.34, -sz, gx - 0.03, py + ly * ca - lz * sa, ly * sa + lz * ca, -0.3, -0.95, tc, e);
+      arm(sx, 1.34, sz, gx + 0.03, py + ry * ca - rz * sa, ry * sa + rz * ca, 0.5, -0.87, atc, e);
+      arm(-sx, 1.34, -sz, gx - 0.03, py + ly * ca - lz * sa, ly * sa + lz * ca, -0.3, -0.95, atc, e);
       if (c.fireT > 0) {
         M.trs(m1, gx, py, 0, c.pitch, 0, 1, 1, 1); M.trs(m2, 0, oy + 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.3, 0.3, 0.3);
         M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9);
       }
       return;
     }
-    part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.26, 0, 0.16, 0.52, 0.16, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, e);
-    part(0.36, 1.34, 0, armR, 0, -0.26, 0, 0.16, 0.52, 0.16, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, e);
-    part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.56, 0, 0.17, 0.12, 0.17, SKIN[0], SKIN[1], SKIN[2], e); part(0.36, 1.34, 0, armR, 0, -0.56, 0, 0.17, 0.12, 0.17, SKIN[0], SKIN[1], SKIN[2], e); // hands
+    part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.26, 0, 0.16, 0.52, 0.16, ar[0], ar[1], ar[2], e);
+    part(0.36, 1.34, 0, armR, 0, -0.26, 0, 0.16, 0.52, 0.16, ar[0], ar[1], ar[2], e);
+    part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); part(0.36, 1.34, 0, armR, 0, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); // hands
     part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); part(0.36, 1.34, 0, armR, 0, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); // shoulder pads
     const gz = -0.5 - gun.hand * gs;
-    if (!em) for (const a of gun.boxes) part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, a[6][0], a[6][1], a[6][2], a[7] || 0);
+    if (!em) for (const a of gun.boxes) { const q = finish3(fin, a[6]); part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); }
     if (c.fireT > 0) {
       M.trs(m1, 0.2, 1.3, 0, c.pitch, 0, 1, 1, 1); M.trs(m2, 0, 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.28, 0.28, 0.28);
       M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9);
@@ -989,9 +1062,10 @@
     M.trs(base, x, y, z - 0.1, rx, ry, sc, sc, sc);
     const tc = TR.TEAM_COL[0];
     const vbox = (a, r, g, b, e) => { M.trs(m1, a[0], a[1], a[2], 0, 0, a[3], a[4], a[5]); M.mul(m2, base, m1); R.vm(m2, r, g, b, e); };
-    const moved = (a) => vbox([a[0] + ox, a[1] + oy, a[2] + oz, a[3], a[4], a[5]], a[6][0], a[6][1], a[6][2], a[7] || 0);
+    const fin = remote ? '' : p.loadout.skin;
+    const moved = (a) => { const q = finish3(fin, a[6]); vbox([a[0] + ox, a[1] + oy, a[2] + oz, a[3], a[4], a[5]], q[0], q[1], q[2], a[7] || 0); };
     if (armed) gun.boxes.forEach((a, i) => {
-      if (t >= 0 && rl.i.includes(i)) { if (!hidePart) moved(a); } else vbox(a, a[6][0], a[6][1], a[6][2], a[7] || 0);
+      if (t >= 0 && rl.i.includes(i)) { if (!hidePart) moved(a); } else { const q = finish3(fin, a[6]); vbox(a, q[0], q[1], q[2], a[7] || 0); }
     });
     if (t >= 0 && rl.x && oy < -0.01) moved(rl.x);
     if (shell) { vbox([shell[0], shell[1], shell[2], 0.032, 0.032, 0.07], SHELL[0], SHELL[1], SHELL[2], 0); vbox([shell[0], shell[1], shell[2] + 0.04, 0.034, 0.034, 0.016], BRASS[0], BRASS[1], BRASS[2], 0); }
@@ -1233,6 +1307,27 @@
     };
     box.appendChild(b);
   }
+  // A weapon skin or an outfit in the shop.
+  function lookTile(box, kind, id) {
+    const d = (kind === 'skin' ? FINISHES : OUTFITS)[id], key = (kind === 'skin' ? 'f_' : 'o_') + id, mine = ownsLook(kind, id), b = document.createElement('button'), sw = d.sw || d.col;
+    const css = d.rainbow ? 'linear-gradient(90deg,#ff5a4d,#ffd23f,#4be37a,#3d8bff,#b06bff)' : 'rgb(' + sw.map((v) => Math.round(v * 255)).join(',') + ')';
+    b.className = 'tile' + ((S()[kind] || '') === id ? ' on' : '') + (mine ? '' : ' locked');
+    b.innerHTML = '<span class="sw" style="background:' + css + '"></span><b>' + esc(d.name) + '</b>' + (mine ? '' : '<i class="price">' + cash(d.price) + '</i>');
+    b.onclick = () => {
+      A.init();
+      if (!mine) {
+        const need = d.price - (S().money || 0);
+        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more for ' + d.name + '. Win rounds, finish daily missions and level up to earn money.', true); return; }
+        S().money -= d.price; S().owned = S().owned || {}; S().owned[key] = true; A.play('buy');
+      } else A.play('ui');
+      S()[kind] = id; TR.save.store();
+      loMsg(kind === 'skin' ? d.name + ' skin is on all your weapons.' : 'You are now dressed as: ' + d.name + '.');
+      const p = G.player; if (p && G.inMatch) { p.loadout.skin = S().skin; p.loadout.fit = S().fit; if (Net.live) Net.setLoadout(myLoadout()); }
+      renderLoadout(true);
+    };
+    box.appendChild(b);
+  }
+  function loTab(style) { show('loTabA', !style); show('loTabB', !!style); $('loTabW').classList.toggle('on', !style); $('loTabS').classList.toggle('on', !!style); }
   function loMsg(text, warn) { const el = $('loTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); }
   // The loadout picker and shop. It opens over the game when a match starts, with the L key, or from the pause screen.
   function renderLoadout(keepMsg) {
@@ -1247,11 +1342,15 @@
     for (const id of UTILS) weaponTile(ub, id, 'util');
     const eb = $('loEmote'); eb.innerHTML = '';
     for (const id in TR.EMOTES) emoteTile(eb, id);
+    const sb = $('loSkin'), fb = $('loFit'); sb.innerHTML = ''; fb.innerHTML = '';
+    for (const id in FINISHES) lookTile(sb, 'skin', id);
+    for (const id in OUTFITS) if (!OUTFITS[id].hidden) lookTile(fb, 'fit', id);
     show('loCodeRow', !ALL_FREE);
     $('loMoney').textContent = cash(S().money || 0);
     if (!keepMsg) loMsg(ALL_FREE ? 'Test mode: every weapon is free. Emotes cost money: you get ' + cash(WIN_MONEY) + ' for every round you win.' : 'Click a weapon to use it. Weapons with a price are bought with the money you win.');
   }
   function openLoadout(atStart) {
+    loTab(false);
     if (G.rule === 'gun' && G.inMatch && G.phase !== 'hub' && G.phase !== 'range') { notice('GUN GAME', 'This mode picks your weapons: every knockout gives you the next one'); return; }
     $('loTitle').textContent = atStart === true ? 'CHOOSE YOUR LOADOUT' : 'LOADOUT & SHOP';
     $('btnLoDone').textContent = atStart === true ? 'START' : 'DONE';
@@ -1534,6 +1633,7 @@
     $('roomMic').onclick = mic; $('pauseMic').onclick = mic; $('roomHear').onclick = hear; $('pauseHear').onclick = hear;
     $('voiceBtn').addEventListener('mousedown', (e) => e.stopPropagation());   // a click on it must not fire your gun
     $('voiceBtn').onclick = () => { $('voiceBtn').blur(); mic(); };
+    $('loTabW').onclick = () => { A.init(); A.play('ui'); loTab(false); }; $('loTabS').onclick = () => { A.init(); A.play('ui'); loTab(true); };
     window.addEventListener('pagehide', () => { if (Net.state !== 'off') Net.leave(); });
   }
 
@@ -1557,19 +1657,148 @@
   // The game works out by itself what it is being played on. A phone or tablet gets a move stick, drag-to-look and
   // buttons on the screen; a laptop keeps keyboard and mouse. On a laptop with a touch screen, whichever you used last wins.
   const PHONE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const KEY_HELP = 'WASD move \u00b7 Mouse look \u00b7 E aim or blade move \u00b7 Click shoot \u00b7 R reload \u00b7 1-4 swap weapon \u00b7 Space jump \u00b7 C slide \u00b7 Shift sprint \u00b7 B emote \u00b7 M weapons \u00b7 Y chat \u00b7 P pause';
   const TOUCH_HELP = 'Left thumb moves \u00b7 Drag the right side to look';
+
+  // ---------- settings: graphics, sound and keys ----------
+  const BINDS = [['fwd', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
+    ['jump', 'Jump', 'Space'], ['sprint', 'Sprint', 'ShiftLeft'], ['slide', 'Slide', 'KeyC'], ['aim', 'Aim / blade move', 'KeyE'],
+    ['reload', 'Reload', 'KeyR'], ['emote', 'Emote', 'KeyB'], ['weapons', 'Weapons', 'KeyM'], ['chat', 'Chat', 'KeyY'], ['mic', 'Voice mic', 'KeyN'], ['pause', 'Pause', 'KeyP']];
+  // keys the game needs for other things
+  const NO_BIND = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyT', 'KeyK', 'KeyO', 'KeyL', 'KeyV', 'Slash', 'MetaLeft', 'MetaRight', 'ContextMenu'];
+  const KEY_NAMES = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+    Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Backslash: '\\', CapsLock: 'Caps' };
+  const keyOf = (a) => (S().keys && S().keys[a]) || BINDS.find((b) => b[0] === a)[2];
+  const keyName = (code) => KEY_NAMES[code] || String(code).replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ');
+  const K = (a) => keyName(keyOf(a));
+  const moveKeys = () => { const l = ['fwd', 'left', 'back', 'right'].map(K); return l.every((x) => x.length === 1) ? l.join('') : l.join(' '); };
+  function keyHelp() {
+    return [moveKeys() + ' move', 'Mouse look', K('aim') + ' aim or blade move', 'Click shoot', K('reload') + ' reload', '1-4 swap weapon', K('jump') + ' jump', K('slide') + ' slide',
+      K('sprint') + ' sprint', K('emote') + ' emote', K('weapons') + ' weapons', K('chat') + ' chat', K('pause') + ' pause'].join(' \u00b7 ');
+  }
+  // Turn the chosen keys into the table the keyboard reader uses, and show them in the hints.
+  function applyKeys() {
+    const m = {}, used = {};
+    for (const b of BINDS) used[keyOf(b[0])] = 1;
+    for (const b of BINDS) { const k = keyOf(b[0]); if (k !== b[2]) { m[k] = b[2]; if (!used[b[2]]) m[b[2]] = ''; } }
+    I.map = m; I.keys = {};
+    if (!I.touch) $('help').textContent = keyHelp();
+    document.querySelectorAll('[data-key]').forEach((el) => { el.textContent = K(el.dataset.key); });
+  }
+  const GFX_TIP = { auto: 'Auto: the game picks what runs smoothly on this device.', low: 'Low: fastest. No shadows and simpler textures.', medium: 'Medium: shadows on, simpler textures.', high: 'High: sharpest picture and soft shadows. Needs a fast computer.' };
+  function applyGfx() {
+    const q = S().gfx || 'auto';
+    R.low = q === 'low' || q === 'medium' || (q === 'auto' && I.touch);
+    R.shadows = q !== 'low'; R.soft = q === 'high';
+    perf.t = perf.n = 0; perf.skip = 1;
+  }
+  let setBack = '', bindWait = null;   // where DONE goes back to; the action that is waiting for its new key
+  function setMsg(text, warn) { const el = $('setMsg'); el.textContent = text || ''; el.className = warn ? 'warn' : ''; }
+  function renderSettings() {
+    const q = S().gfx || 'auto', vol = S().vol >= 0 ? S().vol : 1, vv = S().voiceVol >= 0 ? S().voiceVol : 1;
+    $('setGfx').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === q));
+    $('setGfxTip').textContent = GFX_TIP[q];
+    $('setVol').value = vol; $('setVolN').textContent = Math.round(vol * 100) + '%';
+    $('setVoice').value = vv; $('setVoiceN').textContent = Math.round(vv * 100) + '%';
+    $('setSens').value = S().sens; $('setSensN').textContent = (+S().sens).toFixed(2) + 'x';
+    $('setSensLbl').textContent = I.touch ? 'Look speed' : 'Mouse speed';
+    show('setKeysBox', !I.touch);
+    show('setTut', G.inMatch && (G.phase === 'hub' || G.phase === 'range') && !Net.live);
+    const box = $('setKeys'); box.innerHTML = '';
+    for (const b of BINDS) {
+      const el = document.createElement('button'), w = bindWait === b[0];
+      el.className = 'kbtn' + (w ? ' wait' : '');
+      el.innerHTML = '<span>' + b[1] + '</span><kbd>' + (w ? 'press a key' : esc(K(b[0]))) + '</kbd>';
+      el.onclick = () => { A.init(); A.play('ui'); bindWait = w ? null : b[0]; setMsg(bindWait ? 'Press the new key for "' + b[1] + '". Esc cancels.' : ''); renderSettings(); };
+      box.appendChild(el);
+    }
+  }
+  function openSettings() {
+    setBack = !$('pause').classList.contains('hidden') ? 'pause' : 'game';
+    I.keys = {}; I.L = I.R = false; bindWait = null; setMsg('');
+    if (G.inMatch) { G.paused = true; show('pause', false); show('loadout', false); unlock(); }
+    renderSettings(); show('settings', true);
+  }
+  function closeSettings() {
+    bindWait = null; show('settings', false);
+    if (!G.inMatch) return;
+    if (setBack === 'pause') setPaused(true); else { setPaused(false); if (G.phase !== 'hub') lock(); }
+  }
+  // The next key pressed becomes the key for the waiting action. If another action had it, the two trade keys.
+  function bindKey(e) {
+    if (!bindWait) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const a = bindWait, code = e.code, me = BINDS.find((b) => b[0] === a);
+    if (code === 'Escape') { bindWait = null; setMsg(''); renderSettings(); return; }
+    if (!code || NO_BIND.includes(code)) { A.play('empty'); setMsg(keyName(code) + ' is used by the game for something else. Press another key.', true); return; }
+    const keys = S().keys = S().keys || {}, old = keyOf(a), other = BINDS.find((b) => b[0] !== a && keyOf(b[0]) === code);
+    if (other) keys[other[0]] = old;
+    keys[a] = code; bindWait = null; TR.save.store(); applyKeys(); A.play('buy');
+    setMsg('"' + me[1] + '" is now ' + keyName(code) + '.' + (other ? ' "' + other[1] + '" moved to ' + keyName(old) + '.' : ''));
+    renderSettings();
+  }
+
+  // ---------- tutorial: a one-minute guided practice in the shooting range ----------
+  const TUT = [
+    { key: () => 'Move the mouse to look around', touch: 'Drag the right side of the screen to look around', ok: (t) => t.turn > 2.2 },
+    { key: () => 'Walk with ' + moveKeys(), touch: 'Walk with the left stick', ok: (t) => t.walk > 3 },
+    { key: () => 'Press ' + K('jump') + ' to jump', touch: 'Tap JUMP', ok: (t, p) => !p.onGround && p.vy > 1 },
+    { key: () => 'Click to shoot a target', touch: 'Hold FIRE to shoot a target', ok: (t) => G.rangeStat.total > t.dmg },
+    { key: () => 'Press ' + K('aim') + ' to aim, then knock a target out', touch: 'Tap AIM, then knock a target out', ok: (t) => G.rangeStat.kills > t.kos },
+    { key: () => 'Press ' + K('reload') + ' to reload', touch: 'Tap RELOAD', ok: (t, p) => I.just.KeyR || (p.wep.reloadT > 0 && !p.wep.def.throw) },
+    { key: () => 'Press 2 or 3 to change weapon', touch: 'Tap another weapon to change to it', ok: (t, p) => p.cur !== t.cur },
+    { key: () => 'Press 4, hold click to wind up, let go to throw', touch: 'Tap slot 4, hold FIRE to wind up, let go to throw', ok: (t) => t.thrown },
+    { key: () => 'Run forward and press ' + K('slide') + ' to slide', touch: 'Run forward and tap SLIDE', ok: (t, p) => p.slideT > 0 }
+  ];
+  function tutBase() {
+    const t = G.tut, p = G.player;
+    t.turn = 0; t.walk = 0; t.yaw = p.yaw; t.pitch = p.pitch; t.x = p.x; t.z = p.z; t.dmg = G.rangeStat.total; t.kos = G.rangeStat.kills; t.cur = p.cur; t.thrown = false; t.wait = 0;
+  }
+  function tutDraw() {
+    const t = G.tut, s = TUT[t.i];
+    $('tutStep').textContent = 'TUTORIAL ' + (t.i + 1) + ' / ' + TUT.length;
+    $('tutText').textContent = I.touch ? s.touch : s.key();
+    $('tutBar').style.width = (t.i / TUT.length * 100) + '%';
+    $('tutTip').textContent = I.touch ? 'PAUSE, then QUIT, leaves the tutorial.' : K('pause') + ' pauses. QUIT leaves the tutorial.';
+  }
+  function startTutorial() {
+    if (!S().tut) { S().tut = 1; TR.save.store(); }   // asked once: after this it lives in SETTINGS
+    ['pause', 'settings', 'loadout'].forEach((s) => show(s, false));
+    enterRange(true);
+    G.tut = { i: 0, done: 0 }; tutBase(); tutDraw();
+    $('tut').classList.remove('ok'); show('tut', true);
+  }
+  function tutStep(dt) {
+    const t = G.tut, p = G.player;
+    if (!t || !p) return;
+    if (t.done > 0) { t.done -= dt; if (t.done <= 0) enterHub(); return; }
+    t.turn += Math.abs(TR.angDiff(p.yaw, t.yaw)) + Math.abs(p.pitch - t.pitch); t.yaw = p.yaw; t.pitch = p.pitch;
+    t.walk += Math.hypot(p.x - t.x, p.z - t.z); t.x = p.x; t.z = p.z;
+    if (!t.thrown && TR.Nades.list.some((n) => n.owner === p && p.weapons.some((w) => w.id === n.wid && w.def.throw))) t.thrown = true;
+    if (t.wait > 0) {
+      t.wait -= dt;
+      if (t.wait > 0) return;
+      t.i++; $('tut').classList.remove('ok');
+      if (t.i < TUT.length) { tutBase(); tutDraw(); return; }
+      const first = S().tut !== 2;
+      S().tut = 2; if (first) S().money = (S().money || 0) + 50; TR.save.store();
+      t.done = 3.5; A.play('level'); $('tut').classList.add('ok');
+      $('tutStep').textContent = 'TUTORIAL DONE'; $('tutBar').style.width = '100%';
+      $('tutText').textContent = 'You know the controls' + (first ? ': +' + cash(50) : '') + '. Back to the lobby...'; $('tutTip').textContent = '';
+      return;
+    }
+    if (TUT[t.i].ok(t, p)) { t.wait = 0.7; A.play('buy'); $('tut').classList.add('ok'); $('tutBar').style.width = ((t.i + 1) / TUT.length * 100) + '%'; }
+  }
   const LOOK = 2.3;   // how far a finger drag turns you, compared with the same mouse movement
   function setTouch(on) {
     if (I.touch === on) return;
     I.touch = on;
-    R.low = on;   // phones get lighter shadows and textures so the game stays smooth
     document.body.classList.toggle('touch', on);
     I.ax = I.az = 0; I.sprint = false; I.keys = {}; I.L = I.R = false;
     if (on) { if (document.pointerLockElement) document.exitPointerLock(); I.locked = true; }
     else I.locked = TR.debug.nolock || document.pointerLockElement === $('gl');
-    $('help').textContent = on ? TOUCH_HELP : KEY_HELP;
+    $('help').textContent = on ? TOUCH_HELP : keyHelp();
     $('sensLbl').textContent = on ? 'Look speed' : 'Mouse speed';
+    applyGfx();   // phones get lighter shadows and textures so the game stays smooth
     fit();
   }
   // Labels on the touch buttons follow the weapon in your hand.
@@ -1652,7 +1881,7 @@
     // a laptop with a touch screen goes back to keyboard and mouse as soon as you use them again
     const back = () => { if (I.touch && !PHONE && !TR.debug.touch && performance.now() - I.lastTouch > 1500) setTouch(false); };
     window.addEventListener('mousemove', (e) => { if (e.movementX || e.movementY) back(); }); window.addEventListener('keydown', back);
-    $('help').textContent = KEY_HELP;
+    $('help').textContent = keyHelp();
     setTouch(PHONE || TR.debug.touch);
   }
   let last = 0;
@@ -1664,7 +1893,7 @@
     if (dt <= 0) return;
     // Keeps the game smooth on slower computers: if frames keep coming slowly, first switch to the lighter
     // drawing (as phones use), and if that is not enough, turn the shadows off. It never switches back mid-game.
-    if (G.inMatch && !G.paused && !document.hidden && real < 0.5 && TR.debug.speed === 1) {
+    if (G.inMatch && !G.paused && !document.hidden && real < 0.5 && TR.debug.speed === 1 && (S().gfx || 'auto') === 'auto') {
       perf.t += real; perf.n++;
       if (perf.t >= 2.5) {
         const avg = perf.t / perf.n; perf.t = perf.n = 0;
@@ -1748,17 +1977,32 @@
     $('gl').addEventListener('click', () => { if (G.inMatch && !G.paused && !I.locked) lock(); });
     window.addEventListener('keydown', (e) => {
       if (!G.inMatch || e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
-      if ((e.code === 'KeyY' || e.code === 'Slash') && !G.paused) { e.preventDefault(); openChat(); return; }
+      const code = I.code(e.code);
+      if ((code === 'KeyY' || e.code === 'Slash') && !G.paused) { e.preventDefault(); openChat(); return; }
       const inHub = G.phase === 'hub' && !G.paused && $('loadout').classList.contains('hidden');
       if (inHub && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); quickMatch(); return; }
       if (inHub && e.code === 'KeyT') { enterRange(); return; }
       if (inHub && e.code === 'KeyK') { toSetup(); return; }
       if (inHub && e.code === 'KeyO') { toOnline(); return; }
-      if (e.code === 'KeyN' && Net.live && Net.voice.ok) { Net.voice.setMic(!Net.voice.mic); return; }
-      if (e.code === 'KeyM') { if ($('loadout').classList.contains('hidden')) openLoadout(); else closeLoadout(); }
-      else if (e.code === 'KeyP') { if (G.paused) { setPaused(false); lock(); } else { setPaused(true); unlock(); } }
+      if (code === 'KeyN' && Net.live && Net.voice.ok) { Net.voice.setMic(!Net.voice.mic); return; }
+      if (code === 'KeyM') { if ($('loadout').classList.contains('hidden')) openLoadout(); else closeLoadout(); }
+      else if (code === 'KeyP') { if (G.paused) { setPaused(false); lock(); } else { setPaused(true); unlock(); } }
       else if (e.code === 'Escape' && !document.pointerLockElement && !G.paused) setPaused(true);
     });
+    window.addEventListener('keydown', bindKey, true);
+    $('setGfx').querySelectorAll('button').forEach((b) => { b.onclick = () => { A.init(); A.play('ui'); S().gfx = b.dataset.v; TR.save.store(); applyGfx(); renderSettings(); }; });
+    $('setVol').oninput = (e) => { S().vol = parseFloat(e.target.value); A.init(); A.setVol(S().vol); TR.save.store(); $('setVolN').textContent = Math.round(S().vol * 100) + '%'; };
+    $('setVol').onchange = () => A.play('ui');
+    $('setVoice').oninput = (e) => { S().voiceVol = parseFloat(e.target.value); Net.voice.setVol(S().voiceVol); TR.save.store(); $('setVoiceN').textContent = Math.round(S().voiceVol * 100) + '%'; };
+    $('setSens').oninput = (e) => { S().sens = parseFloat(e.target.value) || 1; TR.save.store(); $('setSensN').textContent = S().sens.toFixed(2) + 'x'; };
+    $('setKeysReset').onclick = () => { A.play('ui'); S().keys = {}; bindWait = null; TR.save.store(); applyKeys(); setMsg('The keys are back to normal.'); renderSettings(); };
+    $('setDone').onclick = () => { A.play('ui'); closeSettings(); };
+    $('setTut').onclick = startTutorial;
+    $('btnSettings').onclick = () => { A.play('ui'); openSettings(); };
+    hubBtn('hubSettings', openSettings); hubBtn('tutYes', startTutorial);
+    hubBtn('tutNo', () => { S().tut = 1; TR.save.store(); show('tutCard', false); });
+    A.vol = S().vol >= 0 ? S().vol : 1; Net.voice.setVol(S().voiceVol >= 0 ? S().voiceVol : 1);
+    applyKeys(); applyGfx();
     initChat(); initOnline();
     enterHub(true); // you spawn in the lobby straight away
     // an invite link (?room=CODE) opens the online screen with the code already typed in

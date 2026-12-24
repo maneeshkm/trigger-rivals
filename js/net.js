@@ -154,7 +154,7 @@
       pc.ontrack = (e) => {
         if (L.dead || L.vEl || !this.ctx) return;
         const stream = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]);
-        const el = L.vEl = new Audio();
+        const el = L.vEl = new Audio(); el.volume = Voice.vol;
         el.autoplay = true; el.srcObject = stream; el.muted = !this.hear;
         const p = el.play(); if (p && p.catch) p.catch(() => {});
         if (!Net.isHost) return;
@@ -211,6 +211,8 @@
       this.src = this.stream = null; this.mic = false;
       if (this.talk) { this.talk = false; Net.sayTalking(false); }
     },
+    vol: 1,
+    setVol(v) { this.vol = v; for (const L of this.lines()) if (L.vEl) L.vEl.volume = v; },
     setHear(on) {
       this.hear = !!on;
       for (const L of this.lines()) if (L.vEl) L.vEl.muted = !this.hear;

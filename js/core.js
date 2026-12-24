@@ -79,14 +79,19 @@
     touch: false, ax: 0, az: 0, sprint: false, lastTouch: -1e9 };   // touch: on-screen controls are in use; ax/az: the move stick
   // A phone sends pretend mouse events after every tap. They are ignored so a tap on a menu never fires your gun.
   const fake = () => performance.now() - I.lastTouch < 900;
+  // Key changes from the settings menu: a pressed key is turned into the key the game was written for ('' = it does nothing).
+  I.map = {};
+  I.code = (c) => (c in I.map ? I.map[c] : c);
   const GAME_KEYS = ['Tab', 'Space', 'KeyC', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
   window.addEventListener('keydown', (e) => {
     if (e.target && e.target.tagName === 'INPUT') return; // typing in a text box is not a game key
-    if (!I.keys[e.code]) I.just[e.code] = true;
-    I.keys[e.code] = true;
-    if (TR.G && TR.G.inMatch && GAME_KEYS.includes(e.code)) e.preventDefault();
+    const code = I.code(e.code);
+    if (TR.G && TR.G.inMatch && (GAME_KEYS.includes(e.code) || GAME_KEYS.includes(code))) e.preventDefault();
+    if (!code) return;
+    if (!I.keys[code]) I.just[code] = true;
+    I.keys[code] = true;
   });
-  window.addEventListener('keyup', (e) => { I.keys[e.code] = false; });
+  window.addEventListener('keyup', (e) => { const code = I.code(e.code); if (code) I.keys[code] = false; });
   window.addEventListener('blur', () => { I.keys = {}; I.L = I.R = false; });
   window.addEventListener('mousemove', (e) => {
     // "free" is the fallback for browsers that refuse to lock the mouse: plain mouse movement still aims.
@@ -126,14 +131,14 @@
 
   // ---------- sound: everything is synthesized, no audio files ----------
   const A = TR.audio = {
-    ctx: null, master: null, noiseBuf: null, muted: false,
+    ctx: null, master: null, noiseBuf: null, muted: false, vol: 1,
     init() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       try { this.ctx = new AC(); } catch (e) { return; }
       this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.4;
+      this.master.gain.value = this.muted ? 0 : 0.4 * this.vol;
       this.master.connect(this.ctx.destination);
       // Retro noise: a random on/off signal that only changes every few samples, like an old game console.
       // Four versions, from hissy to rumbly.
@@ -145,7 +150,8 @@
         return buf;
       });
     },
-    setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.4; },
+    setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.4 * this.vol; },
+    setVol(v) { this.vol = v; if (this.master) this.master.gain.value = this.muted ? 0 : 0.4 * v; },
     // Volume that falls in 12 flat steps instead of a smooth fade.
     steps(g, vol, t, dur) { for (let i = 0; i < 12; i++) g.gain.setValueAtTime(vol * (1 - i / 12), t + dur * i / 12); g.gain.setValueAtTime(0, t + dur); },
     // A beep from a square or triangle wave. A slide between two notes jumps from note to note.

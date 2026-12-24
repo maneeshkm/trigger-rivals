@@ -104,6 +104,21 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #roomLog b{color:var(--gold)} #roomLog .sys{opacity:.6;font-style:italic}
 #roomIn{flex:1;min-width:0;font-size:16px!important;padding:8px 12px!important}
 #hubOnline{background:var(--red)!important;color:#fff!important}
+body.touch #hubSettings{display:none}
+#tut{top:12%;left:50%;transform:translateX(-50%);zoom:var(--s);background:rgba(14,19,38,.9);border:2px solid var(--gold);border-radius:14px;padding:9px 22px 8px;text-align:center;min-width:430px}
+#tut.ok{border-color:#58e07c} #tut .th{display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:2px;opacity:.85} #tut .th i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden} #tut .th u{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
+#tutText{font-size:24px;font-weight:900;margin:5px 0 3px} #tut.ok #tutText{color:#7dffa0} #tut small{font-size:12px;opacity:.6}
+#tutCard{left:16px;top:36%;zoom:var(--s);width:250px;background:rgba(14,19,38,.92);border:2px solid var(--gold);border-radius:14px;padding:12px 14px;pointer-events:auto}
+#tutCard b{display:block;font-size:18px;font-weight:900;color:var(--gold)} #tutCard span{display:block;font-size:13px;opacity:.85;margin:4px 0 10px} #tutCard button{border:0;font:inherit;font-weight:900;font-size:13px;border-radius:9px;padding:8px 11px;margin-right:6px;color:#fff;background:#2a3350;cursor:pointer} #tutCard #tutYes{background:#7fd24f;color:#0c1a05}
+#settings .panel{width:780px;padding:18px 26px} #settings h1{margin-bottom:2px} #settings h2{font-size:12px;letter-spacing:2px;opacity:.7;margin:12px 0 6px;text-transform:uppercase;text-align:left} #settings h2 i{font-style:normal;opacity:.7;letter-spacing:.5px;text-transform:none;margin-left:8px}
+.gseg{display:flex;gap:8px} .gseg button{flex:1;border:0;font:inherit;font-weight:900;font-size:15px;color:#fff;background:#2a3350;border-radius:10px;padding:8px 0} .gseg button.on{background:var(--gold);color:#1a1300} .gtip{font-size:13px;opacity:.75;margin-top:6px;text-align:left}
+#settings .set{margin-top:6px;justify-content:flex-start;font-size:15px} #settings .set span{width:170px;text-align:left} #settings .set input{flex:1;width:auto} #settings .set b{width:56px;text-align:right}
+#setKeys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px} .kbtn{display:flex;justify-content:space-between;align-items:center;gap:6px;border:0;font:inherit;font-size:12px;font-weight:700;color:#fff;background:#232b47;border-radius:9px;padding:6px 9px} .kbtn kbd{font:inherit;font-weight:900;background:rgba(255,255,255,.14);border-radius:6px;padding:2px 8px;white-space:nowrap} .kbtn.wait{outline:2px solid var(--gold)} .kbtn.wait kbd{background:var(--gold);color:#1a1300}
+#setMsg{min-height:18px;font-size:13px;margin-top:8px;opacity:.9;text-align:center} #setMsg.warn{color:#ff9d8a} #settings .row{margin-top:8px}
+#loTabB #loEmote .tile b{bottom:17px}
+.lotabs{display:flex;gap:8px;justify-content:center;margin:2px 0 4px} .lotabs button{border:0;font:inherit;font-size:13px;font-weight:900;letter-spacing:.5px;color:#fff;background:#2a3350;border-radius:9px;padding:6px 16px} .lotabs button.on{background:var(--gold);color:#1a1300}
+.tile .sw{position:absolute;left:22%;right:22%;top:6px;height:20px;border-radius:6px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.22),0 0 0 2px rgba(0,0,0,.35)} .tile.locked .sw{opacity:.6}
+#loTabB .tile{height:64px} #loTabB .tile b{bottom:8px}
 #top.alt .pips{display:none} #top.alt .t{min-width:96px;text-align:center}
 /* ---------- levels, missions, call-outs, MVP ---------- */
 .lvb{display:inline-block;font-style:normal;font-size:11px;font-weight:900;letter-spacing:.5px;color:#10131f;border-radius:6px;padding:2px 6px;margin-left:7px;vertical-align:middle;white-space:nowrap}
@@ -349,14 +364,17 @@ body.touch .opt{padding:12px 8px}
   <div id="hp"><div id="hpNum">100</div><div id="hpBar"><div id="hpFill"></div></div></div>
   <div id="ammo"><span id="ammoNum">30</span><span id="ammoMag"> / 30</span><div id="wepName"></div><div id="slots"></div></div>
   <div id="help"></div>
+  <div id="tut" class="hidden"><div class="th"><b id="tutStep"></b><i><u id="tutBar"></u></i></div><div id="tutText"></div><small id="tutTip"></small></div>
+  <div id="tutCard" class="hidden"><b>FIRST TIME HERE?</b><span>Learn the controls in one minute and get $50.</span><button id="tutYes">START TUTORIAL</button><button id="tutNo">NO THANKS</button></div>
   <div id="clickhint" class="hidden"><span>Move the mouse to aim. Hold it at the screen edge to keep turning. P pauses.</span></div>
   <div id="hubBar">
-    <button class="hbtn" id="hubLoadout">WEAPONS<kbd>M</kbd></button>
+    <button class="hbtn" id="hubLoadout">WEAPONS<kbd data-key="weapons">M</kbd></button>
     <button class="hbtn" id="hubRange">RANGE<kbd>T</kbd></button>
     <button id="hubPlay">PLAY<kbd>Enter</kbd></button>
     <button class="hbtn" id="hubCustom">CUSTOM<kbd>K</kbd></button>
     <button class="hbtn" id="hubOnline">ONLINE<kbd>O</kbd></button>
-    <button class="hbtn" id="hubEmote">EMOTE<kbd>B</kbd></button>
+    <button class="hbtn" id="hubEmote">EMOTE<kbd data-key="emote">B</kbd></button>
+    <button class="hbtn" id="hubSettings">SETTINGS<kbd>&#9881;</kbd></button>
   </div>
   <div id="specBar" class="hidden">
     <div class="srow"><button class="sbtn" id="specView">VIEW<kbd>V</kbd></button><button class="sbtn red" id="specLeave">LEAVE<kbd>L</kbd></button></div>
@@ -383,7 +401,7 @@ body.touch .opt{padding:12px 8px}
     <div class="tag">Knock out your rivals. First team to win 5 rounds takes the match.</div>
     <div class="row"><button class="btn" id="btnPlay">PLAY</button><button class="btn alt" id="btnSetup">CUSTOM MATCH</button></div>
     <div class="tag small">PLAY takes you to the lobby. Press PLAY there to jump into a random match.</div>
-    <div class="keys"><kbd>WASD</kbd> move <kbd>Mouse</kbd> look <kbd>E</kbd> aim <kbd>Click</kbd> shoot <kbd>R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd>Space</kbd> jump <kbd>C</kbd> slide <kbd>B</kbd> emote <kbd>M</kbd> weapons <kbd>Shift</kbd> sprint <kbd>Y</kbd> chat <kbd>Tab</kbd> scores <kbd>P</kbd> or <kbd>Esc</kbd> pause</div>
+    <div class="keys"><kbd data-key="fwd">W</kbd><kbd data-key="left">A</kbd><kbd data-key="back">S</kbd><kbd data-key="right">D</kbd> move <kbd>Mouse</kbd> look <kbd data-key="aim">E</kbd> aim <kbd>Click</kbd> shoot <kbd data-key="reload">R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd data-key="jump">Space</kbd> jump <kbd data-key="slide">C</kbd> slide <kbd data-key="emote">B</kbd> emote <kbd data-key="weapons">M</kbd> weapons <kbd data-key="sprint">Shift</kbd> sprint <kbd>Y</kbd> chat <kbd>Tab</kbd> scores <kbd>P</kbd> or <kbd>Esc</kbd> pause</div>
     <div class="tp">Left thumb moves. Drag the right side of the screen to look around.<br>Buttons on the right shoot, aim, jump, reload and slide. Push the stick far up to sprint.</div>
   </div>
 </div>
@@ -468,8 +486,8 @@ body.touch .opt{padding:12px 8px}
     <div class="tag small hidden" id="pauseNet"></div>
     <div class="row hidden" id="pauseVoice" style="margin-bottom:14px"><button class="btn alt small" id="pauseMic">MIC: OFF</button><button class="btn alt small" id="pauseHear">VOICES: ON</button></div>
     <div class="set"><span id="sensLbl">Mouse speed</span> <input type="range" id="sens" min="0.3" max="2.5" step="0.05"></div>
-    <div class="row"><button class="btn" id="btnResume">RESUME</button><button class="btn alt" id="btnLoadout">LOADOUT</button><button class="btn alt" id="btnMute">SOUND: ON</button><button class="btn alt" id="btnQuit">QUIT</button></div>
-    <div class="keys"><kbd>WASD</kbd> move <kbd>Mouse</kbd> look <kbd>E</kbd> aim <kbd>Click</kbd> shoot <kbd>R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd>Space</kbd> jump <kbd>C</kbd> slide <kbd>B</kbd> emote <kbd>M</kbd> weapons <kbd>Shift</kbd> sprint <kbd>Tab</kbd> scores</div>
+    <div class="row"><button class="btn" id="btnResume">RESUME</button><button class="btn alt" id="btnLoadout">LOADOUT</button><button class="btn alt" id="btnMute">SOUND: ON</button><button class="btn alt" id="btnSettings">SETTINGS</button><button class="btn alt" id="btnQuit">QUIT</button></div>
+    <div class="keys"><kbd data-key="fwd">W</kbd><kbd data-key="left">A</kbd><kbd data-key="back">S</kbd><kbd data-key="right">D</kbd> move <kbd>Mouse</kbd> look <kbd data-key="aim">E</kbd> aim <kbd>Click</kbd> shoot <kbd data-key="reload">R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd data-key="jump">Space</kbd> jump <kbd data-key="slide">C</kbd> slide <kbd data-key="emote">B</kbd> emote <kbd data-key="weapons">M</kbd> weapons <kbd data-key="sprint">Shift</kbd> sprint <kbd>Tab</kbd> scores</div>
     <div class="tp">Left thumb moves. Drag the right side of the screen to look around.</div>
   </div>
 </div>
@@ -489,14 +507,37 @@ body.touch .opt{padding:12px 8px}
   <div class="panel">
     <h1 class="big" id="loTitle">LOADOUT</h1>
     <div class="lomoney">Money: <b id="loMoney">$0</b></div>
+    <div class="lotabs"><button id="loTabW" class="on">WEAPONS</button><button id="loTabS">STYLE: skins, outfits, emotes</button></div>
+    <div id="loTabA">
     <h2>Primary <i class="kb">key 1</i></h2><div class="grid g8" id="loPrimary"></div>
     <h2>Secondary <i class="kb">key 2</i></h2><div class="grid g8" id="loOther"></div>
     <h2>Melee <i class="kb">key 3</i></h2><div class="grid g8" id="loMelee"></div>
     <h2>Explosive utilities <i class="kb">key 4: hold click to wind up, let go to throw</i><i class="tpi">hold the button to wind up, let go to throw</i></h2><div class="grid g8" id="loUtil"></div>
+    </div>
+    <div id="loTabB" class="hidden">
+    <h2>Weapon skins <i>recolour every weapon you hold</i></h2><div class="grid g8" id="loSkin"></div>
+    <h2>Outfits <i>your chest keeps the team colour</i></h2><div class="grid g8" id="loFit"></div>
     <h2>Emotes <i>buy with money</i></h2><div class="grid g8" id="loEmote"></div>
+    </div>
     <div class="lotip" id="loTip"></div>
     <div class="row"><button class="btn" id="btnLoDone">DONE</button></div>
     <div class="locode" id="loCodeRow"><input id="loCode" type="text" maxlength="20" placeholder="Code" autocomplete="off"><button id="btnCode">USE CODE</button></div>
+  </div>
+</div>
+
+<div id="settings" class="screen hidden">
+  <div class="panel">
+    <h1 class="big">SETTINGS</h1>
+    <h2>Graphics</h2>
+    <div class="gseg" id="setGfx"><button data-v="auto">AUTO</button><button data-v="low">LOW</button><button data-v="medium">MEDIUM</button><button data-v="high">HIGH</button></div>
+    <div class="gtip" id="setGfxTip"></div>
+    <h2>Sound and aim</h2>
+    <div class="set"><span>Game volume</span><input type="range" id="setVol" min="0" max="1" step="0.05"><b id="setVolN"></b></div>
+    <div class="set"><span>Voice chat volume</span><input type="range" id="setVoice" min="0" max="1" step="0.05"><b id="setVoiceN"></b></div>
+    <div class="set"><span id="setSensLbl">Mouse speed</span><input type="range" id="setSens" min="0.3" max="2.5" step="0.05"><b id="setSensN"></b></div>
+    <div id="setKeysBox"><h2>Keys <i>click one, then press the new key</i></h2><div id="setKeys"></div></div>
+    <div id="setMsg"></div>
+    <div class="row"><button class="btn alt small" id="setKeysReset">RESET KEYS</button><button class="btn alt small" id="setTut">PLAY TUTORIAL</button><button class="btn small" id="setDone">DONE</button></div>
   </div>
 </div>
 
@@ -504,12 +545,12 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798100012"></script>
-<script src="js/render.js?v=1798100012"></script>
-<script src="js/maps.js?v=1798100012"></script>
-<script src="js/entities.js?v=1798100012"></script>
-<script src="js/net.js?v=1798100012"></script>
-<script src="js/prog.js?v=1798100012"></script>
-<script src="js/game.js?v=1798100012"></script>
+<script src="js/core.js?v=1798100015"></script>
+<script src="js/render.js?v=1798100015"></script>
+<script src="js/maps.js?v=1798100015"></script>
+<script src="js/entities.js?v=1798100015"></script>
+<script src="js/net.js?v=1798100015"></script>
+<script src="js/prog.js?v=1798100015"></script>
+<script src="js/game.js?v=1798100015"></script>
 </body>
 </html>
