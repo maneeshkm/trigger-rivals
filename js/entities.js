@@ -528,8 +528,10 @@
       if (shooter.alive) this.damage(shooter, amt, v, false, 'katana', 'reflect');
     },
     // A shove: a blast or a heavy swing throws a body. carry = how long it flies before its legs take over again.
-    knock(c, ix, iy, iz, carry) {
+    // src = who did the shoving (left out for a blast); minor = a small nudge, not worth telling other players about
+    knock(c, ix, iy, iz, carry, src, minor) {
       if (!c.alive || c.dummy) return;
+      if (TR.Net.live && !TR.Net.knock(c, ix, iy, iz, carry, src, minor)) return;
       c.vx += ix; c.vz += iz;
       if (iy > 0) { c.vy = Math.max(c.vy, 0) + iy; c.onGround = false; }
       c.blastT = Math.max(c.blastT || 0, carry === undefined ? 0.4 : carry);
@@ -540,6 +542,7 @@
       const w = c.wep, d = w.def;
       if (w.cd > 0) return false;
       w.cd = 1 / d.rate; c.fireT = 0; c.kick = 1;
+      if (TR.Net.live) TR.Net.swung(c, stab);
       const cp = Math.cos(c.pitch), fx = -Math.sin(c.yaw) * cp, fy = Math.sin(c.pitch), fz = -Math.cos(c.yaw) * cp;
       let best = null, bd = d.range;
       for (const e of TR.G.chars) {
@@ -558,7 +561,7 @@
         this.damage(best, behind ? Math.max(d.dmg, best.hp / c.dmgMul + 1) : d.dmg, c, false, c.wep.id, behind ? 'backstab' : '');
         TR.G.backstab = false;
         const K = d.push !== undefined ? d.push : TR.clamp(1.5 + d.dmg * 0.05, 2, 8);
-        this.knock(best, fx * K, 1.2 + K * 0.3, fz * K, 0.2 + K * 0.04);
+        this.knock(best, fx * K, 1.2 + K * 0.3, fz * K, 0.2 + K * 0.04, c);
         if (behind && c === TR.G.player) A.play('head');
         FX.burst(best.x, best.y + 1.2, best.z, TR.TEAM_COL[best.team], 4, 3, 0.1);
       }
@@ -593,6 +596,7 @@
       }
       if (n.util === 'satchel') c.satchel = n;
       N.list.push(n);
+      if (TR.Net.live) TR.Net.nade(n);
       w.ammo--; w.cd = 0.5; c.kick = 1;
       if (c === TR.G.player) A.play('throw');
       if (w.ammo <= 0 && n.util !== 'satchel') this.reload(c); // the satchel recharges once it has gone off
@@ -604,6 +608,7 @@
       if (w.cd > 0 || w.reloadT > 0) return false;
       if (w.ammo <= 0) { this.reload(c); return false; }
       w.ammo--; w.cd = 1 / d.rate; c.fireT = 0.06; c.kick = 1;
+      if (TR.Net.live) TR.Net.fired(c);
       if (d.proj) {
         // rockets fly straight, launcher grenades arc; both explode on impact
         const cp0 = Math.cos(c.pitch), ax = -Math.sin(c.yaw) * cp0, ay = Math.sin(c.pitch), az = -Math.cos(c.yaw) * cp0;
@@ -611,7 +616,7 @@
         const shot = { wid: w.id, owner: c, dmg: d.dmg, radius: d.blast, life: 4, col: d.glow, burn: d.burn || 0, x: c.x + ax * 0.7 + Math.cos(c.yaw) * 0.14, y: c.y + 1.5 + ay * 0.7, z: c.z + az * 0.7 - Math.sin(c.yaw) * 0.14, vx: ax * d.speed, vy: (ay + up) * d.speed, vz: az * d.speed };
         // a bounce launcher grenade behaves like a thrown one: it bounces, then bursts on a short fuse or when it touches a rival
         if (d.proj === 'bounce') { shot.util = 'frag'; shot.fuse = 1.6; shot.touch = true; shot.col = [0.25, 0.45, 0.9]; } else shot.kind = d.proj;
-        TR.Nades.list.push(shot);
+        if (!TR.Net.live || TR.Net.nade(shot)) TR.Nades.list.push(shot);   // online, only the shooter's own game launches it
         if (c.isPlayer) { const kk = d.kick * 1.4; c.pitch = TR.clamp(c.pitch + kk, -1.5, 1.5); c.recoil = Math.min(0.5, (c.recoil || 0) + kk); }
         const ear0 = G.player;
         A.play(d.snd, c === ear0 ? 1 : TR.clamp(1 - Math.hypot(c.x - ear0.x, c.z - ear0.z) / 55, 0, 1) * 0.55);
@@ -669,7 +674,7 @@
           const fall = tt <= d.far[0] ? 1 : tt >= d.far[1] ? 0.45 : 1 - 0.55 * (tt - d.far[0]) / (d.far[1] - d.far[0]);
           const amt = d.dmg * fall * (hd ? d.head : 1);
           if (e.reflectT > 0 && !TR.NO_REFLECT[w.id]) this.reflect(e, c, amt, px, py, pz);
-          else { this.damage(e, amt, c, hd, w.id); if (!d.flame) this.knock(e, dx * amt * 0.03, 0, dz * amt * 0.03, 0.12); FX.burst(px, py, pz, d.flame ? [1, 0.6, 0.15] : TR.TEAM_COL[e.team], 3, 2.5, 0.09); }
+          else { this.damage(e, amt, c, hd, w.id); if (!d.flame) this.knock(e, dx * amt * 0.03, 0, dz * amt * 0.03, 0.12, c, true); FX.burst(px, py, pz, d.flame ? [1, 0.6, 0.15] : TR.TEAM_COL[e.team], 3, 2.5, 0.09); }
         };
         if (through) for (const h of through) hitOne(h[0], h[1], h[2]);
         else if (victim) hitOne(victim, head, t);
@@ -691,19 +696,24 @@
     damage(v, amt, att, head, wid, how) {
       const G = TR.G;
       if (!v.alive || v.protectT > 0 || (G.phase !== 'live' && G.phase !== 'range')) return;
+      if (TR.Net.live && !TR.Net.dmg(v, amt, att, head, wid, how)) return;   // online: every hit counts once, on one computer
       amt *= att.dmgMul;
       v.hp -= amt; v.lastHitT = G.time; v.lastAttacker = att;
       att.dmgDealt += amt; G.teamDmg[att.team] += amt;
       if (v.bot) { v.bot.alert = att; v.bot.alertT = 2.5; }
       if (v === G.player) G.onPlayerHurt(att);
       if (att === G.player) { G.onPlayerHit(head); G.onDamage(v, amt, head); }
-      if (v.hp <= 0) {
-        v.hp = 0; v.alive = false; v.respawnT = TR.RESPAWN_TIME; v.deaths++;
-        att.kills++; G.teamKills[att.team]++;
-        FX.burst(v.x, v.y + 1, v.z, TR.TEAM_COL[v.team], 9, 5, 0.14);
-        TR.Phys.breakUp(v, att);
-        G.onKill(att, v, head, wid || (att.wep && att.wep.id), how);
-      }
+      if (v.hp <= 0) this.down(v, att, head, wid || (att.wep && att.wep.id), how);
+    },
+    // A knockout. Online, the game of whoever was knocked out tells the others, and their games run this too.
+    down(v, att, head, wid, how) {
+      const G = TR.G;
+      v.hp = 0; v.alive = false; v.respawnT = TR.RESPAWN_TIME; v.deaths++;
+      att.kills++; G.teamKills[att.team]++;
+      FX.burst(v.x, v.y + 1, v.z, TR.TEAM_COL[v.team], 9, 5, 0.14);
+      TR.Phys.breakUp(v, att);
+      if (TR.Net.live) TR.Net.died(att, v, head, wid, how);
+      G.onKill(att, v, head, wid, how);
     }
   };
 
@@ -737,6 +747,7 @@
       const G = TR.G;
       for (let i = this.list.length - 1; i >= 0; i--) {
         const n = this.list[i];
+        if (n.held) { n.held += dt; if (n.held > 4 && n.util !== 'mine' && n.util !== 'satchel') this.list.splice(i, 1); continue; }
         if (n.kind) {
           let boom = false;
           for (let s = 0; s < 3 && !boom; s++) {
@@ -752,7 +763,7 @@
           if (n.col) FX.puff(n.x, n.y, n.z, 0, 0, 0, 0.18, 0.2, n.col, 0.5, -0.7);
           else if (n.burn) FX.puff(n.x, n.y, n.z, 0, 0.4, 0, 0.3, 0.2, [1, 0.5, 0.15], 0.7, 0.5);
           else if (n.kind === 'rocket' && FX.parts.length < 380) FX.parts.push({ x: n.x, y: n.y, z: n.z, vx: 0, vy: 0.6, vz: 0, life: 0.35, size: 0.16, r: 0.75, g: 0.75, b: 0.78 });
-          if (boom || n.life <= 0) { this.list.splice(i, 1); this.explode(n); }
+          if (boom || n.life <= 0) this.pop(n, i);
           continue;
         }
         // ---- thrown things ----
@@ -783,7 +794,7 @@
           n.armT -= dt;
           if (n.armT <= 0) for (const e of G.chars) if (e.alive && e.team !== n.owner.team && Math.hypot(e.x - n.x, e.y + 0.6 - n.y, e.z - n.z) < 2.3) { boom = true; break; }
         }
-        if (boom || n.fuse <= 0) { this.list.splice(i, 1); this.explode(n); }
+        if (boom || n.fuse <= 0) this.pop(n, i);
       }
       for (let i = this.blasts.length - 1; i >= 0; i--) { this.blasts[i].life -= dt; if (this.blasts[i].life <= 0) this.blasts.splice(i, 1); }
       // ---- things that stay for a while: fire, smoke, black holes ----
@@ -818,6 +829,13 @@
         }
         if (z.life <= 0) this.zones.splice(i, 1);
       }
+    },
+    // Time for it to go off. Online, something thrown on another computer waits here until that computer says it went off.
+    pop(n, i) {
+      if (n.remote) { n.held = 0.001; n.vx = n.vy = n.vz = 0; return; }
+      this.list.splice(i, 1);
+      if (TR.Net.live) TR.Net.boom(n);
+      this.explode(n);
     },
     // A pool of fire on the ground that burns rivals who stand in it.
     fire(n, r, secs, dps) {
@@ -872,7 +890,8 @@
       if (u === 'cluster') {
         for (let k = 0; k < 6; k++) {
           const a = k * 1.047 + Math.random() * 0.5, sp = 4 + Math.random() * 3;
-          this.list.push({ util: 'frag', wid: n.wid, owner: o, dmg: 55, radius: 3.6, fuse: 0.7 + Math.random() * 0.5, col: [0.95, 0.8, 0.25], small: true, x: n.x, y: n.y + 0.4, z: n.z, vx: Math.cos(a) * sp, vy: 6 + Math.random() * 3, vz: Math.sin(a) * sp });
+          const kid = { util: 'frag', wid: n.wid, owner: o, dmg: 55, radius: 3.6, fuse: 0.7 + Math.random() * 0.5, col: [0.95, 0.8, 0.25], small: true, x: n.x, y: n.y + 0.4, z: n.z, vx: Math.cos(a) * sp, vy: 6 + Math.random() * 3, vz: Math.sin(a) * sp };
+          if (!TR.Net.live || TR.Net.nade(kid)) this.list.push(kid);
         }
       }
       if (n.burn) this.fire(n, 2.4, n.burn, 25); // a flare leaves a small fire behind
@@ -1100,7 +1119,7 @@
     // A red barrel goes off: a real blast, credited to whoever set it off.
     boom(p) {
       p.dead = true; p.deadT = 10; p.fuse = 0;
-      TR.Nades.blast({ x: p.x, y: p.y + 0.5, z: p.z, owner: p.by || TR.G.player, dmg: 85, radius: 5.2, wid: 'barrel' });
+      TR.Nades.blast({ x: p.x, y: p.y + 0.5, z: p.z, owner: p.by || (TR.Net.live ? TR.G.chars[0] : TR.G.player), dmg: 85, radius: 5.2, wid: 'barrel' });
       for (let i = 0; i < 7; i++) {
         const a = Math.random() * 6.283, sp = 3 + Math.random() * 5;
         this.bit(p.x, p.y + 0.5, p.z, Math.cos(a) * sp, 4 + Math.random() * 5, Math.sin(a) * sp, 0.3, 0.04, 0.22 + Math.random() * 0.14, i % 3 ? RD : BK, 0, null, 3.5);

@@ -82,6 +82,29 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .pips{display:inline-flex;gap:5px;vertical-align:middle;margin-left:6px}
 .pips span{width:13px;height:13px;border-radius:50%;background:rgba(255,255,255,.2)} .pips span.on{background:var(--gold)}
 
+/* ---------- online rooms ---------- */
+#online .panel{width:760px;text-align:center}
+#online .lhead,#room .lhead{text-align:left}
+.onrow{display:flex;align-items:center;justify-content:center;gap:12px;font-size:18px;margin:6px 0 16px}
+.onp input,#room input{font:inherit;font-size:20px;color:#fff;background:#1a2036;border:3px solid #2f3960;border-radius:11px;padding:9px 14px;outline:none;-webkit-user-select:text;user-select:text}
+.onp input:focus,#room input:focus{border-color:var(--gold)}
+#onName{width:230px} #onCode{width:150px;text-align:center;letter-spacing:5px;font-weight:900;text-transform:uppercase}
+.onbox{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:6px}
+.onbox>div{background:rgba(255,255,255,.05);border-radius:16px;padding:14px 14px 18px}
+.onbox h2{font-size:13px;letter-spacing:2px;opacity:.6;margin:0 0 12px;text-transform:uppercase}
+.onjoin{display:flex;gap:8px;justify-content:center;align-items:center}
+.onp .btn:disabled,#room .btn:disabled{opacity:.45;pointer-events:none}
+#online .lotip{min-height:24px;margin:10px 0 2px}
+#room .panel{zoom:var(--pw);width:1200px;padding:20px 24px}
+#roomCode{color:var(--gold);letter-spacing:6px;font-style:normal;margin-left:10px;-webkit-user-select:text;user-select:text}
+.rhead{display:flex;gap:10px}
+.opt.ro{pointer-events:none;opacity:.55} .opt.ro.on{opacity:1}
+.pl.open{opacity:.45}
+#roomLog{height:290px;overflow-y:auto;background:rgba(0,0,0,.25);border-radius:12px;padding:8px 10px;font-size:15px;font-weight:600;line-height:1.45;margin-bottom:8px;overflow-wrap:anywhere}
+#roomLog b{color:var(--gold)} #roomLog .sys{opacity:.6;font-style:italic}
+#roomIn{flex:1;min-width:0;font-size:16px!important;padding:8px 12px!important}
+#hubOnline{background:var(--red)!important;color:#fff!important}
+
 /* ---------- pause / results / modal ---------- */
 #pause .panel,#results .panel,#modal .panel{text-align:center;min-width:520px}
 h1.big{font-size:54px;font-weight:900;font-style:italic;margin-bottom:6px}
@@ -297,6 +320,7 @@ body.touch .opt{padding:12px 8px}
     <button class="hbtn" id="hubRange">RANGE<kbd>T</kbd></button>
     <button id="hubPlay">PLAY<kbd>Enter</kbd></button>
     <button class="hbtn" id="hubCustom">CUSTOM<kbd>K</kbd></button>
+    <button class="hbtn" id="hubOnline">ONLINE<kbd>O</kbd></button>
     <button class="hbtn" id="hubEmote">EMOTE<kbd>B</kbd></button>
   </div>
   <div id="specBar" class="hidden">
@@ -357,9 +381,54 @@ body.touch .opt{padding:12px 8px}
   </div>
 </div>
 
+<div id="online" class="screen hidden">
+  <div class="panel onp">
+    <div class="lhead"><h1>PLAY ONLINE</h1><button class="btn alt small" id="onBack">BACK</button></div>
+    <div class="tag small">Play with friends. One of you makes a room and tells the others its code.</div>
+    <label class="onrow"><span>Your name in the game</span><input id="onName" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+    <div class="onbox">
+      <div><h2>Start a new room</h2><button class="btn" id="onCreate">CREATE ROOM</button></div>
+      <div><h2>Join a friend's room</h2><div class="onjoin"><input id="onCode" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="btn" id="onJoin">JOIN</button></div></div>
+    </div>
+    <div class="lotip" id="onMsg"></div>
+    <div class="rules">Stay safe: other players see the name you type here and what you write in the chat. Never share your real name, where you live, or a password.</div>
+  </div>
+</div>
+
+<div id="room" class="screen hidden">
+  <div class="panel">
+    <div class="lhead"><h1>ROOM<span id="roomCode"></span></h1><div class="rhead"><button class="btn alt small" id="roomCopy">COPY INVITE LINK</button><button class="btn alt small" id="roomLeave">LEAVE ROOM</button></div></div>
+    <div class="cols">
+      <div class="col">
+        <h2>Mode</h2><div class="grid g3" id="roomMode"></div>
+        <h2>Map</h2><div class="grid g3" id="roomMap"></div>
+        <h2>Empty places</h2><div class="grid g2" id="roomBots"></div>
+        <h2>Bot level</h2><div class="grid g3" id="roomDiff"></div>
+        <div class="rules hidden" id="roomHostOnly">Only the player who made the room can change these.</div>
+      </div>
+      <div class="col">
+        <h2>Teams</h2>
+        <div class="teams"><div class="team b"><h3>BLUE TEAM</h3><div id="roomB"></div></div><div class="team r"><h3>RED TEAM</h3><div id="roomR"></div></div></div>
+        <div class="rules" id="roomInfo"></div>
+      </div>
+      <div class="col">
+        <h2>Room chat</h2>
+        <div id="roomLog"></div>
+        <div class="onjoin"><input id="roomIn" type="text" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="send" placeholder="Say something" aria-label="Room chat message"><button class="btn alt small" id="roomSend">SEND</button></div>
+      </div>
+    </div>
+    <div class="lfoot">
+      <button class="btn" id="roomStart">START MATCH</button>
+      <button class="btn alt" id="roomTeam">SWITCH TEAM</button>
+      <button class="btn alt" id="roomWeapons">WEAPONS</button>
+    </div>
+  </div>
+</div>
+
 <div id="pause" class="screen hidden">
   <div class="panel">
-    <h1 class="big">PAUSED</h1>
+    <h1 class="big" id="pauseTitle">PAUSED</h1>
+    <div class="tag small hidden" id="pauseNet"></div>
     <div class="set"><span id="sensLbl">Mouse speed</span> <input type="range" id="sens" min="0.3" max="2.5" step="0.05"></div>
     <div class="row"><button class="btn" id="btnResume">RESUME</button><button class="btn alt" id="btnLoadout">LOADOUT</button><button class="btn alt" id="btnMute">SOUND: ON</button><button class="btn alt" id="btnQuit">QUIT</button></div>
     <div class="keys"><kbd>WASD</kbd> move <kbd>Mouse</kbd> look <kbd>E</kbd> aim <kbd>Click</kbd> shoot <kbd>R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd>Space</kbd> jump <kbd>C</kbd> slide <kbd>B</kbd> emote <kbd>M</kbd> weapons <kbd>Shift</kbd> sprint <kbd>Tab</kbd> scores</div>
@@ -397,10 +466,11 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1829633143"></script>
-<script src="js/render.js?v=1829633143"></script>
-<script src="js/maps.js?v=1829633143"></script>
-<script src="js/entities.js?v=1829633143"></script>
-<script src="js/game.js?v=1829633143"></script>
+<script src="js/core.js?v=1798100003"></script>
+<script src="js/render.js?v=1798100003"></script>
+<script src="js/maps.js?v=1798100003"></script>
+<script src="js/entities.js?v=1798100003"></script>
+<script src="js/net.js?v=1798100003"></script>
+<script src="js/game.js?v=1798100003"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Trigger Rivals - match rules, knockout rounds, lobby, HUD and the main loop
 (function () {
   'use strict';
-  const TR = window.TR, M = TR.M, R = TR.R, World = TR.World, FX = TR.FX, A = TR.audio, I = TR.input, Combat = TR.Combat, Bots = TR.Bots;
+  const TR = window.TR, M = TR.M, R = TR.R, World = TR.World, FX = TR.FX, A = TR.audio, I = TR.input, Combat = TR.Combat, Bots = TR.Bots, Net = TR.Net;
   const $ = (id) => document.getElementById(id);
   const S = () => TR.save.data;
 
@@ -35,9 +35,16 @@
   function checkKnockouts() {
     const a0 = aliveCount(0), a1 = aliveCount(1);
     if (a0 > 0 && a1 > 0) return;
-    if (a1 === 0 && a0 === 0) endRound(G.teamDmg[0] >= G.teamDmg[1] ? 0 : 1, 'Both teams are out: most damage dealt');
-    else if (a1 === 0) endRound(0, 'Every rival is knocked out');
-    else endRound(1, G.mode.id === '1v7' ? 'You were knocked out' : 'Your whole team is knocked out');
+    if (a1 === 0 && a0 === 0) endRound(G.teamDmg[0] >= G.teamDmg[1] ? 0 : 1, 'both');
+    else endRound(a1 === 0 ? 0 : 1, 'out');
+  }
+  // Why the round ended, told from your side.
+  function reasonText(winner, code) {
+    if (code === 'both') return 'Both teams are out: most damage dealt';
+    if (code === 'dmg') return 'Time up: most damage dealt';
+    if (code === 'alive') return 'Time up: more of the team still standing';
+    if (winner === G.player.team) return teamSize(1 - winner) === 1 ? 'Your rival is knocked out' : 'Every rival is knocked out';
+    return teamSize(G.player.team) === 1 ? 'You were knocked out' : 'Your whole team is knocked out';
   }
 
   // ---------- messages ----------
@@ -87,18 +94,18 @@
   }
   // A bot says one of its lines a moment later. Bots never talk over each other.
   function botSay(c, kind, delay, force) {
-    if (!c || c === G.player || c.dummy || (!force && G.time < chat.quiet)) return;
+    if (!c || c === G.player || c.dummy || c.human || (Net.live && !Net.isHost) || (!force && G.time < chat.quiet)) return;
     chat.quiet = G.time + 4;
     chat.queue.push({ t: G.time + delay, c, text: pick(SAY[kind]) });
   }
   function chatStep() {
     for (let i = chat.queue.length - 1; i >= 0; i--) {
       const q = chat.queue[i];
-      if (G.time >= q.t) { chat.queue.splice(i, 1); if (G.chars.includes(q.c)) say(q.c, q.text); }
+      if (G.time >= q.t) { chat.queue.splice(i, 1); if (G.chars.includes(q.c)) { say(q.c, q.text); if (Net.live) Net.say(q.c, q.text); } }
     }
   }
   function anyBot(team) {
-    let l = G.chars.filter((c) => c !== G.player && !c.dummy && (team === undefined || c.team === team));
+    let l = G.chars.filter((c) => c !== G.player && !c.dummy && !c.human && (team === undefined || c.team === team));
     const up = l.filter((c) => c.alive);
     if (up.length) l = up;
     return l.length ? pick(l) : null;
@@ -112,15 +119,16 @@
   function closeChat(send) {
     if (!chat.open) return;
     chat.open = false;
-    const inp = $('chatIn'), text = inp.value.replace(/\s+/g, ' ').trim().slice(0, 80);
+    const inp = $('chatIn'), text = Net.clean(inp.value, 80);
     $('chat').classList.remove('open'); show('chatRow', false); inp.value = ''; inp.blur();
     if (!send || !text) return;
     say(G.player, text);
+    if (Net.live) Net.say(G.player, text);   // online: everyone in the match reads it
     // somebody answers
     const t = text.toLowerCase();
     const kind = /\b(hi|hello|hey|yo|sup|hii+)\b/.test(t) ? 'hello' : /\bgg\b/.test(t) ? 'gg' : /\b(ty|thx|thanks|thank you)\b/.test(t) ? 'thanks' :
       /\b(help|cover|come|push)\b/.test(t) ? 'help' : /\b(nice|good|wp|gj|well played|cool)\b/.test(t) ? 'nice' : /\b(sorry|sry|my bad)\b/.test(t) ? 'sorry' : /\?\s*$/.test(t) ? 'q' : 'any';
-    const a = anyBot(kind === 'help' ? 0 : undefined) || anyBot();
+    const a = anyBot(kind === 'help' ? G.player.team : undefined) || anyBot();
     if (a && Math.random() < 0.9) botSay(a, kind, 0.7 + Math.random() * 1.1, true);
     const b = anyBot();
     if (b && b !== a && Math.random() < 0.3) botSay(b, kind === 'q' ? 'q' : kind === 'hello' ? 'hello' : 'any', 2 + Math.random() * 1.5, true);
@@ -217,16 +225,26 @@
     if (!TR.EMOTES[S().emote] || !ownsEmote(S().emote)) S().emote = 'wave';
     return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk };
   }
-  function botLoadout() {
-    const pool = S().diff === 'l1' ? ['rifle', 'smg', 'shotgun', 'tommy'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper', 'tommy', 'heavyrifle'];
+  function botLoadout(level) {
+    const pool = (level || S().diff) === 'l1' ? ['rifle', 'smg', 'shotgun', 'tommy'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper', 'tommy', 'heavyrifle'];
     return { guns: [TR.pick(pool), 'pistol'], perk: TR.pick(['armor', 'runner', 'hands', 'medic']) };
   }
+
+  // A loadout that came from another computer: only real weapons, each in its own slot.
+  function cleanLoadout(lo) {
+    const g = lo && Array.isArray(lo.guns) ? lo.guns : [], perk = lo && TR.PERKS[lo.perk] ? lo.perk : 'armor';
+    const guns = [PRIMARIES.includes(g[0]) ? g[0] : PRIMARIES[0], SECONDARIES.includes(g[1]) ? g[1] : SECONDARIES[0]];
+    if (g.length > 2) guns.push(MELEES.includes(g[2]) ? g[2] : MELEES[0], UTILS.includes(g[3]) ? g[3] : UTILS[0]);
+    return { guns, perk };
+  }
+  const pvpOpen = () => ALL_FREE || S().botWins >= PVP_WINS;   // online play opens after 3 wins against bots (open for everyone in test mode)
 
   // PLAY on the main menu: a random mode on a random map, straight into the match.
   function quickMatch() { A.init(); A.play('ui'); startMatch({ mode: TR.pick(MODES), def: TR.pick(TR.MAPS) }); }
   function startMatch(o) {
     A.init(); count('matches');
     o = o && o.mode && o.def ? o : null; // (a click event lands here too when this is a button handler)
+    if (Net.state !== 'off') Net.leave();
     G.quick = !!o;
     if (o) makeRoster(o.mode); else if (!G.roster) makeRoster();
     const mode = G.mode, diff = TR.DIFFS[S().diff] || TR.DIFFS.l3;
@@ -248,7 +266,7 @@
     });
     G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
     $('feed').innerHTML = '';
-    ['menu', 'lobby', 'results', 'pause', 'modal'].forEach((s) => show(s, false));
+    ['menu', 'lobby', 'results', 'pause', 'modal', 'online', 'room'].forEach((s) => show(s, false));
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
     startRound();
@@ -259,6 +277,7 @@
   // Walk-in rooms: the lobby and the shooting range. No rounds or timers, just you, the pads and (in the range) targets.
   function enterRoom(def, phase, quiet) {
     if (!quiet) { A.init(); A.play('ui'); }
+    if (Net.state !== 'off') Net.leave();   // walking back into the lobby or the range leaves an online room
     World.load(def); FX.clear(); TR.Nades.clear();
     const p = new TR.Char(0, 'You', 0, true, myLoadout());
     G.player = p; G.chars = [p]; G.dnums = []; G.teamKills = [0, 0]; G.teamDmg = [0, 0];
@@ -266,7 +285,7 @@
     G.inMatch = true; G.paused = false; G.phase = phase; G.time = 0; G.helpT = 9; G.gateCd = 0;
     G.flashT = 0; G.hurtT = 0; G.hitT = 0; G.shake = 0;
     $('feed').innerHTML = '';
-    ['menu', 'lobby', 'results', 'pause', 'modal', 'dead', 'count', 'loadout', 'elim', 'specBar'].forEach((s) => show(s, false));
+    ['menu', 'lobby', 'results', 'pause', 'modal', 'dead', 'count', 'loadout', 'elim', 'specBar', 'online', 'room'].forEach((s) => show(s, false));
     show('hud', true); show('help', true); $('hud').classList.add('hub'); $('hud').classList.toggle('range', phase === 'range');
     if (phase === 'hub') unlock(); else lock();
     FX.beam(p.x, p.z, TR.TEAM_COL[0], 0.8);
@@ -347,15 +366,16 @@
       if (G.gateCd <= 0) {
         const w = S().botWins;
         G.gateCd = 3; A.play('ui');
-        if (w < PVP_WINS) toast('PVP LOCKED', 'Win ' + (PVP_WINS - w) + ' more ' + (PVP_WINS - w === 1 ? 'match' : 'matches') + ' against bots to unlock it', 3);
-        else toast('PVP UNLOCKED', 'Online matchmaking is not connected in this build yet', 3);
+        if (!pvpOpen()) toast('PVP LOCKED', 'Win ' + (PVP_WINS - w) + ' more ' + (PVP_WINS - w === 1 ? 'match' : 'matches') + ' against bots to unlock it', 3);
+        else { toOnline(); return; }
       }
     }
   }
 
   function startRound() {
     FX.clear(); TR.Nades.clear(); TR.Phys.scatter();
-    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = ROUND_TIME; G.phase = 'countdown'; G.phaseT = 3.4; G.lastCount = 4;
+    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = ROUND_TIME; G.phase = 'countdown'; G.lastCount = 4;
+    G.phaseT = Net.live && G.round === 1 ? 12.4 : 3.4;   // online, the first round waits a little longer so everyone can pick weapons
     for (let t = 0; t < 2; t++) {
       const pts = World.spawns[t].slice().sort((a, b) => Math.abs(a.z) - Math.abs(b.z));
       G.chars.filter((c) => c.team === t).forEach((c, i) => c.spawn(pts[i % pts.length]));
@@ -363,8 +383,9 @@
     G.player.pitch = 0;
     show('dead', false); show('elim', false);
     G.specI = 0; show('specBar', false);
-    const goal = G.mode.id === '1v7' ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
-    toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + goal, 3.5);
+    const goal = G.mode.id === '1v7' && G.player.team === 0 ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
+    toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + (Net.live ? 'You are on the ' + (G.player.team ? 'RED' : 'BLUE') + ' team.  ' : '') + goal, Net.live && G.round === 1 ? 6 : 3.5);
+    if (Net.live) Net.roundStart();
     if (G.round === 1) { chat.queue.length = 0; chat.quiet = 0; $('chatLog').textContent = ''; }
     if (G.round === 1 || Math.random() < 0.3) botSay(anyBot(), 'start', 0.8 + Math.random() * 1.5);
   }
@@ -374,43 +395,56 @@
     G.specI = (((G.specI || 0) % n) + d + n) % n; A.play('ui');
   }
   function specView() { G.specTop = !G.specTop; A.play('ui'); }
-  function endRound(winner, reason) {
+  // code = why it ended (see reasonText). wins = the score as the host of an online room tells it; left out when this game decides.
+  function endRound(winner, code, wins) {
     if (G.phase !== 'live') return;
-    G.phase = 'roundEnd'; G.phaseT = 4.2; G.wins[winner]++;
-    if (winner === 0) { S().money = (S().money || 0) + WIN_MONEY; G.earned += WIN_MONEY; TR.save.store(); reason += '  +' + cash(WIN_MONEY); }
+    G.phase = 'roundEnd'; G.phaseT = 4.2;
+    if (wins) G.wins = wins; else G.wins[winner]++;
+    const won = winner === G.player.team;
+    let reason = reasonText(winner, code);
+    if (won) { S().money = (S().money || 0) + WIN_MONEY; G.earned += WIN_MONEY; TR.save.store(); reason += '  +' + cash(WIN_MONEY); }
     G.matchOver = G.wins[winner] >= WIN_ROUNDS;
+    if (Net.live && Net.isHost) Net.ev(['rend', winner, code, G.wins.slice()]);
     if (G.matchOver) botSay(anyBot(), 'over', 0.5, true);
-    toast(winner === 0 ? 'ROUND WON' : 'ROUND LOST', reason, 4);
-    A.play(winner === 0 ? 'win' : 'lose');
+    toast(won ? 'ROUND WON' : 'ROUND LOST', reason, 4);
+    A.play(won ? 'win' : 'lose');
+  }
+  function go() {
+    G.phase = 'live'; A.play('go'); toast('GO!', '', 0.9);
+    if (!Net.live) return;
+    if (Net.isHost) Net.ev(['live']);
+    if (!$('loadout').classList.contains('hidden')) closeLoadout();   // the round has started: back into the game
   }
   function timeUp() {
     // share of the team still standing, so 1v7 is fair too
     const f0 = aliveCount(0) / teamSize(0), f1 = aliveCount(1) / teamSize(1);
     const w = f0 > f1 ? 0 : f1 > f0 ? 1 : G.teamDmg[0] >= G.teamDmg[1] ? 0 : 1;
-    endRound(w, f0 === f1 ? 'Time up: most damage dealt' : 'Time up: more of the team still standing');
+    endRound(w, f0 === f1 ? 'dmg' : 'alive');
   }
 
   function scoreTable() {
     let h = '<table class="sb"><tr><th>PLAYER</th><th>KNOCKOUTS</th><th>KNOCKED OUT</th><th>DAMAGE</th></tr>';
     for (let t = 0; t < 2; t++) {
       G.chars.filter((c) => c.team === t).sort((a, b) => b.kills - a.kills).forEach((c) => {
-        h += '<tr class="' + (t ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c.isPlayer ? '' : ' <small style="opacity:.5">BOT</small>') + '</td><td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
+        h += '<tr class="' + (t ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c.isPlayer || c.human ? '' : ' <small style="opacity:.5">BOT</small>') + '</td><td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
       });
     }
     return h + '</table>';
   }
 
   function endMatch() {
-    const won = G.wins[0] > G.wins[1], before = S().botWins;
-    G.inMatch = false; G.phase = '';
-    unlock(); show('specBar', false);
-    if (won) { S().botWins = before + 1; TR.save.store(); }
+    const me = G.player.team, won = G.wins[me] > G.wins[1 - me], before = S().botWins, online = Net.live;
+    if (online) Net.matchEnd();
+    G.inMatch = false; G.paused = false; G.phase = '';
+    unlock(); show('specBar', false); show('pause', false); show('loadout', false); closeChat(false);
+    if (won && !online) { S().botWins = before + 1; TR.save.store(); }   // only wins against bots count towards unlocking PvP
+    $('btnAgain').textContent = online ? 'BACK TO ROOM' : 'PLAY AGAIN'; $('btnLobby').textContent = online ? 'LEAVE ROOM' : 'LOBBY';
     $('resTitle').textContent = won ? 'VICTORY' : 'DEFEAT';
     $('resTitle').style.color = won ? 'var(--gold)' : 'var(--red)';
     $('resScore').innerHTML = '<span class="cb">BLUE ' + G.wins[0] + '</span> &ndash; <span class="cr">' + G.wins[1] + ' RED</span>';
     $('resTable').innerHTML = scoreTable();
     const w = S().botWins;
-    $('resUnlock').textContent = w >= PVP_WINS ? (before < PVP_WINS ? 'PVP UNLOCKED! You beat the bots ' + PVP_WINS + ' times.' : 'PvP is unlocked.') : 'PvP unlock: ' + w + ' / ' + PVP_WINS + ' wins against bots';
+    $('resUnlock').textContent = online ? 'Online match. BACK TO ROOM lets you play again with the same friends.' : w >= PVP_WINS ? (before < PVP_WINS ? 'PVP UNLOCKED! You beat the bots ' + PVP_WINS + ' times.' : 'PvP is unlocked.') : 'PvP unlock: ' + w + ' / ' + PVP_WINS + ' wins against bots';
     $('resMoney').textContent = 'You earned ' + cash(G.earned) + ' this match. You now have ' + cash(S().money || 0) + '.';
     show('hud', false); show('results', true);
     A.play(won ? 'win' : 'lose');
@@ -420,13 +454,15 @@
   function toSetup() {
     G.inMatch = false; G.paused = false; G.phase = '';
     unlock();
-    ['hud', 'pause', 'results', 'menu', 'loadout'].forEach((s) => show(s, false));
+    if (Net.state !== 'off') Net.leave();
+    ['hud', 'pause', 'results', 'menu', 'loadout', 'online', 'room'].forEach((s) => show(s, false));
     openLobby();
   }
   function toMenu() {
     G.inMatch = false; G.paused = false; G.phase = '';
     unlock();
-    ['hud', 'pause', 'results', 'lobby', 'loadout'].forEach((s) => show(s, false));
+    if (Net.state !== 'off') Net.leave();
+    ['hud', 'pause', 'results', 'lobby', 'loadout', 'online', 'room'].forEach((s) => show(s, false));
     World.load(TR.pick(TR.MAPS)); FX.clear(); show('menu', true);
   }
   // QUIT: from a match or the range you go back to the lobby; from the lobby you go to the title screen.
@@ -472,6 +508,8 @@
   function setPaused(p) {
     if (!G.inMatch) return;
     G.paused = p; show('pause', p); show('loadout', false); if (p) closeChat(false);
+    $('pauseTitle').textContent = Net.live ? 'MENU' : 'PAUSED';
+    show('pauseNet', Net.live); if (Net.live) $('pauseNet').textContent = 'Online: the match keeps going while this menu is open.' + (Net.isHost ? ' You made this room, so QUIT closes it for everyone.' : '');
     if (p) { $('sens').value = S().sens; $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); }
   }
   document.addEventListener('pointerlockchange', () => {
@@ -483,6 +521,7 @@
 
   // ---------- per-frame game update ----------
   function updateChar(c, dt) {
+    if (c.puppet) { Net.puppet(c, dt); return; }   // played on another computer: we only show where they say they are
     if (!c.alive) {
       // only the range targets come back; in a match you stay out until the round ends
       if (c.dummy) c.respawnT = Math.min(c.respawnT, 1.5);
@@ -530,13 +569,15 @@
       G.phaseT -= dt;
       const n = Math.ceil(G.phaseT);
       if (n !== G.lastCount && n >= 1 && n <= 3) { G.lastCount = n; A.play('beep'); }
-      for (const c of G.chars) { if (c.isPlayer && !TR.debug.auto) TR.Player.update(c, dt); World.move(c, dt); }
-      if (G.phaseT <= 0) { G.phase = 'live'; A.play('go'); toast('GO!', '', 0.9); }
+      for (const c of G.chars) { if (c.puppet) { Net.puppet(c, dt); continue; } if (c.isPlayer && !TR.debug.auto) TR.Player.update(c, dt); World.move(c, dt); }
+      if (G.phaseT <= 0 && (!Net.live || Net.isHost)) go();   // online, the host says when
     } else if (G.phase === 'live') {
       G.roundT -= dt;
       for (const c of G.chars) updateChar(c, dt);
-      checkKnockouts();
-      if (G.phase === 'live' && G.roundT <= 0) timeUp();
+      if (!Net.live || Net.isHost) {   // online, the host decides when a round is over
+        checkKnockouts();
+        if (G.phase === 'live' && G.roundT <= 0) timeUp();
+      }
       if (!p.alive) {
         // out for the rest of the round: after a moment you watch a teammate (click to switch)
         const watching = p.respawnT < TR.RESPAWN_TIME - 1.4 && G.spec;
@@ -556,7 +597,7 @@
       updateHub(dt);
     } else if (G.phase === 'roundEnd') {
       G.phaseT -= dt;
-      if (G.phaseT <= 0) { if (G.matchOver) { endMatch(); return; } G.round++; startRound(); }
+      if (G.phaseT <= 0) { if (G.matchOver) { endMatch(); return; } if (!Net.live || Net.isHost) { G.round++; startRound(); } }
     }
     FX.update(dt); TR.Nades.update(dt); TR.Phys.update(dt); chatStep();
     // camera
@@ -936,7 +977,7 @@
     for (const c of G.chars) {
       if (c === G.player || !c.alive) continue;
       const dist = Math.hypot(c.x - cam.x, c.z - cam.z);
-      if (c.team !== 0 && (dist > 55 || !World.clear(cam.x, cam.y, cam.z, c.x, c.y + 1.5, c.z))) continue;
+      if (c.team !== G.player.team && (dist > 55 || !World.clear(cam.x, cam.y, cam.z, c.x, c.y + 1.5, c.z))) continue;
       R.project(c.x, c.y + 2.15, c.z, pr);
       if (!pr.ok) continue;
       let el = tagPool[n];
@@ -969,10 +1010,10 @@
       if (!el) { el = gateTags[i] = document.createElement('div'); el.className = 'gtag'; el.innerHTML = '<b></b><span></span>'; box.appendChild(el); }
       R.project(g.x, g.pvp ? 4.6 : 2.9, g.z, pr);
       if (!pr.ok) { el.style.display = 'none'; return; }
-      const locked = g.pvp && S().botWins < PVP_WINS;
+      const locked = g.pvp && !pvpOpen();
       el.style.display = ''; el.style.color = 'rgb(' + g.col.map((v) => (v * 255) | 0).join(',') + ')';
-      setText(el.firstChild, g.loadout ? 'LOADOUT' : g.range ? 'RANGE' : g.exit ? 'LOBBY' : g.pvp ? (locked ? 'PVP (locked)' : 'PVP') : g.mode);
-      setText(el.lastChild, g.pvp && locked ? S().botWins + ' / ' + PVP_WINS + ' bot wins' : g.tip);
+      setText(el.firstChild, g.loadout ? 'LOADOUT' : g.range ? 'RANGE' : g.exit ? 'LOBBY' : g.pvp ? (locked ? 'PVP (locked)' : 'PLAY ONLINE') : g.mode);
+      setText(el.lastChild, g.pvp ? (locked ? S().botWins + ' / ' + PVP_WINS + ' bot wins' : 'Rooms with friends') : g.tip);
       el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%)';
     });
     for (let i = gates.length; i < gateTags.length; i++) gateTags[i].style.display = 'none';
@@ -986,7 +1027,7 @@
     for (const p of World.pads) { g.fillStyle = 'rgb(' + p.col.map((v) => (v * 255) | 0).join(',') + ')'; g.fillRect(X(p.x) - 3, Z(p.z) - 3, 6, 6); }
     for (const c of G.chars) {
       if (!c.alive || c === G.player) continue;
-      if (c.team !== 0 && c.fireT < -1.5) continue; // enemies only show up briefly after shooting
+      if (c.team !== G.player.team && c.fireT < -1.5) continue; // enemies only show up briefly after shooting
       g.fillStyle = c.team === 0 ? '#8fbcff' : '#ff7a70';
       g.beginPath(); g.arc(X(c.x), Z(c.z), 3, 0, 6.3); g.fill();
     }
@@ -1015,7 +1056,7 @@
       S()[slotKey] = id; TR.save.store();
       loMsg(TR.WEAPONS[id].kind + ': ' + TR.WEAPONS[id].tip + '.');
       renderLoadout(true);
-      const p = G.player; if (p && G.inMatch) { p.loadout = myLoadout(); p.equip(); p.cur = { primary: 0, secondary: 1, melee: 2, util: 3 }[slotKey]; }
+      const p = G.player; if (p && G.inMatch) { p.loadout = myLoadout(); p.equip(); p.cur = { primary: 0, secondary: 1, melee: 2, util: 3 }[slotKey]; if (Net.live) Net.setLoadout(p.loadout); }
     };
     box.appendChild(b);
   }
@@ -1063,7 +1104,10 @@
     show('loadout', true);
     renderLoadout();
   }
-  function closeLoadout() { if (G.inMatch) { setPaused(false); if (G.phase !== 'hub') lock(); } else { show('loadout', false); renderLobby(); } }
+  function closeLoadout() {
+    if (Net.on) Net.setLoadout(myLoadout());
+    if (G.inMatch) { setPaused(false); if (G.phase !== 'hub') lock(); } else { show('loadout', false); renderLobby(); }
+  }
   // Owner code: unlocks the balisong on this device without paying.
   function redeem() {
     const t = $('loCode').value.trim().toUpperCase();
@@ -1072,7 +1116,7 @@
     if (h !== 463900747) { A.init(); A.play('empty'); loMsg('That code did not work.', true); return; }
     S().owned.balisong = true; S().melee = 'balisong'; TR.save.store(); $('loCode').value = '';
     A.init(); A.play('buy'); loMsg('Balisong unlocked!'); renderLoadout(true);
-    const p = G.player; if (p && G.inMatch) { p.loadout = myLoadout(); p.equip(); }
+    const p = G.player; if (p && G.inMatch) { p.loadout = myLoadout(); p.equip(); if (Net.live) Net.setLoadout(p.loadout); }
   }
   function options(boxId, list, key, onPick, cls) {
     const box = $(boxId);
@@ -1099,16 +1143,211 @@
     $('rosterR').innerHTML = G.roster.red.map((n) => row(n)).join('');
     $('rules').innerHTML = 'Team knockout: when you are knocked out you stay out until the round ends, and so does everyone else. Knock out the whole rival team to win the round. The first team to win ' + WIN_ROUNDS + ' rounds wins the match.'
       + ' PLAY on the main menu picks a random mode and map for you. You win ' + cash(WIN_MONEY) + ' for every round you win. You choose your weapons in the game when the match starts, and M opens the loadout and shop again.' + (G.mode.id === '1v7' ? ' <b style="color:var(--gold)">1v7: you fight alone with 300,000 health and extra damage.</b>' : '');
-    const w = S().botWins, open = w >= PVP_WINS, pvp = $('btnPvp');
+    const w = S().botWins, open = pvpOpen(), pvp = $('btnPvp');
     pvp.className = 'btn ' + (open ? 'pvp' : 'locked');
-    pvp.innerHTML = open ? 'PVP' : '&#128274; PVP';
-    let h = open ? 'PvP unlocked' : 'Win ' + (PVP_WINS - w) + ' more bot ' + (PVP_WINS - w === 1 ? 'game' : 'games') + ' to unlock PvP';
+    pvp.innerHTML = open ? 'PLAY ONLINE' : '&#128274; PVP';
+    let h = open ? 'Online play is open' : 'Win ' + (PVP_WINS - w) + ' more bot ' + (PVP_WINS - w === 1 ? 'game' : 'games') + ' to unlock PvP';
     h += '<span class="pips">';
     for (let i = 0; i < PVP_WINS; i++) h += '<span' + (i < w ? ' class="on"' : '') + '></span>';
     $('unlockTxt').innerHTML = h + '</span>';
   }
   function openLobby() { makeRoster(); renderLobby(); show('menu', false); show('lobby', true); }
   function modal(title, text) { $('modalTitle').textContent = title; $('modalText').textContent = text; show('modal', true); }
+
+  // ---------- online rooms ----------
+  // PLAY ONLINE: one player makes a room and gets a code, friends type the code to join. The room picks teams, mode
+  // and map, and has its own chat. js/net.js does the connecting; this is the part you see.
+  function onStatus(text, warn) {
+    const el = $('onMsg'); el.textContent = text || ''; el.className = 'lotip' + (warn ? ' warn' : '');
+    const busy = Net.state === 'opening';
+    $('onCreate').disabled = busy; $('onJoin').disabled = busy;
+  }
+  function toOnline(quiet) {
+    if (quiet !== true) { A.init(); A.play('ui'); }
+    if (!pvpOpen()) { const w = S().botWins; modal('PVP LOCKED', 'Win ' + (PVP_WINS - w) + ' more ' + (PVP_WINS - w === 1 ? 'game' : 'games') + ' against bots to unlock online play.'); return; }
+    if (!window.RTCPeerConnection || !window.WebSocket) { modal('PLAY ONLINE', 'This browser cannot connect players to each other. Try a recent version of Chrome, Edge, Firefox or Safari.'); return; }
+    G.inMatch = false; G.paused = false; G.phase = '';
+    unlock();
+    ['hud', 'pause', 'results', 'menu', 'loadout', 'lobby', 'room'].forEach((s) => show(s, false));
+    $('onName').value = S().name || '';
+    show('online', true); onStatus('');
+  }
+  function myName() {
+    const raw = Net.clean($('onName').value, 12);
+    S().name = raw; TR.save.store();
+    return Net.name(raw, 1 + ((Math.random() * 98) | 0));
+  }
+  function openRoom() {
+    G.inMatch = false; G.paused = false; G.phase = '';
+    unlock();
+    ['hud', 'pause', 'results', 'menu', 'loadout', 'lobby', 'online', 'modal'].forEach((s) => show(s, false));
+    renderRoom(); show('room', true);
+  }
+  function roomLine(name, text) {
+    const box = $('roomLog'), el = document.createElement('div');
+    if (name) { const b = document.createElement('b'); b.textContent = name + ': '; el.appendChild(b); } else el.className = 'sys';
+    el.appendChild(document.createTextNode(text));
+    box.appendChild(el);
+    while (box.children.length > 40) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+  function roomOpts(boxId, list, key) {
+    const box = $(boxId), r = Net.room, host = Net.isHost;
+    box.innerHTML = '';
+    for (const o of list) {
+      const b = document.createElement('button');
+      b.className = 'opt' + (r[key] === o.id ? ' on' : '') + (host ? '' : ' ro');
+      b.disabled = !host;
+      b.innerHTML = esc(o.name) + (o.tip ? '<small>' + esc(o.tip) + '</small>' : '');
+      if (host) b.onclick = () => {
+        A.init();
+        if (key === 'mode') {
+          const cap = MODES.find((m) => m.id === o.id).n;
+          if (cap[0] + cap[1] < r.players.length) { A.play('empty'); roomLine('', 'There are too many players in the room for ' + o.id + '.'); return; }
+          r.cap = cap.slice(); r.mode = o.id; Net.fit();
+        } else r[key] = o.id;
+        A.play('ui'); Net.changed();
+      };
+      box.appendChild(b);
+    }
+  }
+  function renderRoom() {
+    const r = Net.room;
+    if (!r) return;
+    const host = Net.isHost, cap = Array.isArray(r.cap) ? r.cap : [3, 3];
+    setText($('roomCode'), String(r.code || ''));
+    roomOpts('roomMode', MODES.map((m) => ({ id: m.id, name: m.id, tip: m.tip })), 'mode');
+    roomOpts('roomMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat(TR.MAPS.map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] }))), 'map');
+    roomOpts('roomBots', [{ id: true, name: 'Fill with bots', tip: 'Bots take the empty places' }, { id: false, name: 'No bots', tip: 'Players only' }], 'bots');
+    roomOpts('roomDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
+    const players = Array.isArray(r.players) ? r.players : [];
+    for (let t = 0; t < 2; t++) {
+      const mine = players.filter((p) => p.team === t);
+      let h = mine.map((p) => '<div class="pl' + (p.pid === Net.pid ? ' you' : '') + '">' + esc(p.name) + (p.pid === Net.pid ? ' (you)' : '') + (p.pid === 1 ? '<i>HOST</i>' : '') + '</div>').join('');
+      for (let i = mine.length; i < Math.min(8, cap[t] | 0); i++) h += r.bots ? '<div class="pl open">Bot<i>BOT</i></div>' : '<div class="pl open">Open place</div>';
+      $(t ? 'roomR' : 'roomB').innerHTML = h;
+    }
+    $('roomInfo').textContent = r.playing ? 'A match is being played right now. You will be in the next one.'
+      : host ? 'Tell your friends the room code ' + r.code + '. They press PLAY ONLINE, type the code and press JOIN. Press START MATCH when everyone is here.'
+        : 'Waiting for ' + ((players.find((p) => p.pid === 1) || {}).name || 'the host') + ' to start the match.';
+    show('roomStart', host); $('roomStart').disabled = !!r.playing;
+    show('roomHostOnly', !host);
+    let top = false; try { top = window.top === window; } catch (e) { /* inside another page */ }
+    show('roomCopy', top && /^https?:$/.test(location.protocol) && !!navigator.clipboard);
+  }
+  // START MATCH (only the player who made the room): work out who plays where, then tell everyone.
+  function roomStart() {
+    const r = Net.room;
+    if (!Net.isHost || !r || r.playing || Net.live) return;
+    A.init();
+    const mode = MODES.find((m) => m.id === r.mode) || MODES[2], def = TR.MAPS.find((m) => m.id === r.map) || TR.pick(TR.MAPS), diff = TR.DIFFS[r.diff] ? r.diff : 'l3';
+    const names = shuffle(BOT_NAMES.filter((n) => !r.players.some((p) => p.name === n))), chars = [];
+    for (let t = 0; t < 2; t++) {
+      const mine = r.players.filter((p) => p.team === t);
+      for (const pl of mine) chars.push({ name: pl.name, team: t, pid: pl.pid, lo: pl.pid === Net.pid ? myLoadout() : Net.loadoutOf(pl.pid) || cleanLoadout({ guns: [0, 0, 0, 0] }) });
+      if (r.bots) for (let i = mine.length; i < mode.n[t]; i++) chars.push({ name: names.pop() || 'Bot', team: t, pid: 0, lo: botLoadout(diff), dm: TR.DIFFS[diff].dmg });
+    }
+    if (!chars.some((c) => c.team === 0) || !chars.some((c) => c.team === 1)) { A.play('empty'); roomLine('', 'Each team needs at least one player. Pick "Fill with bots", or ask a friend to switch team.'); return; }
+    chars.forEach((c, i) => { c.id = i; if (mode.id === '1v7' && c.team === 0) { c.hp = SOLO_HP; c.dm = 1.25; } });
+    Net.begin({ map: def.id, mode: mode.id, diff, chars });
+  }
+  // An online match begins: the same list of players and bots is built on every computer in the room.
+  function netMatch(cfg) {
+    const mode = cfg && MODES.find((m) => m.id === cfg.mode), def = cfg && TR.MAPS.find((m) => m.id === cfg.map), list = cfg && Array.isArray(cfg.chars) ? cfg.chars : [];
+    if (!mode || !def || list.length < 2 || list.length > 16 || list.filter((e) => e && e.pid === Net.pid).length !== 1) { Net.leave(); enterHub(true); modal('PLAY ONLINE', 'The match could not start. Try again.'); return; }
+    A.init(); count('matches');
+    const diff = TR.DIFFS[cfg.diff] || TR.DIFFS.l3, lane = [0, 0];
+    G.mode = mode; G.quick = false;
+    World.load(def); FX.clear();
+    G.chars = []; G.earned = 0;
+    list.forEach((e, i) => {
+      e = e || {};
+      const team = e.team === 1 ? 1 : 0, mine = e.pid === Net.pid;
+      const c = new TR.Char(i, e.pid ? Net.name(e.name, i + 1) : Net.clean(e.name, 12) || 'Bot', team, mine, cleanLoadout(e.lo));
+      c.human = !!e.pid;
+      if (e.hp > 0) c.hpFixed = Math.min(SOLO_HP, +e.hp);
+      c.dmgMul = TR.clamp(+e.dm || 1, 0.1, 3);
+      if (mine) { G.player = c; Bots.init(c, TR.DIFFS.l3, 'attack', 0); }   // (the bot brain on your own player is only used by the ?auto test mode)
+      else if (!e.pid && Net.isHost) Bots.init(c, diff, 'attack', LANES[lane[team]++ % LANES.length] * World.hz * 0.8);
+      else c.puppet = true;
+      G.chars.push(c);
+    });
+    G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
+    $('feed').innerHTML = '';
+    ['menu', 'lobby', 'results', 'pause', 'modal', 'online', 'room', 'loadout'].forEach((s) => show(s, false));
+    show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
+    lock();
+    startRound();
+    if (!TR.debug.auto) openLoadout(true);
+  }
+  Net.ui = {
+    status: onStatus,
+    room() { renderRoom(); if (!Net.live && !$('online').classList.contains('hidden')) { openRoom(); $('roomLog').textContent = ''; roomLine('', Net.isHost ? 'Room ' + Net.code + ' is open.' : 'You joined room ' + Net.code + '.'); } },
+    closed(text) { enterHub(true); modal('ROOM CLOSED', text); },
+    note(text) { roomLine('', text); if (Net.live) feed(esc(text)); },
+    roomSay(name, text) { roomLine(name, text); if ($('room').classList.contains('hidden') === false) A.play('chat', 0.5); },
+    start: netMatch,
+    loadout: cleanLoadout,
+    say(c, text) { say(c, text); },
+    round(n, wins) {
+      if (!G.inMatch) return;
+      G.round = TR.clamp(n | 0, 1, 99); if (Array.isArray(wins)) G.wins = [TR.clamp(wins[0] | 0, 0, WIN_ROUNDS), TR.clamp(wins[1] | 0, 0, WIN_ROUNDS)];
+      startRound();
+    },
+    go() { if (G.inMatch && G.phase === 'countdown') go(); },
+    rend(winner, code, wins) {
+      if (!G.inMatch || !Array.isArray(wins)) return;
+      if (G.phase === 'countdown') G.phase = 'live';
+      endRound(winner === 1 ? 1 : 0, String(code), [TR.clamp(wins[0] | 0, 0, WIN_ROUNDS), TR.clamp(wins[1] | 0, 0, WIN_ROUNDS)]);
+    },
+    // A player left in the middle of a match: on the host's computer a bot takes over their character.
+    gone(c) {
+      if (!c.human) return;
+      c.human = false; feed(nameHtml(c) + ' left the match');
+      if (Net.isHost) { c.puppet = false; c.nb = c.raw = null; Bots.init(c, TR.DIFFS[Net.room && Net.room.diff] || TR.DIFFS.l3, 'attack', 0); }
+    },
+    // The browser tab is hidden, so the screen is not being drawn: keep the match moving for the other players.
+    catchUp() {
+      const t = performance.now();
+      let dt = Math.min(0.25, (t - bgLast) / 1000);
+      bgLast = t;
+      if (!G.inMatch) return;
+      restInput();
+      while (dt > 0.001 && G.inMatch) { const h = Math.min(0.05, dt); update(h); dt -= h; }
+    }
+  };
+  function initOnline() {
+    $('onBack').onclick = () => enterHub();
+    $('onCreate').onclick = () => {
+      A.init(); A.play('ui');
+      const mode = MODES.find((m) => m.id === S().mode && m.id !== '1v7') || MODES[2];
+      Net.create(myName(), { mode: mode.id, cap: mode.n.slice(), map: 'random', diff: TR.DIFFS[S().diff] ? S().diff : 'l3', bots: true });
+      onStatus('Making a room...');
+    };
+    const join = () => {
+      A.init();
+      const code = $('onCode').value.toUpperCase().replace(/[^A-Z]/g, '');
+      if (code.length !== 5) { A.play('empty'); onStatus('Type the 5 letters of the room code your friend gave you.', true); return; }
+      A.play('ui');
+      Net.join(code, myName(), myLoadout());
+      onStatus('Looking for room ' + code + '...');
+    };
+    $('onJoin').onclick = join;
+    $('onCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
+    $('onCode').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); });
+    $('roomLeave').onclick = () => enterHub();
+    $('roomStart').onclick = roomStart;
+    $('roomTeam').onclick = () => { A.init(); A.play('ui'); Net.askSwap(); };
+    $('roomWeapons').onclick = () => openLoadout();
+    $('roomCopy').onclick = () => {
+      const link = location.origin + location.pathname + '?room=' + Net.code;
+      navigator.clipboard.writeText(link).then(() => roomLine('', 'Invite link copied. Send it to your friends.'), () => roomLine('', 'Could not copy the link. Tell your friends the code ' + Net.code + '.'));
+    };
+    const send = () => { const inp = $('roomIn'); Net.roomSay(inp.value); inp.value = ''; inp.focus(); };
+    $('roomSend').onclick = send;
+    $('roomIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+    window.addEventListener('pagehide', () => { if (Net.state !== 'off') Net.leave(); });
+  }
 
   // ---------- boot ----------
   // Sizes: --s scales the HUD, --p the small panels, --pw the match setup, --pl the loadout, --t the touch buttons.
@@ -1246,15 +1485,22 @@
       }
     }
     freeAim(dt);
-    if (G.inMatch) { if (!G.paused) { for (let i = 0; i < TR.debug.speed && G.inMatch; i++) update(dt); if (G.inMatch) hud(dt); } }
+    bgLast = performance.now();
+    // An online match cannot stop for one player: with a menu open the game keeps going and only your controls rest.
+    if (G.inMatch && G.paused && Net.live) restInput();
+    if (G.inMatch) { if (!G.paused || Net.live) { for (let i = 0; i < TR.debug.speed && G.inMatch; i++) update(dt); if (G.inMatch) hud(dt); } }
     else menuCam(dt);
+    if (Net.on) Net.tick();
     draw();
     I.endFrame();
   }
+  let bgLast = 0;
+  function restInput() { I.keys = {}; I.just = {}; I.L = I.R = I.justL = I.justR = false; I.mdx = I.mdy = 0; I.ax = I.az = 0; I.sprint = false; }
 
   // Test helper: advance the game by n ticks without waiting for the screen to refresh.
   TR.debug.step = function (n) {
-    for (let i = 0; i < n && G.inMatch && !G.paused; i++) update(1 / 60);
+    for (let i = 0; i < n && G.inMatch && (!G.paused || Net.live); i++) update(1 / 60);
+    if (Net.on) Net.tick();
     if (G.inMatch) hud(1 / 60);
     draw();
   };
@@ -1279,7 +1525,7 @@
       el.onclick = () => { el.blur(); if (G.inMatch && G.phase === 'hub' && !G.paused) fn(); };
     };
     hubBtn('hubPlay', quickMatch); hubBtn('hubLoadout', () => openLoadout()); hubBtn('hubRange', enterRange);
-    hubBtn('hubCustom', toSetup); hubBtn('hubEmote', () => { const p = G.player; if (p && !p.emote && p.onGround) G.tryEmote(p); });
+    hubBtn('hubCustom', toSetup); hubBtn('hubOnline', toOnline); hubBtn('hubEmote', () => { const p = G.player; if (p && !p.emote && p.onGround) G.tryEmote(p); });
     // spectate bar buttons (the mouse buttons and keys do the same when the mouse is locked)
     [['specPrev', () => specStep(-1)], ['specNext', () => specStep(1)], ['specView', specView], ['specLeave', () => enterHub()]].forEach(([id, fn]) => {
       const el = $(id);
@@ -1296,8 +1542,8 @@
     $('btnPvp').onclick = () => {
       A.init(); A.play('ui');
       const w = S().botWins;
-      if (w < PVP_WINS) modal('PVP LOCKED', 'Win ' + (PVP_WINS - w) + ' more ' + (PVP_WINS - w === 1 ? 'game' : 'games') + ' against bots to unlock PvP.');
-      else modal('PVP UNLOCKED', 'You have unlocked PvP. Online matchmaking is not connected in this build yet, so for now you can keep playing against bots.');
+      if (!pvpOpen()) modal('PVP LOCKED', 'Win ' + (PVP_WINS - w) + ' more ' + (PVP_WINS - w === 1 ? 'game' : 'games') + ' against bots to unlock PvP.');
+      else { show('lobby', false); toOnline(); }
     };
     $('btnOk').onclick = () => show('modal', false);
     $('btnResume').onclick = () => { setPaused(false); lock(); };
@@ -1309,7 +1555,7 @@
     $('btnRange').onclick = enterRange;
     $('btnCode').onclick = redeem;
     $('sens').oninput = (e) => { S().sens = parseFloat(e.target.value) || 1; TR.save.store(); };
-    $('btnAgain').onclick = () => { if (G.quick) quickMatch(); else { makeRoster(); startMatch(); } };
+    $('btnAgain').onclick = () => { if (Net.on) openRoom(); else if (G.quick) quickMatch(); else { makeRoster(); startMatch(); } };
     $('btnLobby').onclick = enterHub;
     $('gl').addEventListener('click', () => { if (G.inMatch && !G.paused && !I.locked) lock(); });
     window.addEventListener('keydown', (e) => {
@@ -1319,12 +1565,16 @@
       if (inHub && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); quickMatch(); return; }
       if (inHub && e.code === 'KeyT') { enterRange(); return; }
       if (inHub && e.code === 'KeyK') { toSetup(); return; }
+      if (inHub && e.code === 'KeyO') { toOnline(); return; }
       if (e.code === 'KeyM') { if ($('loadout').classList.contains('hidden')) openLoadout(); else closeLoadout(); }
       else if (e.code === 'KeyP') { if (G.paused) { setPaused(false); lock(); } else { setPaused(true); unlock(); } }
       else if (e.code === 'Escape' && !document.pointerLockElement && !G.paused) setPaused(true);
     });
-    initChat();
+    initChat(); initOnline();
     enterHub(true); // you spawn in the lobby straight away
+    // an invite link (?room=CODE) opens the online screen with the code already typed in
+    const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+    if (/^[A-Z]{5}$/.test(invite)) { toOnline(true); if (!$('online').classList.contains('hidden')) { $('onCode').value = invite; onStatus('Type a name, then press JOIN to enter your friend\'s room.'); } }
     countOpen();
     requestAnimationFrame(frame);
   }
@@ -1334,7 +1584,7 @@
 // Local testing only: when the game runs from the test server on this computer, load a new build by itself
 // as soon as one is saved, unless a match is being played. Does nothing anywhere else.
 if (location.hostname === 'localhost') setInterval(() => {
-  if (TR.G && TR.G.inMatch && TR.G.phase !== 'hub') return; // the lobby is safe to reload from
+  if ((TR.G && TR.G.inMatch && TR.G.phase !== 'hub') || (TR.Net && TR.Net.state !== 'off')) return; // the lobby is safe to reload from
   fetch('index.html', { cache: 'no-store' }).then((r) => r.text()).then((t) => {
     const m = t.match(/\?v=(\d+)/), el = document.querySelector('script[src*="?v="]');
     if (m && el && !el.src.includes('?v=' + m[1])) location.reload();
