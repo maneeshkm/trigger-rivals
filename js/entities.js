@@ -8,6 +8,9 @@
   TR.TEAM_NAME = ['BLUE', 'RED'];
   TR.BASE_FOV = 1.31; // about 75 degrees
   TR.RESPAWN_TIME = 5;
+  // Are these two rivals? In Free-for-all and Gun Game everybody is; otherwise the other team is.
+  TR.foe = (a, b) => a !== b && (TR.G.ffa || a.team !== b.team);
+  TR.colOf = (c) => c.col || TR.TEAM_COL[c.team];
 
   TR.WEAPONS = {
     rifle: { name: 'Vector AR', slot: 'primary', dmg: 20, rate: 9, mag: 30, reload: 1, spread: 0.014, adsMul: 0.35, auto: true, range: 110, pellets: 1, zoom: 1.3, head: 1.5, kick: 0.012, snd: 'rifle', far: [28, 70], best: 20, kind: 'Assault', tip: 'Steady all-rounder' },
@@ -546,7 +549,7 @@
       const cp = Math.cos(c.pitch), fx = -Math.sin(c.yaw) * cp, fy = Math.sin(c.pitch), fz = -Math.cos(c.yaw) * cp;
       let best = null, bd = d.range;
       for (const e of TR.G.chars) {
-        if (!e.alive || e.team === c.team) continue;
+        if (!e.alive || !TR.foe(c, e)) continue;
         const dx = e.x - c.x, dy = e.y + 1.1 - (c.y + 1.62), dz = e.z - c.z, dist = Math.hypot(dx, dy, dz);
         if (dist >= bd || (dx * fx + dy * fy + dz * fz) / (dist || 1) < 0.72) continue;
         if (!World.clear(c.x, c.y + 1.62, c.z, e.x, e.y + 1.1, e.z)) continue;
@@ -647,7 +650,7 @@
         let t = World.ray(ox, oy, oz, dx, dy, dz, d.range), victim = null, head = false;
         const wallT = t, through = d.pierce ? [] : null; // a piercing beam hits everyone between you and the wall
         for (const e of G.chars) {
-          if (!e.alive || e.team === c.team) continue;
+          if (!e.alive || !TR.foe(c, e)) continue;
           const tb = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.36, e.y, e.z - 0.36, e.x + 0.36, e.y + 1.42, e.z + 0.36);
           const th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.25, e.y + 1.42, e.z - 0.25, e.x + 0.25, e.y + 1.9, e.z + 0.25);
           if (through) { if (Math.min(tb, th) < wallT) through.push([e, th < tb, Math.min(tb, th)]); continue; }
@@ -709,7 +712,7 @@
       const G = TR.G;
       v.hp = 0; v.alive = false; v.respawnT = TR.RESPAWN_TIME; v.deaths++;
       att.kills++; G.teamKills[att.team]++;
-      FX.burst(v.x, v.y + 1, v.z, TR.TEAM_COL[v.team], 9, 5, 0.14);
+      FX.burst(v.x, v.y + 1, v.z, TR.colOf(v), 9, 5, 0.14);
       TR.Phys.breakUp(v, att);
       if (TR.Net.live) TR.Net.died(att, v, head, wid, how);
       G.onKill(att, v, head, wid, how);
@@ -756,7 +759,7 @@
             if (solid(nx, ny, nz)) { boom = true; break; }
             n.x = nx; n.y = ny; n.z = nz;
             if (TR.Phys.at(nx, ny, nz)) boom = true;
-            for (const e of G.chars) if (e.alive && e.team !== n.owner.team && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) boom = true;
+            for (const e of G.chars) if (e.alive && TR.foe(n.owner, e) && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) boom = true;
           }
           n.life -= dt;
           if (n.col) FX.puff(n.x, n.y, n.z, 0, 0, 0, 0.18, 0.2, n.col, 0.5, -0.7);
@@ -776,7 +779,7 @@
           const h1 = flyStep(n, dt / 2), h2 = flyStep(n, dt / 2), hit = h1 || h2;
           let touched = null;
           if (n.touch || n.util === 'impact' || n.util === 'sticky' || n.util === 'fire') {
-            for (const e of G.chars) if (e.alive && e.team !== n.owner.team && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) { touched = e; break; }
+            for (const e of G.chars) if (e.alive && TR.foe(n.owner, e) && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) { touched = e; break; }
           }
           if (hit || touched) {
             if (n.util === 'impact' || n.util === 'fire' || (n.touch && touched)) boom = true;
@@ -791,7 +794,7 @@
         n.fuse -= dt;
         if (n.util === 'mine' && n.stuck) {
           n.armT -= dt;
-          if (n.armT <= 0) for (const e of G.chars) if (e.alive && e.team !== n.owner.team && Math.hypot(e.x - n.x, e.y + 0.6 - n.y, e.z - n.z) < 2.3) { boom = true; break; }
+          if (n.armT <= 0) for (const e of G.chars) if (e.alive && TR.foe(n.owner, e) && Math.hypot(e.x - n.x, e.y + 0.6 - n.y, e.z - n.z) < 2.3) { boom = true; break; }
         }
         if (boom || n.fuse <= 0) this.pop(n, i);
       }
@@ -809,12 +812,12 @@
           z.tick -= dt;
           if (z.tick <= 0) {
             z.tick += 0.25;
-            for (const e of G.chars) if (e.alive && e.team !== z.owner.team && Math.hypot(e.x - z.x, e.z - z.z) < z.r + 0.3 && Math.abs(e.y - z.y) < 2 && World.clear(z.x, z.y + 0.8, z.z, e.x, e.y + 1, e.z)) Combat.damage(e, z.dps * 0.25, z.owner, false, z.wid);
+            for (const e of G.chars) if (e.alive && TR.foe(z.owner, e) && Math.hypot(e.x - z.x, e.z - z.z) < z.r + 0.3 && Math.abs(e.y - z.y) < 2 && World.clear(z.x, z.y + 0.8, z.z, e.x, e.y + 1, e.z)) Combat.damage(e, z.dps * 0.25, z.owner, false, z.wid);
             TR.Phys.burn(z.x, z.y, z.z, z.r, z.dps * 0.25, z.owner);
           }
         } else if (z.type === 'vortex') {
           for (const e of G.chars) {
-            if (!e.alive || e.team === z.owner.team) continue;
+            if (!e.alive || !TR.foe(z.owner, e)) continue;
             const dx = z.x - e.x, dz = z.z - e.z, l = Math.hypot(dx, dz);
             if (l > z.r || l < 0.4 || !World.clear(z.x, z.y, z.z, e.x, e.y + 1, e.z)) continue;
             e.vx += dx / l * 60 * dt; e.vz += dz / l * 60 * dt;
@@ -875,7 +878,7 @@
             // it only blinds you if you are looking at it
             const cp = Math.cos(c.pitch), dot = dist < 0.6 ? 1 : ((n.x - c.x) * -Math.sin(c.yaw) * cp + (n.y - c.y - 1.6) * Math.sin(c.pitch) + (n.z - c.z) * -Math.cos(c.yaw) * cp) / dist;
             if (dot > 0.25) G.flashT = Math.max(G.flashT, 1.6 - dist / n.radius * 0.8);
-          } else if (c.team !== o.team) c.blindT = 3;
+          } else if (TR.foe(o, c)) c.blindT = 3;
         }
         return;
       }
@@ -917,7 +920,7 @@
           c.vx += dx / l * imp; c.vz += dz / l * imp; c.vy = Math.max(c.vy, 0) + Math.min(13, Math.max(0.6, dy / l) * imp);
           c.onGround = false; c.blastT = 1; c.airJumped = false;
           if (G.phase === 'live') c.hp = Math.max(1, c.hp - 22 * f);
-        } else if (c.team !== n.owner.team) {
+        } else if (TR.foe(n.owner, c)) {
           const amt = Math.min(n.dmg, 20) + Math.max(0, n.dmg - 20) * f;
           if (o.slow) c.slowT = o.slow;
           else if (big) { const l = Math.hypot(dx, dz) || 1, imp = 3 + 8 * f; Combat.knock(c, dx / l * imp, 2.5 + 4 * f, dz / l * imp, 0.6); }   // the blast throws them
@@ -1134,7 +1137,7 @@
     },
     // A knocked out player falls apart into blocks that tumble away from the hit, and drops the weapon.
     breakUp(c, att) {
-      const tc = TR.TEAM_COL[c.team], cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), sh = (k) => [tc[0] * k, tc[1] * k, tc[2] * k];
+      const tc = TR.colOf(c), cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), sh = (k) => [tc[0] * k, tc[1] * k, tc[2] * k];
       let kx = c.vx * 0.5, kz = c.vz * 0.5;
       if (att && att !== c) { const dx = c.x - att.x, dz = c.z - att.z, l = Math.hypot(dx, dz) || 1; kx += dx / l * 3.2; kz += dz / l * 3.2; }
       const P = (lx, ly, lz, w, h, d, col, boxes) => {
@@ -1349,12 +1352,12 @@
       const b = c.bot, G = TR.G, side = c.team === 0 ? 1 : -1; // Blue spawns on the -x side, so its rivals live on +x
       let best = null, bd = Infinity;
       for (const e of G.chars) {
-        if (!e.alive || e.team === c.team) continue;
+        if (!e.alive || !TR.foe(c, e)) continue;
         const dist = Math.hypot(e.x - c.x, e.z - c.z);
         if (dist < bd) { bd = dist; best = e; }
       }
       let gx = best ? best.x : side * World.hx * 0.3, gz = best ? best.z : b.laneZ * 0.5;
-      const lim = World.hx - 9;
+      const lim = G.rule && G.rule !== 'ko' ? 1e9 : World.hx - 9;   // (the special modes have no home sides)
       if (gx * side > lim) gx = side * lim;
       if (Nav.blockedAt(gx, gz)) {
         // the spot is inside a wall or a crate: take the nearest open spot around it
@@ -1384,7 +1387,7 @@
         b.scanT = 0.12 + Math.random() * 0.08;
         let best = null, bestScore = Infinity;
         for (const e of G.chars) {
-          if (!e.alive || e.team === c.team) continue;
+          if (!e.alive || !TR.foe(c, e)) continue;
           const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz);
           if (dist > b.diff.see) continue;
           const facing = Math.abs(TR.angDiff(Math.atan2(-dx, -dz), c.yaw));
@@ -1428,8 +1431,9 @@
         const hold = b.role === 'defend' || dist < d.best ? 0.15 : 0.6;
         let ax = wx * hold + sx * 0.75, az = wz * hold + sz * 0.75;
         if (dist < d.best * 0.5) { ax -= dx / dist * 0.5; az -= dz / dist * 0.5; }
+        if (d.melee) { const direct = dist < 4 || !hasWp; ax = direct ? dx / dist : wx; az = direct ? dz / dist : wz; }   // a blade or fists: run straight in
         const l = Math.hypot(ax, az) || 1;
-        wx = ax / l; wz = az / l; sp *= 0.8;
+        wx = ax / l; wz = az / l; sp *= d.melee ? 1 : 0.8;
       }
       c.blastT = (c.blastT || 0) - dt;
       const k = Math.min(1, (c.blastT > 0 ? 1.5 : 10) * dt);   // a shove carries a bot for a moment before its legs take over
@@ -1457,7 +1461,7 @@
       c.pitch += (wantPitch - c.pitch) * Math.min(1, 8 * dt);
       if (t) {
         b.reactT -= dt;
-        if (b.reactT <= 0 && Math.abs(dy) < 0.16 && c.protectT <= 0.2) {
+        if (b.reactT <= 0 && Math.abs(dy) < (d.melee ? 0.6 : 0.16) && c.protectT <= 0.2 && (!d.melee || b.targetDist < d.range + 0.3)) {
           if (d.auto) {
             if (b.burstT > 0) { b.burstT -= dt; Combat.fire(c); }
             else { b.pauseT -= dt; if (b.pauseT <= 0) { b.burstT = TR.rand(0.3, 0.8); b.pauseT = TR.rand(0.2, 0.5) * b.diff.pause; } }

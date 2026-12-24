@@ -9,6 +9,16 @@
     { id: '1v1', n: [1, 1], tip: 'Duel' }, { id: '2v2', n: [2, 2], tip: 'Duos' }, { id: '3v3', n: [3, 3], tip: 'Squads' },
     { id: '4v4', n: [4, 4], tip: 'Big squads' }, { id: '5v5', n: [5, 5], tip: 'Full teams' }, { id: '1v7', n: [1, 7], tip: 'You vs seven' }
   ];
+  // Special modes with their own rules. n = [your side, the other side].
+  const SPECIAL = [
+    { id: 'ffa', name: 'FFA', n: [1, 7], tip: 'Everyone vs everyone', rule: 'ffa' },
+    { id: 'gun', name: 'Gun Game', n: [1, 7], tip: 'New gun every knockout', rule: 'gun' },
+    { id: 'waves', name: 'Zombies', n: [3, 0], tip: 'Survive the waves', rule: 'waves' }
+  ];
+  const ALL_MODES = MODES.concat(SPECIAL), modeName = (m) => (m.rule === 'ffa' ? 'Free-for-all' : m.name || m.id);
+  const FFA_GOAL = 15, FFA_TIME = 300;
+  // Gun Game: every knockout moves you to the next weapon. A knockout with the last one wins.
+  const LADDER = ['rifle', 'smg', 'shotgun', 'burst', 'dmr', 'lmg', 'sniper', 'revolver', 'pistol', 'launcher', 'crossbow', 'katana', 'fists'];
   const BOT_NAMES = ['Pixel', 'Noodle', 'Zap', 'Biscuit', 'Turbo', 'Mango', 'Rocket', 'Waffle', 'Ziggy', 'Comet', 'Pickle', 'Bolt', 'Sprout', 'Echo', 'Nacho', 'Blip', 'Fizz', 'Tango'];
   const WIN_ROUNDS = 5, ROUND_TIME = 100, PVP_WINS = 3; // a match goes to the first team to win 5 rounds
   const LANES = [0, 0.6, -0.6, 0.3, -0.3, 0.8, -0.8];
@@ -45,6 +55,123 @@
     if (code === 'alive') return 'Time up: more of the team still standing';
     if (winner === G.player.team) return teamSize(1 - winner) === 1 ? 'Your rival is knocked out' : 'Every rival is knocked out';
     return teamSize(G.player.team) === 1 ? 'You were knocked out' : 'Your whole team is knocked out';
+  }
+
+
+  // ---------- special modes: Free-for-all, Gun Game and Zombie waves ----------
+  function spotOk(x, z) { return !TR.Nav.blockedAt(x, z) && !World.overlap(x, 0.05, z, 0.6, 1.3) && TR.Nav.path(x, z, World.spawns[0][0].x, World.spawns[0][0].z).length > 0; }
+  // open places all over the map where somebody can come back in
+  function findSpots() {
+    const out = World.spawns[0].concat(World.spawns[1]);
+    for (let i = 0; i < 90 && out.length < 34; i++) {
+      const x = (Math.random() * 2 - 1) * (World.hx - 3), z = (Math.random() * 2 - 1) * (World.hz - 3);
+      if (spotOk(x, z)) out.push({ x, z });
+    }
+    G.spots = out;
+  }
+  // the spot furthest from everybody this character has to worry about (minDist: any spot at least that far will do)
+  function farSpot(c, minDist) {
+    let best = G.spots[0], bs = -1; const ok = [];
+    for (const s of G.spots) {
+      let d = 1e9;
+      for (const e of G.chars) if (e !== c && e.alive && TR.foe(c, e)) d = Math.min(d, Math.hypot(e.x - s.x, e.z - s.z));
+      if (d > bs) { bs = d; best = s; }
+      if (minDist && d >= minDist && d < 1e8) ok.push(s);
+    }
+    return ok.length ? TR.pick(ok) : best;
+  }
+  const byScore = (a, b) => (G.rule === 'gun' ? (b.rung || 0) - (a.rung || 0) : 0) || b.kills - a.kills || a.deaths - b.deaths;
+  const ranked = () => G.chars.filter((c) => !c.zombie).sort(byScore);
+  const place = (n) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+  function giveGun(c) {
+    const id = LADDER[Math.min(c.rung, LADDER.length - 1)];
+    c.loadout = { guns: [id], perk: c.loadout.perk }; c.equip(); c.cur = 0; c.swapT = 0.3;
+    if (c === G.player && c.rung > 0) { A.play('buy'); notice('GUN ' + (c.rung + 1) + ' / ' + LADDER.length, TR.WEAPONS[id].name + (c.rung === LADDER.length - 1 ? ': one more knockout wins!' : '')); }
+  }
+  // Free-for-all and Gun Game end here: somebody reached the goal, or the time ran out.
+  function finish(w, why) {
+    if (G.phase !== 'live') return;
+    G.phase = 'roundEnd'; G.phaseT = 4; G.matchOver = true;
+    const me = w === G.player, pos = ranked().indexOf(G.player) + 1, pay = me ? 50 : pos <= 3 ? 20 : 10;
+    S().money = (S().money || 0) + pay; G.earned += pay; TR.save.store();
+    G.result = { won: me, mvp: -1, title: me ? 'VICTORY' : place(pos) + ' PLACE', score: '<b>' + esc(w.name) + '</b> ' + (me ? 'win ' : 'wins ') + (G.rule === 'gun' ? 'Gun Game' : 'Free-for-all') + (why ? ' <small>(' + why + ')</small>' : '') };
+    toast(me ? 'YOU WIN' : w.name + ' WINS', (me ? '' : 'You came ' + place(pos) + '.  ') + '+' + cash(pay), 4);
+    A.play(me ? 'win' : 'lose');
+  }
+  // --- zombie waves ---
+  const ZOMBIES = {
+    walker: { name: 'Zombie', gun: 'fists', hp: [70, 8], sp: [4.4, 0.12, 6.6], dmg: 0.45, col: [0.33, 0.68, 0.28] },
+    runner: { name: 'Runner', gun: 'fists', hp: [45, 5], sp: [7.2, 0.1, 8.6], dmg: 0.35, col: [0.78, 0.82, 0.22] },
+    spitter: { name: 'Spitter', gun: 'pistol', hp: [60, 6], sp: [4.0, 0, 4.0], dmg: 0.32, col: [0.62, 0.32, 0.85] },
+    brute: { name: 'Brute', gun: 'hammer', hp: [450, 70], sp: [4.0, 0.05, 5.2], dmg: 0.5, col: [0.5, 0.12, 0.12] }
+  };
+  const team0Alive = () => G.chars.filter((c) => c.team === 0 && c.alive).length;
+  const zombiesAlive = () => G.chars.filter((c) => c.zombie && c.alive).length;
+  function startWave(n) {
+    G.wave = n; G.waveBreak = 0; G.spawnT = 1.2;
+    const q = [], total = Math.min(40, 5 + 3 * n);
+    for (let i = 0; i < total; i++) { const r = Math.random(); q.push(n >= 4 && r < 0.15 ? 'spitter' : n >= 3 && r < 0.38 ? 'runner' : 'walker'); }
+    if (n % 5 === 0) for (let i = 0; i < n / 5; i++) q.push('brute');
+    G.waveQ = q;
+    toast('WAVE ' + n, n % 5 === 0 ? 'A Brute is coming!' : q.length + ' zombies', 2.4); A.play('go');
+  }
+  function spawnZombie(kind) {
+    const z = ZOMBIES[kind], n = G.wave, c = new TR.Char(G.nextId++, z.name, 1, false, { guns: [z.gun], perk: '' });
+    c.zombie = kind; c.col = z.col; c.hpFixed = Math.round(z.hp[0] + z.hp[1] * n); c.dmgMul = z.dmg * (1 + n * 0.04);
+    Bots.init(c, { react: 0.2, aim: 0.14, turn: 6, dmg: 1, speed: Math.min(z.sp[2], z.sp[0] + z.sp[1] * n), pause: 1.4, see: 60 }, 'attack', 0);
+    G.chars.push(c);
+    c.spawn(farSpot(c, 15)); c.protectT = 0.4;
+    FX.beam(c.x, c.z, z.col, 0.5);
+  }
+  function waveStep(dt) {
+    // knocked-out zombies are cleared away after a moment
+    if (G.chars.some((c) => c.zombie && !c.alive && c.respawnT < TR.RESPAWN_TIME - 2.5)) G.chars = G.chars.filter((c) => !(c.zombie && !c.alive && c.respawnT < TR.RESPAWN_TIME - 2.5));
+    if (!team0Alive()) {
+      // everybody is down: the run is over
+      G.phase = 'roundEnd'; G.phaseT = 4; G.matchOver = true;
+      const cleared = G.wave - 1, best = Math.max(S().bestWave || 0, cleared), record = cleared > (S().bestWave || 0);
+      S().bestWave = best; TR.save.store();
+      G.result = { won: cleared >= 5, mvp: 0, title: 'WAVE ' + G.wave, score: 'You cleared <b>' + cleared + '</b> ' + (cleared === 1 ? 'wave' : 'waves') + '. ' + (record ? 'New record!' : 'Your best: ' + best) };
+      toast('OVERRUN', 'The zombies got everyone on wave ' + G.wave, 4); A.play('lose');
+      return;
+    }
+    if (!G.wave) { startWave(1); return; }
+    if (G.waveBreak > 0) { G.waveBreak -= dt; if (G.waveBreak <= 0) startWave(G.wave + 1); return; }
+    G.spawnT -= dt;
+    if (G.waveQ.length && G.spawnT <= 0 && zombiesAlive() < 12) { spawnZombie(G.waveQ.shift()); G.spawnT = 0.45; }
+    if (!G.waveQ.length && !zombiesAlive()) {
+      // wave cleared: money, a breather, and everyone who was knocked out comes back
+      const pay = 10 + (G.wave % 5 === 0 ? 20 : 0);
+      S().money = (S().money || 0) + pay; G.earned += pay; TR.Prog.wave();
+      for (const c of G.chars) if (c.team === 0) { if (!c.alive) { c.spawn(TR.pick(World.spawns[0])); FX.beam(c.x, c.z, TR.TEAM_COL[0], 0.6); } else c.hp = c.maxHp; }
+      show('dead', false); show('specBar', false);
+      G.waveBreak = 7;
+      toast('WAVE ' + G.wave + ' CLEARED', '+' + cash(pay) + '.  Everyone is back. Next wave in 7 seconds', 3.5); A.play('win');
+    }
+  }
+  function modeStep(dt) {
+    if (G.rule === 'waves') { waveStep(dt); return; }
+    const top = ranked()[0];
+    if (G.rule === 'ffa' && top.kills >= FFA_GOAL) finish(top, 'first to ' + FFA_GOAL + ' knockouts');
+    else if (G.roundT <= 0) finish(top, 'time up');
+  }
+  function modeHud() {
+    const me = G.player, list = ranked(), top = list[0], pos = list.indexOf(me) + 1, t = Math.max(0, Math.ceil(G.roundT)), clock = ((t / 60) | 0) + ':' + String(t % 60).padStart(2, '0');
+    const mine = $('koMine'), theirs = $('koEnemy');
+    if (G.rule === 'waves') {
+      const left = zombiesAlive() + (G.waveQ ? G.waveQ.length : 0), mates = G.chars.filter((c) => c.team === 0);
+      setText($('topL'), 'WAVE'); setText($('topR'), 'BEST ' + (S().bestWave || 0));
+      setText($('roundLbl'), 'ZOMBIE WAVES'); setText($('timer'), String(G.wave || 1));
+      setText(mine, 'Team alive: ' + team0Alive() + ' / ' + mates.length); setText(theirs, G.waveBreak > 0 ? 'Next wave in ' + Math.ceil(G.waveBreak) : 'Zombies left: ' + left);
+      mine.className = ''; theirs.className = '';
+      return;
+    }
+    const gun = G.rule === 'gun', val = (c) => (gun ? (c.rung || 0) + 1 : c.kills);
+    setText($('topL'), 'YOU ' + val(me)); setText($('topR'), 'TOP ' + val(top));
+    setText($('roundLbl'), gun ? 'GUN GAME  -  ' + LADDER.length + ' GUNS' : 'FREE-FOR-ALL  -  FIRST TO ' + FFA_GOAL); setText($('timer'), clock);
+    setText(mine, 'You: ' + place(pos) + (gun ? '  -  gun ' + val(me) + ' / ' + LADDER.length : '  -  ' + me.kills + ' knockouts'));
+    setText(theirs, top === me ? 'You are in the lead' : 'Leader: ' + top.name + (gun ? '  -  gun ' + val(top) : '  -  ' + top.kills));
+    mine.className = top === me ? 'good' : ''; theirs.className = top === me ? '' : 'warn';
   }
 
   // ---------- messages ----------
@@ -96,6 +223,7 @@
   }
   // A bot says one of its lines a moment later. Bots never talk over each other.
   function botSay(c, kind, delay, force) {
+    if (c && c.zombie) return;   // zombies do not chat
     if (!c || c === G.player || c.dummy || c.human || (Net.live && !Net.isHost) || (!force && G.time < chat.quiet)) return;
     chat.quiet = G.time + 4;
     chat.queue.push({ t: G.time + delay, c, text: pick(SAY[kind]) });
@@ -155,6 +283,8 @@
   }
   G.onKill = function (att, v, head, wid, how) {
     TR.Prog.kill(att, v, head, wid, how);
+    if (G.ffa) v.respawnT = 3;
+    if (G.rule === 'gun' && att !== v && G.phase === 'live') { att.rung = (att.rung || 0) + 1; if (att.rung >= LADDER.length) { att.rung = LADDER.length - 1; finish(att, 'a knockout with every gun'); } else giveGun(att); }
     const mark = how === 'backstab' ? '<i class="fm">BACKSTAB</i>' : how === 'reflect' ? '<i class="fm">REFLECT</i>' : head ? '<i class="fm">HEADSHOT</i>' : '';
     const mine = att === G.player || v === G.player;
     feed(nameHtml(att) + feedIcon(wid) + mark + nameHtml(v), mine);
@@ -199,7 +329,7 @@
   // ---------- match flow ----------
   function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function makeRoster(m) {
-    const mode = (m && m.n ? m : null) || MODES.find((x) => x.id === S().mode) || MODES[2];
+    const mode = (m && m.n ? m : null) || ALL_MODES.find((x) => x.id === S().mode) || MODES[2];
     const names = shuffle(BOT_NAMES.slice());
     G.mode = mode;
     G.roster = { blue: names.splice(0, mode.n[0] - 1), red: names.splice(0, mode.n[1]) };
@@ -244,7 +374,7 @@
   const pvpOpen = () => ALL_FREE || S().botWins >= PVP_WINS;   // online play opens after 3 wins against bots (open for everyone in test mode)
 
   // PLAY on the main menu: a random mode on a random map, straight into the match.
-  function quickMatch() { A.init(); A.play('ui'); startMatch({ mode: TR.pick(MODES), def: TR.pick(TR.MAPS) }); }
+  function quickMatch() { A.init(); A.play('ui'); startMatch({ mode: TR.pick(MODES.concat(SPECIAL[0], SPECIAL[1])), def: TR.pick(TR.MAPS) }); }
   function startMatch(o) {
     A.init(); count('matches');
     o = o && o.mode && o.def ? o : null; // (a click event lands here too when this is a button handler)
@@ -255,6 +385,8 @@
     const def = o ? o.def : TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);
     World.load(def); FX.clear();
     G.chars = []; G.earned = 0;
+    G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
+    if (G.rule !== 'ko') findSpots();
     let id = 0;
     const p = new TR.Char(id++, 'You', 0, true, myLoadout());
     if (mode.id === '1v7') { p.hpFixed = SOLO_HP; p.dmgMul = 1.25; }
@@ -268,6 +400,8 @@
         G.chars.push(c);
       });
     });
+    G.nextId = id;
+    if (G.rule === 'gun') for (const c of G.chars) { c.rung = 0; giveGun(c); }
     G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
     TR.Prog.matchStart();
     $('feed').innerHTML = '';
@@ -275,7 +409,7 @@
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
     startRound();
-    if (!TR.debug.auto) openLoadout(true); // choose your guns in the game before the first round starts
+    if (!TR.debug.auto && G.rule !== 'gun') openLoadout(true); // choose your guns in the game before the first round starts
   }
 
   // The walk-in lobby: run around a small room and step on a pad to be teleported into a match.
@@ -284,6 +418,7 @@
     if (!quiet) { A.init(); A.play('ui'); }
     if (Net.state !== 'off') Net.leave();   // walking back into the lobby or the range leaves an online room
     World.load(def); FX.clear(); TR.Nades.clear();
+    G.rule = 'ko'; G.ffa = false; G.result = null;
     const p = new TR.Char(0, 'You', 0, true, myLoadout());
     G.player = p; G.chars = [p]; G.dnums = []; G.teamKills = [0, 0]; G.teamDmg = [0, 0];
     p.spawn(World.spawns[0][0]); p.protectT = 0;
@@ -297,7 +432,7 @@
     G.onLoadoutPad = false;
   }
   // The lobby is where the game starts. PLAY (or Enter) drops you into a random match; the pads pick a mode.
-  const NPC_SPOTS = [[-4, -2.2], [-1, 2.4], [-7, 1.5], [1.5, -0.5], [-9.5, -3], [7.5, -6.5], [8, 5.5]];
+  const NPC_SPOTS = [[-4, -2.2], [-1, 2.4], [-7, 1.5], [1.5, -0.5], [-9.5, -3], [6.5, -8], [11.5, 4.5]];
   function enterHub(quiet) {
     quiet = quiet === true; // (a click event lands here too when this is a button handler)
     enterRoom(TR.HUB, 'hub', quiet);
@@ -380,18 +515,21 @@
 
   function startRound() {
     FX.clear(); TR.Nades.clear(); TR.Phys.scatter();
-    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = ROUND_TIME; G.phase = 'countdown'; G.lastCount = 4;
+    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = G.ffa ? FFA_TIME : ROUND_TIME; G.phase = 'countdown'; G.lastCount = 4;
     G.phaseT = Net.live && G.round === 1 ? 12.4 : 3.4;   // online, the first round waits a little longer so everyone can pick weapons
     for (let t = 0; t < 2; t++) {
       const pts = World.spawns[t].slice().sort((a, b) => Math.abs(a.z) - Math.abs(b.z));
       G.chars.filter((c) => c.team === t).forEach((c, i) => c.spawn(pts[i % pts.length]));
     }
+    if (G.ffa) for (const c of G.chars) { c.alive = false; } 
+    if (G.ffa) for (const c of G.chars) { c.spawn(farSpot(c)); c.yaw = Math.atan2(c.x, c.z); }   // spread out, facing the middle
     G.player.pitch = 0;
     TR.Prog.roundStart();
     show('dead', false); show('elim', false);
     G.specI = 0; show('specBar', false);
     const goal = G.mode.id === '1v7' && G.player.team === 0 ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
-    toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + (Net.live ? 'You are on the ' + (G.player.team ? 'RED' : 'BLUE') + ' team.  ' : '') + goal, Net.live && G.round === 1 ? 6 : 3.5);
+    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? 'Everyone is your rival. You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
+    else toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + (Net.live ? 'You are on the ' + (G.player.team ? 'RED' : 'BLUE') + ' team.  ' : '') + goal, Net.live && G.round === 1 ? 6 : 3.5);
     if (Net.live) Net.roundStart();
     if (G.round === 1) { chat.queue.length = 0; chat.quiet = 0; $('chatLog').textContent = ''; }
     if (G.round === 1 || Math.random() < 0.3) botSay(anyBot(), 'start', 0.8 + Math.random() * 1.5);
@@ -432,26 +570,26 @@
 
   function scoreTable() {
     let h = '<table class="sb"><tr><th>PLAYER</th><th>KNOCKOUTS</th><th>KNOCKED OUT</th><th>DAMAGE</th></tr>';
-    for (let t = 0; t < 2; t++) {
-      G.chars.filter((c) => c.team === t).sort((a, b) => b.kills - a.kills).forEach((c) => {
-        h += '<tr class="' + (t ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c === G.player ? TR.Prog.badge(TR.Prog.level()) : c.lv ? TR.Prog.badge(c.lv) : '') + (c.isPlayer || c.human ? '' : ' <small style="opacity:.5">BOT</small>') + '</td><td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
+    for (let t = 0; t < (G.ffa ? 1 : 2); t++) {
+      (G.ffa ? ranked() : G.chars.filter((c) => c.team === t && !c.zombie).sort((a, b) => b.kills - a.kills)).forEach((c) => {
+        h += '<tr class="' + (c.team ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c === G.player ? TR.Prog.badge(TR.Prog.level()) : c.lv ? TR.Prog.badge(c.lv) : '') + (c.isPlayer || c.human ? '' : ' <small style="opacity:.5">BOT</small>') + '</td><td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
       });
     }
     return h + '</table>';
   }
 
   function endMatch() {
-    const me = G.player.team, won = G.wins[me] > G.wins[1 - me], before = S().botWins, online = Net.live;
+    const me = G.player.team, res = G.result, won = res ? res.won : G.wins[me] > G.wins[1 - me], before = S().botWins, online = Net.live;
     if (online) { Net.matchEnd(); voiceUi(); }
     G.inMatch = false; G.paused = false; G.phase = '';
     unlock(); show('specBar', false); show('pause', false); show('loadout', false); closeChat(false);
     if (won && !online) { S().botWins = before + 1; TR.save.store(); }   // only wins against bots count towards unlocking PvP
     $('btnAgain').textContent = online ? 'BACK TO ROOM' : 'PLAY AGAIN'; $('btnLobby').textContent = online ? 'LEAVE ROOM' : 'LOBBY';
-    $('resTitle').textContent = won ? 'VICTORY' : 'DEFEAT';
-    $('resTitle').style.color = won ? 'var(--gold)' : 'var(--red)';
-    $('resScore').innerHTML = '<span class="cb">BLUE ' + G.wins[0] + '</span> &ndash; <span class="cr">' + G.wins[1] + ' RED</span>';
+    $('resTitle').textContent = res ? res.title : won ? 'VICTORY' : 'DEFEAT';
+    $('resTitle').style.color = won || G.rule === 'waves' ? 'var(--gold)' : 'var(--red)';
+    $('resScore').innerHTML = res ? res.score : '<span class="cb">BLUE ' + G.wins[0] + '</span> &ndash; <span class="cr">' + G.wins[1] + ' RED</span>';
     $('resTable').innerHTML = scoreTable();
-    $('resExtra').innerHTML = TR.Prog.matchEnd(won, G.wins[0] > G.wins[1] ? 0 : 1);
+    $('resExtra').innerHTML = TR.Prog.matchEnd(won, res ? res.mvp : G.wins[0] > G.wins[1] ? 0 : 1);
     const w = S().botWins;
     $('resUnlock').textContent = online ? 'Online match. BACK TO ROOM lets you play again with the same friends.' : w >= PVP_WINS ? (before < PVP_WINS ? 'PVP UNLOCKED! You beat the bots ' + PVP_WINS + ' times.' : 'PvP is unlocked.') : 'PvP unlock: ' + w + ' / ' + PVP_WINS + ' wins against bots';
     $('resMoney').textContent = 'You earned ' + cash(G.earned) + ' this match. You now have ' + cash(S().money || 0) + '.';
@@ -536,6 +674,11 @@
       if (c.dummy) c.respawnT = Math.min(c.respawnT, 1.5);
       c.respawnT -= dt;
       if (c.dummy && c.respawnT <= 0) { c.spawn(c.dummy); c.protectT = 0; FX.beam(c.x, c.z, TR.TEAM_COL[1], 0.4); }
+      else if (G.ffa && G.phase === 'live' && c.respawnT <= 0) {
+        // Free-for-all and Gun Game: you come back somewhere far from the others
+        c.spawn(farSpot(c, 14)); c.yaw = Math.atan2(c.x, c.z); FX.beam(c.x, c.z, TR.colOf(c), 0.5);
+        if (c === G.player) { show('dead', false); G.flashT = 0.3; A.play('tp'); }
+      }
       return;
     }
     c.protectT -= dt; c.tpCd -= dt; c.fireT -= dt; c.swapT -= dt; c.slowT -= dt; c.blindT -= dt;
@@ -584,8 +727,8 @@
       G.roundT -= dt;
       for (const c of G.chars) updateChar(c, dt);
       if (!Net.live || Net.isHost) {   // online, the host decides when a round is over
-        checkKnockouts();
-        if (G.phase === 'live' && G.roundT <= 0) timeUp();
+        if (G.rule !== 'ko') modeStep(dt);
+        else { checkKnockouts(); if (G.phase === 'live' && G.roundT <= 0) timeUp(); }
       }
       if (!p.alive) {
         // out for the rest of the round: after a moment you watch a teammate (click to switch)
@@ -597,10 +740,10 @@
           if (I.just.KeyV) specView();
           if (I.just.KeyL) { enterHub(); return; }
           setText($('specName').firstChild, G.spec.name);
-          setText($('specName').lastChild, 'Watching  -  ' + Math.round(G.spec.hp) + ' HP  -  you are out until the round ends');
+          setText($('specName').lastChild, 'Watching  -  ' + Math.round(G.spec.hp) + ' HP  -  you are out until the ' + (G.rule === 'waves' ? 'wave is cleared' : 'round ends'));
         }
         show('dead', !watching); show('specBar', !!watching);
-        setText($('deadTxt'), 'by ' + (p.lastAttacker ? p.lastAttacker.name : '?') + '  -  out until the round ends');
+        setText($('deadTxt'), 'by ' + (p.lastAttacker ? p.lastAttacker.name : '?') + (G.ffa ? '  -  back in ' + Math.max(1, Math.ceil(p.respawnT)) : G.rule === 'waves' ? '  -  out until the wave is cleared' : '  -  out until the round ends'));
       }
     } else if (G.phase === 'hub' || G.phase === 'range') {
       updateHub(dt);
@@ -707,7 +850,7 @@
   // with the scope at the eye, one hand on the grip and the other under the barrel.
   const MARKSMAN = { sniper: 1, heavysniper: 1, scout: 1, dmr: 1, railgun: 1 };
   function drawChar(c) {
-    const tc = TR.TEAM_COL[c.team], e = c.protectT > 0 ? 0.5 : 0;
+    const tc = TR.colOf(c), e = c.protectT > 0 ? 0.5 : 0;
     // emote pose: turn, hop, leg swing and where each arm points (PI = straight up)
     const em = c.emote, t = em ? em.t : 0;
     let turn = 0, hop = 0, sw = Math.sin(c.walkPhase) * 0.75 * c.walkAmt, armL = Math.PI / 2 + c.pitch, armR = armL;
@@ -929,6 +1072,9 @@
     const p = G.player, w = p.wep;
     const hub = G.phase === 'hub' || G.phase === 'range';
     if (hub) { hudBody(dt, p, w); if (G.phase === 'range') rangeHud(); return; }
+    $('top').classList.toggle('alt', G.rule !== 'ko');
+    if (G.rule !== 'ko') { modeHud(); hudBody(dt, p, w); minimap(); return; }
+    setText($('topL'), 'BLUE'); setText($('topR'), 'RED');
     pips($('pipsB'), G.wins[0], WIN_ROUNDS); pips($('pipsR'), G.wins[1], WIN_ROUNDS);
     setText($('roundLbl'), 'ROUND ' + G.round + '  -  FIRST TO ' + WIN_ROUNDS);
     const t = Math.max(0, Math.ceil(G.roundT));
@@ -986,7 +1132,7 @@
     for (const c of G.chars) {
       if (c === G.player || !c.alive) continue;
       const dist = Math.hypot(c.x - cam.x, c.z - cam.z);
-      if (c.team !== G.player.team && (dist > 55 || !World.clear(cam.x, cam.y, cam.z, c.x, c.y + 1.5, c.z))) continue;
+      if (TR.foe(G.player, c) && (dist > 55 || !World.clear(cam.x, cam.y, cam.z, c.x, c.y + 1.5, c.z))) continue;
       R.project(c.x, c.y + 2.15, c.z, pr);
       if (!pr.ok) continue;
       let el = tagPool[n];
@@ -1021,7 +1167,7 @@
       if (!pr.ok) { el.style.display = 'none'; return; }
       const locked = g.pvp && !pvpOpen();
       el.style.display = ''; el.style.color = 'rgb(' + g.col.map((v) => (v * 255) | 0).join(',') + ')';
-      setText(el.firstChild, g.loadout ? 'LOADOUT' : g.range ? 'RANGE' : g.exit ? 'LOBBY' : g.pvp ? (locked ? 'PVP (locked)' : 'PLAY ONLINE') : g.mode);
+      setText(el.firstChild, g.loadout ? 'LOADOUT' : g.range ? 'RANGE' : g.exit ? 'LOBBY' : g.pvp ? (locked ? 'PVP (locked)' : 'PLAY ONLINE') : g.label || g.mode);
       setText(el.lastChild, g.pvp ? (locked ? S().botWins + ' / ' + PVP_WINS + ' bot wins' : 'Rooms with friends') : g.tip);
       el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%)';
     });
@@ -1036,8 +1182,8 @@
     for (const p of World.pads) { g.fillStyle = 'rgb(' + p.col.map((v) => (v * 255) | 0).join(',') + ')'; g.fillRect(X(p.x) - 3, Z(p.z) - 3, 6, 6); }
     for (const c of G.chars) {
       if (!c.alive || c === G.player) continue;
-      if (c.team !== G.player.team && c.fireT < -1.5) continue; // enemies only show up briefly after shooting
-      g.fillStyle = c.team === 0 ? '#8fbcff' : '#ff7a70';
+      if (TR.foe(G.player, c) && c.fireT < -1.5 && !c.zombie) continue; // enemies only show up briefly after shooting (zombies always show)
+      g.fillStyle = c.zombie ? '#7ddc6a' : c.team === 0 ? '#8fbcff' : '#ff7a70';
       g.beginPath(); g.arc(X(c.x), Z(c.z), 3, 0, 6.3); g.fill();
     }
     const p = G.player;
@@ -1106,6 +1252,7 @@
     if (!keepMsg) loMsg(ALL_FREE ? 'Test mode: every weapon is free. Emotes cost money: you get ' + cash(WIN_MONEY) + ' for every round you win.' : 'Click a weapon to use it. Weapons with a price are bought with the money you win.');
   }
   function openLoadout(atStart) {
+    if (G.rule === 'gun' && G.inMatch && G.phase !== 'hub' && G.phase !== 'range') { notice('GUN GAME', 'This mode picks your weapons: every knockout gives you the next one'); return; }
     $('loTitle').textContent = atStart === true ? 'CHOOSE YOUR LOADOUT' : 'LOADOUT & SHOP';
     $('btnLoDone').textContent = atStart === true ? 'START' : 'DONE';
     I.keys = {}; I.L = I.R = false;
@@ -1139,7 +1286,7 @@
     }
   }
   function renderLobby() {
-    options('optMode', MODES.map((m) => ({ id: m.id, name: m.id, tip: m.tip })), 'mode', makeRoster);
+    options('optMode', ALL_MODES.map((m) => ({ id: m.id, name: m.name || m.id, tip: m.tip })), 'mode', makeRoster);
     options('optMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat(TR.MAPS.map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] }))), 'map');
     if (!TR.DIFFS[S().diff]) S().diff = S().diff === 'easy' ? 'l2' : 'l3'; // saves from before bot levels
     options('optDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
@@ -1309,6 +1456,7 @@
     ['menu', 'lobby', 'results', 'pause', 'modal', 'online', 'room', 'loadout'].forEach((s) => show(s, false));
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
+    G.rule = 'ko'; G.ffa = false; G.result = null;
     TR.Prog.matchStart();
     startRound();
     voiceUi();

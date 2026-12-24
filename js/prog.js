@@ -16,7 +16,7 @@
     return { lv, into: xp, need: need(lv) };
   }
   function rankOf(lv) { let r = RANKS[0]; for (const k of RANKS) if (lv >= k[0]) r = k; return { name: r[1], col: r[2] }; }
-  const XP = { ko: 15, head: 10, round: 25, play: 40, win: 80, ace: 40, clutch: 30, mvp: 50, wave: 20 };
+  const XP = { zombie: 4, ko: 15, head: 10, round: 25, play: 40, win: 80, ace: 40, clutch: 30, mvp: 50, wave: 20 };
 
   // ---------- daily missions ----------
   // Three new ones every day. The same day always gives the same three.
@@ -117,21 +117,23 @@
       if (head) att.heads = (att.heads || 0) + 1;
       const first = !G.firstKo; G.firstKo = true;
       if (att !== G.player) {
-        if (STREAK[att.streak] && G.ui) G.ui.feed(G.ui.nameHtml(att) + ' is ' + STREAK[att.streak] + ' <i class="fm">' + att.streak + ' IN A ROW</i>', false);
+        if (STREAK[att.streak] && G.ui && !att.zombie) G.ui.feed(G.ui.nameHtml(att) + ' is ' + STREAK[att.streak] + ' <i class="fm">' + att.streak + ' IN A ROW</i>', false);
         return;
       }
       const W = TR.WEAPONS[wid] || {};
-      addXp(XP.ko + (head ? XP.head : 0));
+      addXp(v.zombie ? XP.zombie : XP.ko + (head ? XP.head : 0));
       bump('ko', 1); if (head) bump('head', 1);
       if (W.melee) bump('melee', 1);
       if (W.slot === 'secondary') bump('side', 1);
       if (W.slot === 'grenade' || W.proj) bump('boom', 1);
       if (att.multi === 2) bump('multi', 1);
       bump('streak', att.streak);
-      if (att.multi >= 2) callout(MULTI[Math.min(5, att.multi)], '', '', 'streak');
+      if (v.zombie) { if (att.kills % 10 === 0) callout(att.kills + ' ZOMBIES', 'Keep going', '', 'streak'); }
+      else if (att.multi >= 2) callout(MULTI[Math.min(5, att.multi)], '', '', 'streak');
       else if (STREAK[att.streak]) callout(STREAK[att.streak], att.streak + ' knockouts in a row', '', 'streak');
       else if (first && G.chars.length > 2) callout('FIRST KNOCKOUT', '', '', 'streak');
     },
+    wave() { addXp(XP.wave); flush(); },
     damage(amt) { if (counts() && amt > 0) bump('dmg', amt); },
 
     // the round is over: won is from your side

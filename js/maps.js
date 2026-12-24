@@ -462,6 +462,9 @@
       { mode: '4v4', tip: 'Big squads', x: 5.5, z: 1.5, col: [0.5, 0.3, 1.0] },
       { mode: '5v5', tip: 'Full teams', x: 4.5, z: 4.5, col: [0.95, 0.25, 0.7] },
       { mode: '1v7', tip: 'You vs seven', x: 2.5, z: 7.5, col: [1.0, 0.45, 0.1] },
+      { mode: 'ffa', label: 'FFA', tip: 'Everyone vs everyone', x: 8.6, z: -5.6, col: [1.0, 0.35, 0.3] },
+      { mode: 'gun', label: 'GUN GAME', tip: 'New gun every knockout', x: 8.6, z: 6.4, col: [0.2, 0.85, 0.9] },
+      { mode: 'waves', label: 'ZOMBIES', tip: 'Survive the waves', x: -3.5, z: 7.6, col: [0.35, 0.8, 0.3] },
       { pvp: true, tip: 'Player vs player', x: 10.5, z: 0.5, col: [0.95, 0.7, 0.05] },
       { loadout: true, tip: 'Pick your weapons', x: -8.5, z: -6.5, col: [0.25, 0.25, 0.35] },
       { range: true, tip: 'Target practice', x: -8.5, z: 6.5, col: [0.9, 0.15, 0.2] }
