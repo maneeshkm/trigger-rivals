@@ -702,12 +702,20 @@
         let t = World.ray(ox, oy, oz, dx, dy, dz, d.range), victim = null, head = false;
         const wallT = t, through = d.pierce ? [] : null; // a piercing beam hits everyone between you and the wall
         for (const e of G.chars) {
-          if (!e.alive || !TR.foe(c, e)) continue;
+          if (!e.alive || e.veh || !TR.foe(c, e)) continue;
           const tb = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.36, e.y, e.z - 0.36, e.x + 0.36, e.y + 1.42, e.z + 0.36);
           const th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.25, e.y + 1.42, e.z - 0.25, e.x + 0.25, e.y + 1.9, e.z + 0.25);
           if (through) { if (Math.min(tb, th) < wallT) through.push([e, th < tb, Math.min(tb, th)]); continue; }
           if (tb < t) { t = tb; victim = e; head = false; }
           if (th < t) { t = th; victim = e; head = true; }
+        }
+        // a vehicle in the way takes the bullet
+        const vh = TR.Veh.list.length ? TR.Veh.ray(ox, oy, oz, dx, dy, dz, through ? wallT : t, null) : null;
+        if (vh) {
+          const vt = TR.Veh.hitT;
+          if (!through) { t = vt; victim = null; }
+          TR.Veh.hurt(vh, d.dmg * (d.flame ? 0.5 : 1), c, w.id);
+          if (!d.flame) FX.burst(ox + dx * vt, oy + dy * vt, oz + dz * vt, [1, 0.85, 0.4], 3, 4, 0.07);
         }
         // loose things stop a bullet too, and the bullet shoves them
         const prop = TR.Phys.ray(ox, oy, oz, dx, dy, dz, through ? wallT : t);
@@ -749,7 +757,7 @@
     // wid = the weapon that did it (for the knockout feed); how = 'backstab' or 'reflect' for the special ones
     damage(v, amt, att, head, wid, how) {
       const G = TR.G;
-      if (!v.alive || v.protectT > 0 || (G.phase !== 'live' && G.phase !== 'range')) return;
+      if (!v.alive || v.protectT > 0 || v.veh || (G.phase !== 'live' && G.phase !== 'range')) return;   // (inside a vehicle, the vehicle takes the hits)
       if (TR.Net.live && !TR.Net.dmg(v, amt, att, head, wid, how)) return;   // online: every hit counts once, on one computer
       amt *= att.dmgMul;
       v.hp -= amt; v.lastHitT = G.time; v.lastAttacker = att;
@@ -810,7 +818,7 @@
             const nx = n.x + n.vx * h, ny = n.y + n.vy * h, nz = n.z + n.vz * h;
             if (solid(nx, ny, nz)) { boom = true; break; }
             n.x = nx; n.y = ny; n.z = nz;
-            if (TR.Phys.at(nx, ny, nz)) boom = true;
+            if (TR.Phys.at(nx, ny, nz) || TR.Veh.at(nx, ny, nz, n.veh)) boom = true;
             for (const e of G.chars) if (e.alive && TR.foe(n.owner, e) && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) boom = true;
           }
           n.life -= dt;
@@ -960,8 +968,9 @@
       A.play(o.snd || 'boom', TR.clamp(1.1 - Math.hypot(n.x - ear.x, n.z - ear.z) / 50, 0, 1) * (big ? 1 : 0.4));
       if (n.y < 0.7 && big) FX.mark(n.x, 0.014, n.z, R * 0.5, 0.02, R * 0.5, o.slow ? [0.75, 0.9, 1] : [0.13, 0.12, 0.12], 22);
       if (o.toss !== false) TR.Phys.blast(n.x, n.y, n.z, R, n.dmg, n.owner);
+      if (!o.slow) TR.Veh.blast(n, R);
       for (const c of G.chars) {
-        if (!c.alive) continue;
+        if (!c.alive || c.veh) continue;
         const dx = c.x - n.x, dy = c.y + 0.9 - n.y, dz = c.z - n.z, dist = Math.hypot(dx, dy, dz);
         if (dist >= R || !World.clear(n.x, n.y + 0.25, n.z, c.x, c.y + 1.0, c.z)) continue;
         const f = 1 - dist / R;
@@ -1415,11 +1424,19 @@
         if (dist < bd) { bd = dist; best = e; }
       }
       let gx = best ? best.x : side * World.hx * 0.3, gz = best ? best.z : b.laneZ * 0.5;
+      if (World.big) {
+        // a very big map: head for a free vehicle if one is close, and never plan a walk of more than 45 m in one go
+        const v = TR.Veh.lure(c);
+        if (v) { gx = v.x; gz = v.z; }
+        else if (!best) { gx = 0; gz = 0; }
+        const far = Math.hypot(gx - c.x, gz - c.z);
+        if (far > 45) { gx = c.x + (gx - c.x) * 45 / far; gz = c.z + (gz - c.z) * 45 / far; }
+      }
       const lim = G.rule && G.rule !== 'ko' ? 1e9 : World.hx - 9;   // (the special modes have no home sides)
       if (gx * side > lim) gx = side * lim;
       if (Nav.blockedAt(gx, gz)) {
         // the spot is inside a wall or a crate: take the nearest open spot around it
-        search: for (let r = 1.5; r <= 6; r += 1.5) for (let a = 0; a < 8; a++) {
+        search: for (let r = 1.5; r <= (World.big ? 30 : 6); r += 1.5) for (let a = 0; a < 8; a++) {
           const px = gx + Math.cos(a * 0.785) * r, pz = gz + Math.sin(a * 0.785) * r;
           if (Math.abs(px) < World.hx - 1 && Math.abs(pz) < World.hz - 1 && px * side <= lim && !Nav.blockedAt(px, pz)) { gx = px; gz = pz; break search; }
         }
@@ -1463,7 +1480,7 @@
       b.repathT -= dt;
       if (b.repathT <= 0) {
         this.think(c);
-        b.path = Nav.path(c.x, c.z, b.gx, b.gz, b.laneZ);
+        b.path = Nav.path(c.x, c.z, b.gx, b.gz, World.big ? undefined : b.laneZ);
         b.pi = 0; b.repathT = 0.55 + Math.random() * 0.35;
         this.skipAhead(c);
       }

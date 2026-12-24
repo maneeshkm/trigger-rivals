@@ -11,12 +11,12 @@
   ];
   // Special modes with their own rules. n = [your side, the other side].
   const SPECIAL = [
-    { id: 'ffa', name: 'FFA', n: [1, 7], tip: 'Everyone vs everyone', rule: 'ffa' },
+    { id: 'ffa', name: 'FFA', n: [1, 11], tip: 'Huge maps with vehicles', rule: 'ffa' },
     { id: 'gun', name: 'Gun Game', n: [1, 7], tip: 'New gun every knockout', rule: 'gun' },
     { id: 'waves', name: 'Zombies', n: [3, 0], tip: 'Survive the waves', rule: 'waves' }
   ];
   const ALL_MODES = MODES.concat(SPECIAL), modeName = (m) => (m.rule === 'ffa' ? 'Free-for-all' : m.name || m.id);
-  const FFA_GOAL = 15, FFA_TIME = 300;
+  const FFA_GOAL = 15, FFA_TIME = 300, BIG_TIME = 480;   // (a match on a very big map gets more time)
   // Gun Game: every knockout moves you to the next weapon. A knockout with the last one wins.
   const LADDER = ['rifle', 'smg', 'shotgun', 'burst', 'dmr', 'lmg', 'sniper', 'revolver', 'pistol', 'launcher', 'crossbow', 'katana', 'fists'];
   const BOT_NAMES = ['Pixel', 'Noodle', 'Zap', 'Biscuit', 'Turbo', 'Mango', 'Rocket', 'Waffle', 'Ziggy', 'Comet', 'Pickle', 'Bolt', 'Sprout', 'Echo', 'Nacho', 'Blip', 'Fizz', 'Tango'];
@@ -62,6 +62,16 @@
   function spotOk(x, z) { return !TR.Nav.blockedAt(x, z) && !World.overlap(x, 0.05, z, 0.6, 1.3) && TR.Nav.path(x, z, World.spawns[0][0].x, World.spawns[0][0].z).length > 0; }
   // open places all over the map where somebody can come back in
   function findSpots() {
+    if (World.big) {
+      // a very big map: open places all over it, well apart from each other
+      const far = [];
+      for (let i = 0; i < 900 && far.length < 70; i++) {
+        const x = (Math.random() * 2 - 1) * (World.hx - 8), z = (Math.random() * 2 - 1) * (World.hz - 8);
+        if (TR.Nav.blockedAt(x, z) || World.overlap(x, 0.05, z, 1.2, 1.6) || far.some((q) => Math.hypot(q.x - x, q.z - z) < 22)) continue;
+        far.push({ x, z });
+      }
+      G.spots = far; return;
+    }
     const out = World.spawns[0].concat(World.spawns[1]);
     for (let i = 0; i < 90 && out.length < 34; i++) {
       const x = (Math.random() * 2 - 1) * (World.hx - 3), z = (Math.random() * 2 - 1) * (World.hz - 3);
@@ -77,6 +87,11 @@
       for (const e of G.chars) if (e !== c && e.alive && TR.foe(c, e)) d = Math.min(d, Math.hypot(e.x - s.x, e.z - s.z));
       if (d > bs) { bs = d; best = s; }
       if (minDist && d >= minDist && d < 1e8) ok.push(s);
+    }
+    if (World.big) {
+      // on a very big map nobody comes back miles from the action: 30 to 110 m from the nearest rival
+      const near = G.spots.filter((s) => { let d = 1e9; for (const e of G.chars) if (e !== c && e.alive) d = Math.min(d, Math.hypot(e.x - s.x, e.z - s.z)); return d > 30 && d < 110; });
+      if (near.length) return TR.pick(near);
     }
     return ok.length ? TR.pick(ok) : best;
   }
@@ -278,6 +293,7 @@
   // Knockout feed (top right): who, the weapon they used, and who they got.
   const feedIcons = {};
   function feedIcon(wid) {
+    if (TR.VEH_WEP[wid]) return '<i class="fm">' + TR.VEH_WEP[wid] + '</i>';
     if (!wid || !TR.GUNS[wid]) return '&#9656;';
     return '<img class="fi" alt="" title="' + TR.WEAPONS[wid].name + '" src="' + (feedIcons[wid] || (feedIcons[wid] = TR.gunIcon(wid, 132, 44, true))) + '">';
   }
@@ -390,6 +406,8 @@
 
   // PLAY on the main menu: a random mode on a random map, straight into the match.
   function quickMatch() { A.init(); A.play('ui'); startMatch({ mode: TR.pick(MODES.concat(SPECIAL[0], SPECIAL[1])), def: TR.pick(TR.MAPS) }); }
+  // Free-for-all is played on the very big maps (the ones with vehicles); S().bigmap picks one, or a surprise
+  const bigDef = () => TR.BIGMAPS.find((m) => m.id === S().bigmap) || TR.pick(TR.BIGMAPS);
   function startMatch(o) {
     A.init(); count('matches');
     o = o && o.mode && o.def ? o : null; // (a click event lands here too when this is a button handler)
@@ -397,7 +415,7 @@
     G.quick = !!o;
     if (o) makeRoster(o.mode); else if (!G.roster) makeRoster();
     const mode = G.mode, diff = TR.DIFFS[S().diff] || TR.DIFFS.l3;
-    const def = o ? o.def : TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);
+    const def = mode.rule === 'ffa' ? (o ? TR.pick(TR.BIGMAPS) : bigDef()) : o ? o.def : TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);
     World.load(def); FX.clear();
     G.chars = []; G.earned = 0;
     G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
@@ -420,7 +438,7 @@
     G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
     TR.Prog.matchStart();
     $('feed').innerHTML = '';
-    ['menu', 'lobby', 'results', 'pause', 'modal', 'online', 'room'].forEach((s) => show(s, false));
+    ['menu', 'lobby', 'results', 'pause', 'modal', 'online', 'room', 'tutCard'].forEach((s) => show(s, false));
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
     startRound();
@@ -518,7 +536,7 @@
     for (const g of gates) {
       if (g.loadout || Math.hypot(p.x - g.x, p.z - g.z) > 0.85) continue;
       if (g.mode) {
-        S().mode = g.mode; TR.save.store(); makeRoster();
+        S().mode = g.mode; S().bigmap = 'random'; TR.save.store(); makeRoster();
         A.play('tp'); startMatch(); G.flashT = 0.4;
         return;
       }
@@ -534,20 +552,25 @@
 
   function startRound() {
     FX.clear(); TR.Nades.clear(); TR.Phys.scatter();
-    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = G.ffa ? FFA_TIME : ROUND_TIME; G.phase = 'countdown'; G.lastCount = 4;
+    TR.Veh.reset();
+    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = G.ffa ? (World.big ? BIG_TIME : FFA_TIME) : ROUND_TIME; G.phase = 'countdown'; G.lastCount = 4;
     G.phaseT = Net.live && G.round === 1 ? 12.4 : 3.4;   // online, the first round waits a little longer so everyone can pick weapons
     for (let t = 0; t < 2; t++) {
       const pts = World.spawns[t].slice().sort((a, b) => Math.abs(a.z) - Math.abs(b.z));
       G.chars.filter((c) => c.team === t).forEach((c, i) => c.spawn(pts[i % pts.length]));
     }
     if (G.ffa) for (const c of G.chars) { c.alive = false; } 
-    if (G.ffa) for (const c of G.chars) { c.spawn(farSpot(c)); c.yaw = Math.atan2(c.x, c.z); }   // spread out, facing the middle
+    if (G.ffa) for (const c of G.chars) {
+      // spread out, facing the middle (on a very big map you start beside the vehicles in town)
+      const home = c === G.player && World.def.start;
+      c.spawn(home || farSpot(c)); c.yaw = home ? 0 : Math.atan2(c.x, c.z);
+    }
     G.player.pitch = 0;
     TR.Prog.roundStart();
     show('dead', false); show('elim', false);
     G.specI = 0; show('specBar', false);
     const goal = G.mode.id === '1v7' && G.player.team === 0 ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
-    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? 'Everyone is your rival. You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
+    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
     else toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + (Net.live ? 'You are on the ' + (G.player.team ? 'RED' : 'BLUE') + ' team.  ' : '') + goal, Net.live && G.round === 1 ? 6 : 3.5);
     if (Net.live) Net.roundStart();
     if (G.round === 1) { chat.queue.length = 0; chat.quiet = 0; $('chatLog').textContent = ''; }
@@ -715,6 +738,7 @@
     }
     if (c.hp < c.maxHp && G.time - c.lastHitT > (c.loadout.perk === 'medic' ? 3 : 6)) c.hp = Math.min(c.maxHp, c.hp + 14 * dt);
     if (c.dummy) { dummyStep(c); return; }
+    if (c.veh) { TR.Veh.ride(c, dt); return; }   // at the wheel: the vehicle moves you
     if (c.npc) npcStep(c, dt);
     else if (c.isPlayer && (!TR.debug.auto || G.phase === 'hub' || G.phase === 'range')) TR.Player.update(c, dt); else Bots.update(c, dt);
     World.move(c, dt);
@@ -749,6 +773,7 @@
     } else if (G.phase === 'live') {
       G.roundT -= dt;
       for (const c of G.chars) updateChar(c, dt);
+      TR.Veh.update(dt);
       if (!Net.live || Net.isHost) {   // online, the host decides when a round is over
         if (G.rule !== 'ko') modeStep(dt);
         else { checkKnockouts(); if (G.phase === 'live' && G.roundT <= 0) timeUp(); }
@@ -777,7 +802,9 @@
     FX.update(dt); TR.Nades.update(dt); TR.Phys.update(dt); chatStep();
     // camera
     const cam = G.cam, d = p.wep ? p.wep.def : null;
-    if (p.alive && p.emote) {
+    if (World.big) { R.shadowC = R.shadowC || [0, 0]; R.shadowC[0] = Math.round(cam.x / 16) * 16; R.shadowC[1] = Math.round(cam.z / 16) * 16; }
+    if (p.alive && p.veh) TR.Veh.camera(cam, p, dt);
+    else if (p.alive && p.emote) {
       // while you emote the camera steps out in front of you
       const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), dist = Math.max(0.9, Math.min(3.6, World.ray(p.x, p.y + 1.6, p.z, fx, 0, fz, 4) - 0.35));
       cam.x = p.x + fx * dist; cam.y = p.y + 1.75; cam.z = p.z + fz * dist; cam.yaw = p.yaw + Math.PI; cam.pitch = -0.12;
@@ -1134,9 +1161,10 @@
   function draw() {
     R.begin();
     drawPads(); drawWeather();
-    for (const c of G.chars) { if (c.alive && !(c === G.player && G.inMatch && !c.emote)) drawChar(c); }
+    for (const c of G.chars) { if (c.alive && !c.veh && !(c === G.player && G.inMatch && !c.emote)) drawChar(c); }
+    TR.Veh.draw();
     TR.Phys.draw(); FX.draw();
-    if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote) drawViewmodel(); }
+    if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh) drawViewmodel(); }
     R.render(G.cam, World.def.env);
   }
 
@@ -1160,6 +1188,7 @@
   }
   function hud(dt) {
     const p = G.player, w = p.wep;
+    TR.Veh.hud();
     const hub = G.phase === 'hub' || G.phase === 'range';
     if (hub) { hudBody(dt, p, w); if (G.phase === 'range') rangeHud(); return; }
     $('top').classList.toggle('alt', G.rule !== 'ko');
@@ -1270,8 +1299,14 @@
     const g = cv.getContext('2d'), s = W / (hx * 2), X = (x) => (x + hx) * s, Z = (z) => (z + hz) * s;
     g.clearRect(0, 0, W, H); g.drawImage(World.mini, 0, 0, W, H);
     for (const p of World.pads) { g.fillStyle = 'rgb(' + p.col.map((v) => (v * 255) | 0).join(',') + ')'; g.fillRect(X(p.x) - 3, Z(p.z) - 3, 6, 6); }
+    // vehicles: a white square is free, a coloured one has somebody in it (aircraft are diamonds)
+    for (const v of TR.Veh.list) {
+      if (!v.alive) continue;
+      g.fillStyle = !v.driver ? 'rgba(255,255,255,.85)' : v.driver === G.player ? '#ffd23f' : '#ff7a70';
+      if (v.T.air) { g.save(); g.translate(X(v.x), Z(v.z)); g.rotate(0.785); g.fillRect(-2.5, -2.5, 5, 5); g.restore(); } else g.fillRect(X(v.x) - 2, Z(v.z) - 2, 4, 4);
+    }
     for (const c of G.chars) {
-      if (!c.alive || c === G.player) continue;
+      if (!c.alive || c === G.player || c.veh) continue;
       if (TR.foe(G.player, c) && c.fireT < -1.5 && !c.zombie) continue; // enemies only show up briefly after shooting (zombies always show)
       g.fillStyle = c.zombie ? '#7ddc6a' : c.team === 0 ? '#8fbcff' : '#ff7a70';
       g.beginPath(); g.arc(X(c.x), Z(c.z), 3, 0, 6.3); g.fill();
@@ -1425,7 +1460,10 @@
   }
   function renderLobby() {
     options('optMode', ALL_MODES.map((m) => ({ id: m.id, name: m.name || m.id, tip: m.tip })), 'mode', makeRoster);
-    options('optMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat(TR.MAPS.map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] }))), 'map');
+    // Free-for-all has its own list: the very big maps
+    const big = S().mode === 'ffa';
+    if (big && !S().bigmap) S().bigmap = 'random';
+    options('optMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat((big ? TR.BIGMAPS : TR.MAPS).map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] }))), big ? 'bigmap' : 'map');
     if (!TR.DIFFS[S().diff]) S().diff = S().diff === 'easy' ? 'l2' : 'l3'; // saves from before bot levels
     options('optDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
     myLoadout();
@@ -1701,7 +1739,8 @@
   // ---------- settings: graphics, sound and keys ----------
   const BINDS = [['fwd', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
     ['jump', 'Jump', 'Space'], ['sprint', 'Sprint', 'ShiftLeft'], ['slide', 'Slide', 'KeyC'], ['aim', 'Aim / blade move', 'KeyE'],
-    ['reload', 'Reload', 'KeyR'], ['emote', 'Emote', 'KeyB'], ['weapons', 'Weapons', 'KeyM'], ['chat', 'Chat', 'KeyY'], ['mic', 'Voice mic', 'KeyN'], ['pause', 'Pause', 'KeyP']];
+    ['reload', 'Reload', 'KeyR'], ['emote', 'Emote', 'KeyB'], ['weapons', 'Weapons', 'KeyM'], ['chat', 'Chat', 'KeyY'], ['mic', 'Voice mic', 'KeyN'], ['pause', 'Pause', 'KeyP'], ['use', 'Get in / out of a vehicle', 'KeyF']];
+  G.K = (a) => K(a);
   // keys the game needs for other things
   const NO_BIND = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyT', 'KeyK', 'KeyO', 'KeyL', 'KeyV', 'Slash', 'MetaLeft', 'MetaRight', 'ContextMenu'];
   const KEY_NAMES = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
@@ -1712,7 +1751,7 @@
   const moveKeys = () => { const l = ['fwd', 'left', 'back', 'right'].map(K); return l.every((x) => x.length === 1) ? l.join('') : l.join(' '); };
   function keyHelp() {
     return [moveKeys() + ' move', 'Mouse look', K('aim') + ' aim or blade move', 'Click shoot', K('reload') + ' reload', '1-4 swap weapon', K('jump') + ' jump', K('slide') + ' slide',
-      K('sprint') + ' sprint', K('emote') + ' emote', K('weapons') + ' weapons', K('chat') + ' chat', K('pause') + ' pause'].join(' \u00b7 ');
+      K('sprint') + ' sprint', K('use') + ' vehicle', K('emote') + ' emote', K('weapons') + ' weapons', K('chat') + ' chat', K('pause') + ' pause'].join(' \u00b7 ');
   }
   // Turn the chosen keys into the table the keyboard reader uses, and show them in the hints.
   function applyKeys() {

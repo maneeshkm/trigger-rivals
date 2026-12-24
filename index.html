@@ -120,6 +120,17 @@ body.touch #hubSettings{display:none}
 .tile .sw{position:absolute;left:22%;right:22%;top:6px;height:20px;border-radius:6px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.22),0 0 0 2px rgba(0,0,0,.35)} .tile.locked .sw{opacity:.6}
 #loTabB .tile{height:64px} #loTabB .tile b{bottom:8px} #loTabB #loWSkin .tile{height:74px} #loTabB #loWSkin .tile b{bottom:15px} #loTabB #loWSkin .tile img{height:34px}
 #hud.hub:not(.range) #ammo{display:none}
+#hud.driving #ammo,#hud.driving #reloadBar{display:none}
+#vehTip{position:absolute;top:66%;left:50%;transform:translateX(-50%);zoom:var(--s);background:rgba(10,14,26,.8);border-radius:12px;padding:8px 16px;font-size:18px;font-weight:800;text-align:center;white-space:nowrap}
+#vehTip kbd{font:inherit;font-weight:900;background:#ffd23f;color:#141a2e;border-radius:6px;padding:1px 9px;margin-right:6px}
+#vehTip span{display:block;font-size:12px;font-weight:600;opacity:.75;margin-top:2px}
+#vehHud{position:absolute;right:16px;bottom:16px;zoom:var(--s);background:rgba(10,14,26,.72);border-radius:14px;padding:10px 16px;width:330px;text-align:right}
+#vehHud .vr{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;font-weight:900;letter-spacing:.5px;text-transform:uppercase}
+#vehHud .vb{height:12px;border-radius:6px;background:rgba(255,255,255,.16);margin:6px 0;overflow:hidden} #vehHud .vb i{display:block;height:100%;border-radius:6px;background:#7ddc6a}
+#vehHud span{display:block;font-size:12px;font-weight:700;opacity:.85} #vehHud #vehHelp{font-weight:600;opacity:.65;margin-top:2px}
+#tDrive{display:none;width:calc(var(--t)*60px);height:calc(var(--t)*60px);right:calc(var(--t)*206px + env(safe-area-inset-right));bottom:calc(var(--t)*22px);background:rgba(255,210,63,.55);color:#141a2e;font-size:calc(var(--t)*11px)}
+body.vehOn #tDrive{display:flex}
+body.touch #vehTip{top:30%} body.touch #vehHud{right:auto;left:50%;transform:translateX(-50%);bottom:calc(var(--t)*48px / var(--s));padding:6px 14px;width:300px;text-align:center} body.touch #vehHud #vehHelp{font-size:10px} #hud.driving #tSlots,#hud.driving #tReload{display:none}
 #top.alt .pips{display:none} #top.alt .t{min-width:96px;text-align:center}
 /* ---------- levels, missions, call-outs, MVP ---------- */
 .lvb{display:inline-block;font-style:normal;font-size:11px;font-weight:900;letter-spacing:.5px;color:#10131f;border-radius:6px;padding:2px 6px;margin-left:7px;vertical-align:middle;white-space:nowrap}
@@ -354,6 +365,8 @@ body.touch .opt{padding:12px 8px}
   <div id="toast"><div id="toastMain"></div><div id="toastSub"></div></div>
   <div id="count" class="hidden"></div>
   <div id="elim" class="hidden"></div>
+  <div id="vehTip" class="hidden"></div>
+  <div id="vehHud" class="hidden"><div class="vr"><b id="vehName"></b><b id="vehHp"></b></div><div class="vb"><i id="vehBar"></i></div><span id="vehInfo"></span><span id="vehHelp"></span></div>
   <div id="callout" class="hidden"></div>
   <div id="progCard"></div>
   <div id="cross"><i></i><i></i><i></i><i></i><i></i></div>
@@ -390,6 +403,7 @@ body.touch .opt{padding:12px 8px}
     <button class="tb" id="tJump" data-k="Space">JUMP</button>
     <button class="tb" id="tReload" data-k="KeyR">RELOAD</button>
     <button class="tb" id="tSlide" data-k="KeyC">SLIDE</button>
+    <button class="tb" id="tDrive" data-k="KeyF">DRIVE</button>
     <div id="tSlots"></div>
     <div id="tTop"><button class="tb s" id="tGuns">WEAPONS</button><button class="tb s" id="tPause">PAUSE</button><button class="tb s" id="tEmote" data-k="KeyB">EMOTE</button><button class="tb s" id="tScore" data-k="Tab">SCORES</button><button class="tb s" id="tChat">CHAT</button></div>
   </div>
@@ -547,12 +561,13 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798100018"></script>
-<script src="js/render.js?v=1798100018"></script>
-<script src="js/maps.js?v=1798100018"></script>
-<script src="js/entities.js?v=1798100018"></script>
-<script src="js/net.js?v=1798100018"></script>
-<script src="js/prog.js?v=1798100018"></script>
-<script src="js/game.js?v=1798100018"></script>
+<script src="js/core.js?v=1798100024"></script>
+<script src="js/render.js?v=1798100024"></script>
+<script src="js/maps.js?v=1798100024"></script>
+<script src="js/entities.js?v=1798100024"></script>
+<script src="js/net.js?v=1798100024"></script>
+<script src="js/prog.js?v=1798100024"></script>
+<script src="js/veh.js?v=1798100024"></script>
+<script src="js/game.js?v=1798100024"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
   const TR = window.TR, M = TR.M;
   const STRIDE = 21; // 16 matrix + 4 colour (rgb + glow) + 1 alpha
   const MAX_OP = 6000, MAX_BL = 3000, MAX_VM = 200;
-  const R = TR.R = { ok: false, width: 1, height: 1, WEAPON_ROWS: 210, shadows: true, low: false, soft: false, shadowR: 48, shadowSize: 2048 };   // low: lighter drawing for phones; shadowR: how wide the shadows reach // WEAPON_ROWS: how many chunky pixels tall the weapon layer is
+  const R = TR.R = { ok: false, width: 1, height: 1, WEAPON_ROWS: 210, shadows: true, low: false, soft: false, shadowR: 48, shadowSize: 2048, shadowC: null, near: 0.08, far: 320 };   // low: lighter drawing for phones; shadowR: how wide the shadows reach // WEAPON_ROWS: how many chunky pixels tall the weapon layer is
 
   let gl, canvas, prog, U, skyProg, SU, cubeVBO, skyVAO;
   const stat = { vao: null, buf: null, n: 0 };
@@ -167,7 +167,9 @@ void main(){}`;
     shadowTarget(R.low ? 1024 : R.shadowSize);
     if (!shOk) return false;
     const s = env.sun, sl = Math.hypot(s[0], s[1], s[2]) || 1, sx = s[0] / sl, sy = s[1] / sl, sz = s[2] / sl, r = R.shadowR, far = 120;
-    M.view(lightV, sx * far, 3 + sy * far, sz * far, Math.atan2(sx, sz), -Math.asin(sy));
+    // (on a very big map the shadow picture follows the camera: shadowC is its middle)
+    const cx = R.shadowC ? R.shadowC[0] : 0, cz = R.shadowC ? R.shadowC[1] : 0;
+    M.view(lightV, cx + sx * far, 3 + sy * far, cz + sz * far, Math.atan2(sx, sz), -Math.asin(sy));
     const n = far - r - 30, f = far + r + 6;
     lightP.fill(0); lightP[0] = 1 / r; lightP[5] = 1 / r; lightP[10] = -2 / (f - n); lightP[14] = -(f + n) / (f - n); lightP[15] = 1;
     M.mul(lightVP, lightP, lightV);
@@ -177,7 +179,7 @@ void main(){}`;
     gl.useProgram(shProg);
     gl.uniformMatrix4fv(ShU.uVP, false, lightVP);
     // the map never moves, so its shadows are drawn once and kept; each frame starts from that copy
-    const key = statVer + '|' + shSize + '|' + r + '|' + sx.toFixed(4) + '|' + sy.toFixed(4) + '|' + sz.toFixed(4);
+    const key = statVer + '|' + shSize + '|' + r + '|' + cx + '|' + cz + '|' + sx.toFixed(4) + '|' + sy.toFixed(4) + '|' + sz.toFixed(4);
     if (key !== shKey) {
       shKey = key;
       gl.bindFramebuffer(gl.FRAMEBUFFER, shBaseFbo);
@@ -357,7 +359,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     upload(dynOp, op, opN); upload(dynBl, bl, blN); upload(dynVm, vm, vmN);
     const lit = shadowPass(env);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    M.perspective(proj, cam.fov, aspect, 0.08, 320);
+    M.perspective(proj, cam.fov, aspect, R.near, R.far);
     M.view(view, cam.x, cam.y, cam.z, cam.yaw, cam.pitch);
     M.mul(vp, proj, view);
     M.perspective(vmProj, 1.05, aspect, 0.02, 10);

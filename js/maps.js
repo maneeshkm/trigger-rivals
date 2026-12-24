@@ -437,6 +437,273 @@
     }
   ];
 
+
+  // ---------- the very big maps (Free-for-all only) ----------
+  // A town in the middle, two airfields with runways, army camps, farms, hills and ponds, with vehicles parked all over.
+  // Like every map they are point-symmetric: whatever is built on one half is mirrored on the other.
+  function bigBuild(b, def, T) {
+    const hx = def.hx, hz = def.hz, fx = T.flip || 1, keep = [], veh = def.vehicles = [];
+    const S = (x, z, sx, sz, h, c, y) => b.sym(x * fx, z, sx, sz, h, c, { y: y || 0, flat: true });   // solid
+    const D = (x, z, sx, sz, h, c, y, e) => nsym(b, x * fx, z, sx, sz, h, c, y, e);                      // decoration
+    const hold = (x, z, sx, sz) => keep.push([x * fx - sx / 2, z - sz / 2, x * fx + sx / 2, z + sz / 2]);  // ground that stays clear of trees and rocks
+    const taken = (x, z, m) => {
+      for (const k of keep) if ((x > k[0] - m && x < k[2] + m && z > k[1] - m && z < k[3] + m) || (-x > k[0] - m && -x < k[2] + m && -z > k[1] - m && -z < k[3] + m)) return true;
+      return false;
+    };
+    const park = (type, x, z, yaw) => { veh.push({ type, x: x * fx, z, yaw: yaw * fx }, { type, x: -x * fx, z: -z, yaw: yaw * fx + Math.PI }); hold(x, z, 10, 10); };
+    const white = [0.93, 0.93, 0.9], grey = [0.5, 0.52, 0.56], dark = [0.2, 0.21, 0.24], yellow = [0.95, 0.8, 0.2];
+
+    // ---- roads: one east-west, one north-south, crossing in the town ----
+    nb(b, 0, 0, 2 * hx, 7, 0.05, T.road); nb(b, 0, 0, 7, 2 * hz, 0.052, T.road);
+    for (let x = -hx + 6; x < hx; x += 9) if (Math.abs(x) > 6) nb(b, x, 0, 3.4, 0.24, 0.09, T.line);
+    for (let z = -hz + 6; z < hz; z += 9) if (Math.abs(z) > 6) nb(b, 0, z, 0.24, 3.4, 0.09, T.line);
+    keep.push([-hx, -5.5, hx, 5.5], [-5.5, -hz, 5.5, hz]);
+    for (let x = 60; x < hx - 10; x += 34) { D(x, 5.2, 0.22, 0.22, 5, dark, 0); D(x, 4.4, 0.3, 1.8, 0.14, dark, 5); D(x, 3.7, 0.5, 0.5, 0.14, [1, 0.95, 0.75], 4.88, 1); }
+
+    // ---- houses ----
+    function house(x, z, sx, sz, h, wc, rc, steps) {
+      S(x, z, sx, sz, h, wc);
+      D(x, z, sx + 0.5, sz + 0.5, 0.3, rc, h); D(x, z, sx - 1.4, sz - 1.4, 0.45, dk(rc, 0.85), h + 0.3);
+      D(x, z, sx + 0.12, sz + 0.12, 0.5, dk(wc, 0.72), 0);
+      const floors = Math.max(1, Math.floor((h - 0.6) / 3.1));
+      for (let f = 0; f < floors; f++) {
+        const y = 1.3 + f * 3.1;
+        for (let u = -sx / 2 + 1.6; u <= sx / 2 - 1.5; u += 2.7) for (const q of [-1, 1]) {
+          if (f === 0 && q === 1 && Math.abs(u) < 1.4) continue;   // (the door is here)
+          D(x + u, z + q * (sz / 2 + 0.03), 1.1, 0.07, 1.3, T.glass, y, 0.3); D(x + u, z + q * (sz / 2 + 0.05), 1.3, 0.07, 0.12, dk(wc, 0.6), y - 0.14);
+        }
+        for (let u = -sz / 2 + 1.6; u <= sz / 2 - 1.5; u += 2.7) for (const q of [-1, 1]) D(x + q * (sx / 2 + 0.03), z + u, 0.07, 1.1, 1.3, T.glass, y, 0.3);
+      }
+      D(x, z + sz / 2 + 0.04, 1.3, 0.09, 2.2, T.door, 0); D(x, z + sz / 2 + 0.55, 2.6, 1.1, 0.12, dk(rc, 0.9), 2.5);
+      D(x + sx * 0.24, z - sz * 0.2, 1.5, 1.5, 1.0, grey, h + 0.3); D(x - sx * 0.25, z + sz * 0.15, 0.7, 0.7, 1.6, dk(wc, 0.7), h + 0.3);
+      if (steps) {
+        // outside steps up to the roof
+        const n = Math.round(h / 0.5);
+        for (let i = 0; i < n; i++) S(x - sx / 2 - 0.75, z - sz / 2 + 0.4 + i * 0.62, 1.5, 0.62, (i + 1) * 0.5, [0.6, 0.6, 0.62]);
+      }
+    }
+    const heights = [4, 10.5, 7.5, 4.5, 13.5, 7.5, 4, 16.5];
+    let li = 0;
+    for (const x of [-39, -17]) for (const z of [-30, -13, 13, 30]) {
+      const i = li++;
+      hold(x, z, 17, 14);
+      if (i === 1) {
+        // the motor pool: you start the match beside it
+        D(x, z, 15, 11, 0.07, T.tarmac); for (const u of [-5, 0, 5]) D(x + u, z, 0.2, 9, 0.1, yellow);
+        park('buggy', x - 2.5, z, 0); park('jeep', x + 2.6, z, 0);
+        S(x - 7.6, z - 3, 0.9, 4.2, 1.0, T.sand); S(x + 7.6, z + 2.5, 0.9, 4.2, 1.0, T.sand);
+        D(x - 6.6, z + 4.6, 0.2, 0.2, 3.4, dark, 0); D(x - 6.6, z + 4.6, 1.8, 0.1, 0.9, yellow, 2.5, 0.3);
+        continue;
+      }
+      if (i === 6) {
+        // the park: a fountain with benches
+        D(x, z, 15, 12, 0.07, T.park); S(x, z, 4.2, 4.2, 0.55, [0.72, 0.72, 0.75]); D(x, z, 3.4, 3.4, 0.1, T.water, 0.5, 0.25); S(x, z, 0.9, 0.9, 2.6, [0.78, 0.78, 0.8]); D(x, z, 1.6, 1.6, 0.2, [0.78, 0.78, 0.8], 2.6);
+        for (const q of [-1, 1]) { D(x + q * 5.2, z, 0.6, 2, 0.5, [0.5, 0.36, 0.22], 0); D(x, z + q * 4.6, 2, 0.6, 0.5, [0.5, 0.36, 0.22], 0); }
+        continue;
+      }
+      const sx = 9 + Math.floor(b.rnd() * 5), sz = 8 + Math.floor(b.rnd() * 3), h = heights[(i + T.seed) % heights.length];
+      house(x, z, sx, sz, h, T.walls[(i + T.seed) % T.walls.length], T.roofs[i % T.roofs.length], h <= 4.5);
+    }
+    def.start = { x: -39 * fx, z: -2.5 };
+    // barricades and crates in the streets
+    S(-28, -21.5, 3.6, 0.9, 1.0, T.sand); S(-28, 21.5, 3.6, 0.9, 1.0, T.sand); S(-50, 21, 0.9, 3.6, 1.0, T.sand);
+    crate(b, -27.5 * fx, 6.5, 1.5, 1.5, 1.5, [0.72, 0.55, 0.35]); crate(b, -9 * fx, -21.5, 1.6, 1.6, 1.3, [0.72, 0.55, 0.35]); crate(b, -28 * fx, -38, 2, 2, 1.6, [0.6, 0.5, 0.3]);
+    // a fuel station on the road out of town
+    {
+      const x = -86, z = 12;
+      hold(x, z, 22, 16); D(x, z, 20, 13, 0.07, T.tarmac);
+      for (const u of [-6, 6]) for (const q of [-3, 3]) S(x + u, z + q, 0.45, 0.45, 4.2, white);
+      S(x, z, 14.5, 8.5, 0.5, [0.9, 0.3, 0.25], 4.2); D(x, z, 14.7, 8.7, 0.16, white, 4.36);
+      for (const u of [-3, 3]) { S(x + u, z, 0.9, 1.4, 1.5, [0.85, 0.85, 0.88]); D(x + u, z, 0.95, 0.6, 0.4, [0.2, 0.9, 0.5], 1.0, 0.5); }
+      house(x, z + 12, 9, 6, 4, T.walls[1], T.roofs[0], false); hold(x, z + 12, 11, 8);
+      park('jeep', x + 9, z + 1, Math.PI / 2);
+    }
+
+    // ---- the airfield: a runway with two jets, hangars, a tower and a helicopter ----
+    {
+      const rx = -185, z0 = -150, z1 = 46, zm = (z0 + z1) / 2, len = z1 - z0;
+      D(rx, zm, 18, len, 0.06, T.tarmac); hold(rx, zm, 24, len + 8);
+      for (let z = z0 + 14; z < z1 - 14; z += 10) D(rx, z, 0.45, 5, 0.1, white);
+      for (let k = -3; k <= 3; k++) { D(rx + k * 2.3, z1 - 6, 1.1, 6, 0.1, white); D(rx + k * 2.3, z0 + 6, 1.1, 6, 0.1, white); }
+      for (let z = z0 + 4; z <= z1 - 2; z += 12) for (const q of [-1, 1]) D(rx + q * 9.5, z, 0.3, 0.3, 0.3, [1, 0.9, 0.45], 0, 1);
+      park('jet', rx - 4.6, z1 - 12, 0); park('jet', rx + 4.6, z1 - 12, 0);
+      D(-163, 6, 26, 76, 0.06, dk(T.tarmac, 1.12)); hold(-163, 6, 28, 78);
+      for (const hz0 of [-14, 14]) {
+        // a hangar, open towards the runway
+        const x = -158;
+        S(x + 7, hz0, 1, 17, 6.6, T.metal); S(x, hz0 - 8, 14, 1, 6.6, T.metal); S(x, hz0 + 8, 14, 1, 6.6, T.metal);
+        S(x, hz0, 15.5, 17.6, 0.6, dk(T.metal, 0.8), 6.6); D(x, hz0, 12, 14, 0.4, dk(T.metal, 0.9), 7.2);
+        for (const u of [-5, 0, 5]) { D(x + u, hz0, 0.3, 16, 0.3, dk(T.metal, 0.6), 6.3); D(x + u, hz0, 0.5, 0.5, 0.1, [1, 1, 0.85], 6.18, 1); }
+        D(x - 7.4, hz0, 0.4, 16, 0.6, yellow, 6.0); D(x, hz0, 13, 15, 0.07, [0.36, 0.38, 0.42]);
+        crate(b, (x + 4) * fx, hz0 - 5, 1.6, 1.6, 1.4, [0.42, 0.5, 0.3]); crate(b, (x + 4.6) * fx, hz0 + 5.4, 1.3, 1.3, 1.1, [0.72, 0.55, 0.35]);
+      }
+      // control tower
+      S(-164, 36, 5, 5, 13, [0.82, 0.82, 0.8]); S(-164, 36, 7.4, 7.4, 2.8, [0.3, 0.34, 0.4], 13); D(-164, 36, 7.5, 7.5, 1.3, T.glass, 13.9, 0.35);
+      D(-164, 36, 8, 8, 0.3, white, 15.8); D(-164, 36, 0.2, 0.2, 5, dark, 16.1); D(-164, 36, 0.4, 0.4, 0.4, [1, 0.2, 0.2], 21, 1);
+      for (let y = 2; y < 12; y += 3) D(-164, 38.53, 1.2, 0.07, 1.2, T.glass, y, 0.3);
+      // helipad
+      D(-152, -36, 11, 11, 0.07, dark); D(-152, -36, 9.6, 9.6, 0.1, [0.32, 0.33, 0.36]);
+      for (const q of [-1, 1]) D(-152 + q * 1.6, -36, 0.6, 4.6, 0.12, white); D(-152, -36, 3.2, 0.6, 0.12, white);
+      park('heli', -152, -36, Math.PI / 2);
+      // fuel tanks and a parked jeep
+      for (const z of [-58, -68]) { S(-166, z, 8, 4.4, 3.6, white); D(-166, z, 8.2, 1, 3.7, [0.85, 0.3, 0.25], 0); D(-166, z, 1, 1, 0.6, grey, 3.6); }
+      hold(-166, -63, 12, 18);
+      park('jeep', -154, 30, Math.PI / 2);
+      D(-173, -20, 0.2, 0.2, 5, dark, 0); D(-172.2, -20, 1.6, 0.5, 0.5, [1, 0.5, 0.15], 4.4);   // windsock
+    }
+
+    // ---- the army camp: tents inside a ring of sandbags, with a tank, a jeep and a helicopter ----
+    {
+      const cx = -112, cz = 104;
+      D(cx, cz, 66, 56, 0.06, T.dirt); hold(cx, cz, 72, 62);
+      for (let u = -28; u <= 28; u += 7) { if (Math.abs(u) < 6) continue; S(cx + u, cz - 27.5, 6, 1.2, 1.5, T.sand); S(cx + u, cz + 27.5, 6, 1.2, 1.5, T.sand); D(cx + u, cz - 27.5, 6.1, 1.3, 0.12, dk(T.sand, 0.8), 0.7); D(cx + u, cz + 27.5, 6.1, 1.3, 0.12, dk(T.sand, 0.8), 0.7); }
+      for (let u = -21; u <= 21; u += 7) { if (Math.abs(u) < 6) continue; S(cx - 32.5, cz + u, 1.2, 6, 1.5, T.sand); S(cx + 32.5, cz + u, 1.2, 6, 1.5, T.sand); }
+      for (const [tx, tz] of [[-22, -16], [-10, -16], [2, -16], [-22, 15], [-10, 15]]) {
+        const x = cx + tx, z = cz + tz;
+        S(x, z, 6, 4.4, 2.0, T.canvas); D(x, z, 6.2, 2.8, 0.7, dk(T.canvas, 0.9), 2.0); D(x, z, 6.3, 1.0, 0.4, dk(T.canvas, 0.8), 2.7); D(x - 3.03, z, 0.07, 1.3, 1.7, dk(T.canvas, 0.5), 0);
+      }
+      for (const [tx, tz] of [[-28, -23], [28, 23]]) {
+        // a watchtower
+        const x = cx + tx, z = cz + tz;
+        for (const u of [-1.6, 1.6]) for (const q of [-1.6, 1.6]) S(x + u, z + q, 0.4, 0.4, 5, [0.45, 0.33, 0.2]);
+        S(x, z, 4.2, 4.2, 0.4, [0.5, 0.38, 0.24], 5); D(x, z, 4.6, 4.6, 0.3, dk(T.canvas, 0.75), 7.6);
+        for (const u of [-1.9, 1.9]) { D(x + u, z, 0.14, 4, 0.9, [0.45, 0.33, 0.2], 5.4); D(x, z + u, 4, 0.14, 0.9, [0.45, 0.33, 0.2], 5.4); }
+        for (const u of [-1.9, 1.9]) for (const q of [-1.9, 1.9]) D(x + u, z + q, 0.18, 0.18, 2.4, [0.45, 0.33, 0.2], 5.4);
+      }
+      D(cx + 19, cz - 17, 11, 11, 0.09, dark); D(cx + 19, cz - 17, 9.6, 9.6, 0.12, [0.32, 0.33, 0.36]);
+      for (const q of [-1, 1]) D(cx + 19 + q * 1.6, cz - 17, 0.6, 4.6, 0.14, white); D(cx + 19, cz - 17, 3.2, 0.6, 0.14, white);
+      park('heli', cx + 19, cz - 17, 0); park('tank', cx + 20, cz + 14, Math.PI / 2); park('jeep', cx + 6, cz + 2, Math.PI / 2);
+      // radar, flag and ammo crates
+      S(cx - 4, cz + 2, 3, 3, 2.2, [0.36, 0.42, 0.3]); D(cx - 4, cz + 2, 0.4, 0.4, 2, grey, 2.2); D(cx - 4, cz + 2, 3.6, 0.5, 2.4, [0.8, 0.82, 0.85], 4.0); D(cx - 4, cz + 2.4, 2.6, 0.3, 1.6, [0.7, 0.72, 0.75], 4.4);
+      D(cx - 28, cz + 2, 0.2, 0.2, 8, dark, 0); D(cx - 26.9, cz + 2, 2.0, 0.08, 1.2, T.flag, 6.6, 0.2);
+      crate(b, (cx - 16) * fx, cz + 2, 1.6, 1.6, 1.3, [0.42, 0.5, 0.3]); crate(b, (cx - 14) * fx, cz + 3.4, 1.2, 1.2, 1.0, [0.42, 0.5, 0.3]); crate(b, (cx + 6) * fx, cz + 20, 2, 2, 1.6, [0.72, 0.55, 0.35]);
+    }
+
+    // ---- the farm: a barn, silos, fields and a windmill ----
+    {
+      const cx = -76, cz = -100;
+      hold(cx, cz, 70, 58);
+      S(cx - 14, cz - 8, 14, 10, 6.6, T.barn); D(cx - 14, cz - 8, 14.6, 7, 1.2, dk(T.barn, 0.6), 6.6); D(cx - 14, cz - 8, 14.7, 3.4, 1.0, dk(T.barn, 0.5), 7.8);
+      D(cx - 14, cz - 2.96, 3.6, 0.08, 4, white, 0); D(cx - 14, cz - 2.9, 3.0, 0.08, 3.4, dk(T.barn, 0.8), 0.2); D(cx - 14, cz - 2.94, 1.4, 0.07, 1.2, white, 4.8);
+      for (const u of [0, 6]) { S(cx - 1 + u, cz - 14, 4.4, 4.4, 11, [0.82, 0.84, 0.86]); D(cx - 1 + u, cz - 14, 3.6, 3.6, 0.8, [0.6, 0.62, 0.66], 11); D(cx - 1 + u, cz - 14, 2.2, 2.2, 0.6, [0.5, 0.52, 0.56], 11.8); D(cx - 1 + u, cz - 14, 4.5, 4.5, 0.3, [0.6, 0.62, 0.66], 5.4); }
+      for (let k = 0; k < 7; k++) D(cx + 16, cz - 20 + k * 3.4, 26, 2.2, 0.08, k % 2 ? T.crop : dk(T.dirt, 0.85));
+      for (let k = 0; k < 6; k++) S(cx - 2 + (k % 3) * 2.6, cz + 12 + Math.floor(k / 3) * 2.2, 1.9, 1.4, 1.3, [0.86, 0.74, 0.36]);
+      for (let u = -14; u <= 14; u += 2) { D(cx + 16 + u, cz + 5.6, 0.16, 0.16, 1.1, [0.5, 0.36, 0.22], 0); D(cx + 16 + u, cz - 23.4, 0.16, 0.16, 1.1, [0.5, 0.36, 0.22], 0); }
+      D(cx + 16, cz + 5.6, 28.4, 0.1, 0.12, [0.5, 0.36, 0.22], 0.8); D(cx + 16, cz - 23.4, 28.4, 0.1, 0.12, [0.5, 0.36, 0.22], 0.8);
+      S(cx - 28, cz + 14, 3, 3, 10, [0.8, 0.76, 0.66]); D(cx - 28, cz + 14, 3.4, 3.4, 0.6, dk(T.barn, 0.7), 10);
+      D(cx - 28, cz + 15.7, 0.5, 0.2, 9, white, 5.5); D(cx - 28, cz + 15.7, 9, 0.2, 0.5, white, 9.75);
+      park('buggy', cx - 20, cz + 4, 0); park('buggy', cx - 4, cz + 2, Math.PI);
+    }
+
+    // ---- hills you can walk or drive up: wide steps of rock ----
+    function hill(x, z, sx, sz, n, top) {
+      hold(x, z, sx + 4, sz + 4);
+      for (let i = 0; i < n; i++) S(x, z, sx - i * 5.4, sz - i * 4.6, 0.55 * (i + 1), i % 2 ? T.rock : dk(T.rock, 0.9));
+      if (top) top(0.55 * n);
+    }
+    hill(-106, -40, 46, 36, 7, (y) => {
+      S(-108, -40, 4.6, 3.6, 2.2, [0.4, 0.42, 0.44], y); D(-108, -38.17, 1.8, 0.07, 0.5, dark, y + 1.2); D(-108, -40, 5, 4, 0.25, [0.3, 0.32, 0.34], y + 2.2);
+      D(-103.5, -41, 0.25, 0.25, 13, dark, y); D(-103.5, -41, 1.6, 0.14, 0.14, dark, y + 9); D(-103.5, -41, 1.1, 0.14, 0.14, dark, y + 11); D(-103.5, -41, 0.4, 0.4, 0.4, [1, 0.2, 0.2], y + 13, 1);
+    });
+    hill(-34, 96, 30, 26, 4, (y) => { S(-34, 96, 2.4, 2.4, 1.6, T.rock, y); D(-34, 96, 1.4, 1.4, 0.9, dk(T.rock, 1.1), y + 1.6); });
+    hill(-140, 48, 22, 18, 3);
+    park('buggy', -62, 62, 0.6);
+
+    // ---- a pond ----
+    {
+      const x = -92, z = 40;
+      hold(x, z, 44, 32);
+      D(x, z, 36, 22, 0.07, T.water, 0, T.ice ? 0.1 : 0.2); D(x + 4, z + 3, 26, 28, 0.072, T.water, 0, T.ice ? 0.1 : 0.2); D(x - 6, z - 2, 40, 14, 0.074, T.water, 0, T.ice ? 0.1 : 0.2);
+      D(x, z, 38, 24, 0.04, T.shore); D(x + 4, z + 3, 28, 30, 0.042, T.shore); D(x - 6, z - 2, 42, 16, 0.044, T.shore);
+      for (let i = 0; i < 9; i++) { const a = i * 0.7, r = 13 + (i % 3) * 3; D(x + Math.cos(a) * r * 1.3, z + Math.sin(a) * r * 0.8, 0.18, 0.18, 1.3 + (i % 2) * 0.5, T.ice ? white : [0.3, 0.5, 0.2], 0); }
+      S(x + 21.5, z - 8, 6, 2.2, 0.5, [0.5, 0.36, 0.22]); D(x + 19, z - 8, 0.3, 0.3, 1.3, [0.4, 0.28, 0.16], 0);
+    }
+
+    // ---- a depot of shipping containers ----
+    {
+      const x = -26, z = -98;
+      hold(x, z, 34, 30); D(x, z, 30, 26, 0.06, T.dirt);
+      container(b, (x - 8) * fx, z - 6, 6.4, 2.6, 2.7, [0.9, 0.5, 0.2]); container(b, (x + 2) * fx, z - 6, 6.4, 2.6, 2.7, [0.2, 0.6, 0.62]);
+      container(b, (x + 9) * fx, z + 2, 2.6, 6.4, 2.7, [0.85, 0.3, 0.28]); container(b, (x - 6) * fx, z + 6, 6.4, 2.6, 2.7, [0.3, 0.45, 0.8]);
+      S(x - 6, z + 6, 6.4, 2.6, 2.7, [0.92, 0.76, 0.25], 2.7);
+      crate(b, (x + 1) * fx, z + 4, 1.6, 1.6, 1.4, [0.72, 0.55, 0.35]); crate(b, (x + 2.8) * fx, z + 4.4, 1.2, 1.2, 1.0, [0.6, 0.5, 0.3]);
+      park('buggy', x + 2, z + 10, -Math.PI / 2);
+    }
+
+    // ---- trees, rocks, bushes and tufts all over the open ground ----
+    const tree = (x, z, q) => {
+      if (T.tree === 'pine') { b.sym(x, z, 0.6, 0.6, 2.2 * q, [0.36, 0.25, 0.16], { flat: true }); pine(b, x, z, q); pine(b, -x, -z, q); return; }
+      if (T.tree === 'cactus') {
+        b.sym(x, z, 0.8, 0.8, 3 * q, T.leaf, { flat: true });
+        nsym(b, x + 0.75, z, 0.7, 0.45, 0.45, T.leaf, 1.3 * q); nsym(b, x + 0.95, z, 0.45, 0.45, 1.1 * q, T.leaf, 1.3 * q); nsym(b, x - 0.75, z, 0.7, 0.45, 0.45, dk(T.leaf, 0.9), 0.9 * q); nsym(b, x - 0.95, z, 0.45, 0.45, 0.9 * q, dk(T.leaf, 0.9), 0.9 * q);
+        return;
+      }
+      b.sym(x, z, 0.6, 0.6, 3.2 * q, [0.4, 0.28, 0.17], { flat: true });
+      nsym(b, x, z, 3.4 * q, 3.4 * q, 2.2 * q, T.leaf, 2.6 * q); nsym(b, x + 0.5, z - 0.4, 2.4 * q, 2.4 * q, 1.6 * q, dk(T.leaf, 1.14), 4.4 * q); nsym(b, x - 0.7, z + 0.6, 2 * q, 2 * q, 1.4 * q, dk(T.leaf, 0.88), 3.1 * q);
+    };
+    const spot = () => [(b.rnd() * 2 - 1) * (hx - 7), (b.rnd() * 2 - 1) * (hz - 7)];
+    for (let i = 0, n = 0; i < 400 && n < T.trees; i++) { const [x, z] = spot(); if (taken(x, z, 3)) continue; tree(x, z, 0.85 + b.rnd() * 0.6); keep.push([x - 1, z - 1, x + 1, z + 1]); n++; }
+    for (let i = 0, n = 0; i < 300 && n < 34; i++) {
+      const [x, z] = spot(); if (taken(x, z, 4)) continue;
+      const w = 1.6 + b.rnd() * 2.8, d = 1.6 + b.rnd() * 2.4, h = 1.0 + b.rnd() * 1.6;
+      b.sym(x, z, w, d, h, T.rock, { flat: true }); nsym(b, x + w * 0.12, z - d * 0.1, w * 0.6, d * 0.6, 0.6, dk(T.rock, 1.12), h); if (T.cap) nsym(b, x, z, w * 0.8, d * 0.8, 0.12, T.cap, h + 0.02);
+      keep.push([x - w, z - d, x + w, z + d]); n++;
+    }
+    for (let i = 0, n = 0; i < 300 && n < 44; i++) { const [x, z] = spot(); if (taken(x, z, 2.5)) continue; const q = 0.8 + b.rnd() * 0.8; nsym(b, x, z, 1.8 * q, 1.5 * q, 1.0 * q, T.bush); nsym(b, x + 0.4, z + 0.3, 1.1 * q, 1.2 * q, 0.5 * q, dk(T.bush, 1.15), 0.9 * q); n++; }
+    for (let i = 0; i < 170; i++) { const [x, z] = spot(); if (taken(x, z, 1)) continue; nsym(b, x, z, 0.5, 0.5, 0.22 + b.rnd() * 0.2, T.tufts[i % T.tufts.length]); }
+    for (let i = 0, n = 0; i < 200 && n < 16; i++) { const [x, z] = spot(); if (taken(x, z, 24)) continue; nsym(b, x, z, 18 + b.rnd() * 22, 14 + b.rnd() * 18, 0.03, dk(def.pal.ground, 0.9 + b.rnd() * 0.18)); n++; }
+
+    // ---- mountains beyond the walls, and clouds ----
+    for (let i = 0; i < 26; i++) {
+      const side = i % 2, u = (b.rnd() * 2 - 1), w = 46 + b.rnd() * 50, h = 16 + b.rnd() * 44, off = 26 + b.rnd() * 46;
+      const x = side ? u * (hx + 40) : hx + off, z = side ? hz + off : u * (hz + 40);
+      // each one is a stack of three blocks, the colour of the ground at its foot and of bare rock (or snow) on top
+      const g = def.pal.ground, foot = [(g[0] + T.rock[0]) / 2 * 0.85, (g[1] + T.rock[1]) / 2 * 0.85, (g[2] + T.rock[2]) / 2 * 0.85], sh = 0.8 + b.rnd() * 0.25;
+      nsym(b, x, z, w, w * 0.8, h * 0.45, dk(foot, sh)); nsym(b, x + 3, z - 2, w * 0.72, w * 0.6, h * 0.33, dk(T.rock, sh), h * 0.45); nsym(b, x + 6, z - 4, w * 0.42, w * 0.38, h * 0.26, T.cap || dk(T.rock, sh * 1.15), h * 0.78);
+    }
+    for (let i = 0; i < 30; i++) {
+      const x = (b.rnd() * 2 - 1) * (hx + 140), z = (b.rnd() * 2 - 1) * (hz + 140), y = 105 + b.rnd() * 40, w = 22 + b.rnd() * 26, d = 12 + b.rnd() * 14;
+      nb(b, x, z, w, d, 3.4, [1, 1, 1], y); nb(b, x + w * 0.2, z + d * 0.15, w * 0.6, d * 0.7, 3, [1, 1, 1], y + 2.8); nb(b, x - w * 0.3, z - d * 0.1, w * 0.5, d * 0.6, 2.2, [0.94, 0.95, 0.97], y - 1.8);
+    }
+  }
+  function bigMap(o) {
+    return {
+      id: o.id, name: o.name, desc: o.desc, big: true, hx: 220, hz: 160, seed: o.seed * 13 + 5, pads: [],
+      spawns: [[{ x: -6, z: 8 }], [{ x: 6, z: -8 }]],   // (a fallback only: Free-for-all finds its own places to come back in)
+      pal: o.pal, env: o.env, vehicles: [],
+      build(b) { bigBuild(b, this, o); }
+    };
+  }
+  TR.BIGMAPS = [
+    bigMap({
+      id: 'valley', name: 'Thunder Valley', desc: 'A huge green valley. A town, two airfields and army camps.', seed: 1, flip: 1, trees: 62, tree: 'leaf',
+      pal: { ground: [0.4, 0.56, 0.32], wall: [0.46, 0.44, 0.42] },
+      env: { skyTop: [0.24, 0.52, 0.95], fog: [0.76, 0.87, 0.97], sun: [0.45, 0.8, 0.38], sunCol: [0.8, 0.76, 0.66], amb: [0.5, 0.54, 0.6], fogD: 0.0031 },
+      road: [0.28, 0.29, 0.32], line: [0.92, 0.88, 0.6], tarmac: [0.33, 0.34, 0.37], dirt: [0.56, 0.47, 0.34], sand: [0.74, 0.66, 0.46], canvas: [0.4, 0.46, 0.3], metal: [0.6, 0.64, 0.68],
+      rock: [0.5, 0.5, 0.52], leaf: [0.2, 0.5, 0.22], bush: [0.24, 0.48, 0.2], water: [0.25, 0.55, 0.9], shore: [0.72, 0.66, 0.46], park: [0.34, 0.62, 0.3], crop: [0.76, 0.7, 0.3], barn: [0.72, 0.2, 0.18],
+      glass: [0.55, 0.8, 0.95], door: [0.36, 0.24, 0.16], flag: [0.95, 0.8, 0.2], tufts: [[0.3, 0.62, 0.26], [0.95, 0.85, 0.3], [0.9, 0.4, 0.5], [0.34, 0.66, 0.3]],
+      walls: [[0.9, 0.86, 0.76], [0.8, 0.52, 0.4], [0.7, 0.76, 0.82], [0.86, 0.78, 0.56], [0.62, 0.68, 0.6]], roofs: [[0.6, 0.26, 0.2], [0.3, 0.34, 0.42], [0.42, 0.3, 0.22]]
+    }),
+    bigMap({
+      id: 'ridge', name: 'Frost Ridge', desc: 'Deep snow and pine trees. Frozen ponds and long runways.', seed: 2, flip: -1, trees: 70, tree: 'pine', ice: true,
+      pal: { ground: [0.88, 0.9, 0.95], wall: [0.6, 0.65, 0.74] },
+      env: { skyTop: [0.42, 0.62, 0.9], fog: [0.86, 0.91, 0.98], sun: [0.3, 0.72, -0.5], sunCol: [0.66, 0.64, 0.68], amb: [0.6, 0.64, 0.74], fogD: 0.0036, weather: 'snow' },
+      road: [0.34, 0.36, 0.4], line: [0.95, 0.95, 0.98], tarmac: [0.4, 0.42, 0.46], dirt: [0.7, 0.72, 0.76], sand: [0.66, 0.68, 0.7], canvas: [0.86, 0.87, 0.9], metal: [0.56, 0.62, 0.7],
+      rock: [0.56, 0.6, 0.68], cap: [0.97, 0.98, 1], leaf: [0.16, 0.36, 0.24], bush: [0.8, 0.86, 0.92], water: [0.7, 0.88, 1], shore: [0.8, 0.86, 0.94], park: [0.82, 0.88, 0.94], crop: [0.8, 0.82, 0.86], barn: [0.6, 0.22, 0.2],
+      glass: [1, 0.86, 0.5], door: [0.3, 0.2, 0.14], flag: [0.3, 0.6, 1], tufts: [[0.96, 0.97, 1], [0.78, 0.84, 0.92], [0.7, 0.78, 0.9]],
+      walls: [[0.56, 0.4, 0.28], [0.7, 0.3, 0.26], [0.5, 0.56, 0.64], [0.78, 0.74, 0.68], [0.44, 0.34, 0.26]], roofs: [[0.94, 0.95, 0.98], [0.86, 0.9, 0.96], [0.9, 0.92, 0.96]]
+    }),
+    bigMap({
+      id: 'dunes', name: 'Scorch Flats', desc: 'A wide hot desert. Nothing to hide behind but rocks and cactus.', seed: 3, flip: 1, trees: 40, tree: 'cactus',
+      pal: { ground: [0.86, 0.74, 0.5], wall: [0.66, 0.5, 0.36] },
+      env: { skyTop: [0.3, 0.5, 0.9], fog: [0.96, 0.86, 0.7], sun: [-0.5, 0.62, 0.4], sunCol: [0.86, 0.7, 0.52], amb: [0.56, 0.5, 0.48], fogD: 0.0034, weather: 'dust' },
+      road: [0.36, 0.33, 0.3], line: [0.96, 0.9, 0.7], tarmac: [0.4, 0.38, 0.36], dirt: [0.74, 0.6, 0.4], sand: [0.8, 0.7, 0.5], canvas: [0.76, 0.66, 0.46], metal: [0.7, 0.66, 0.58],
+      rock: [0.72, 0.5, 0.36], leaf: [0.3, 0.56, 0.3], bush: [0.6, 0.6, 0.3], water: [0.2, 0.62, 0.72], shore: [0.5, 0.66, 0.36], park: [0.7, 0.62, 0.4], crop: [0.62, 0.66, 0.3], barn: [0.8, 0.6, 0.36],
+      glass: [0.4, 0.7, 0.9], door: [0.3, 0.46, 0.56], flag: [1, 0.4, 0.2], tufts: [[0.74, 0.64, 0.4], [0.62, 0.6, 0.3], [0.92, 0.82, 0.6]],
+      walls: [[0.92, 0.84, 0.68], [0.86, 0.7, 0.52], [0.96, 0.92, 0.84], [0.78, 0.6, 0.46], [0.9, 0.8, 0.6]], roofs: [[0.7, 0.42, 0.28], [0.86, 0.8, 0.66], [0.5, 0.36, 0.26]]
+    })
+  ];
+
   // Shared look for the lobby and the range: a bright sky room of white and black blocks with gift boxes.
   const SKY_PAL = { ground: [0.84, 0.86, 0.9], wall: [0.6, 0.7, 0.8] };
   const SKY_ENV = { skyTop: [0.16, 0.45, 0.95], fog: [0.86, 0.91, 0.98], sun: [0.35, 0.85, 0.3], sunCol: [0.62, 0.62, 0.64], amb: [0.56, 0.58, 0.64], fogD: 0.006 };
@@ -535,7 +802,7 @@
     def: null, hx: 0, hz: 0, boxes: [], pads: [], spawns: null, mini: null,
 
     load(def) {
-      this.def = def; this.hx = def.hx; this.hz = def.hz;
+      this.def = def; this.hx = def.hx; this.hz = def.hz; this.big = !!def.big;
       const b = builder(def), P = def.pal, hx = def.hx, hz = def.hz;
       def.build(b);
       b.box(0, -hz - 0.5, 2 * hx + 2, 1, 6, P.wall, { flat: true });
@@ -560,7 +827,9 @@
         minx: o.x - o.sx / 2, maxx: o.x + o.sx / 2, miny: o.y - o.sy / 2, maxy: o.y + o.sy / 2, minz: o.z - o.sz / 2, maxz: o.z + o.sz / 2
       }));
       this.spawns = def.spawns;
-      TR.R.setStatic(b.out); TR.R.shadowR = Math.hypot(this.hx, this.hz) + 5;
+      TR.R.setStatic(b.out);
+      // a very big map is drawn much further away, and only the shadows near the camera are worked out
+      TR.R.shadowR = this.big ? 62 : Math.hypot(this.hx, this.hz) + 5; TR.R.shadowC = null; TR.R.far = this.big ? 900 : 320; TR.R.near = this.big ? 0.16 : 0.08;
       Nav.build(this);
       this.buildMini();
       // sanity check: nothing important may sit inside a wall
@@ -570,10 +839,11 @@
       def.spawns.forEach((s) => s.forEach((p) => check(p.x, p.z, 'spawn')));
       this.pads.forEach((p) => check(p.x, p.z, 'teleporter'));
       if (TR.Phys) TR.Phys.scatter();
+      if (TR.Veh) TR.Veh.load(def);
     },
 
     buildMini() {
-      const s = 2.5, c = document.createElement('canvas');
+      const s = this.big ? 1 : 2.5, c = document.createElement('canvas');
       c.width = Math.round(this.hx * 2 * s); c.height = Math.round(this.hz * 2 * s);
       const g = c.getContext('2d');
       g.fillStyle = 'rgba(10,14,26,0.72)'; g.fillRect(0, 0, c.width, c.height);
@@ -699,13 +969,12 @@
       this.padCell = new Int32Array(nx * nz).fill(-1);
       this._dist = new Float64Array(nx * nz); // doubles: must compare exactly against the heap's values
       this._prev = new Int32Array(nx * nz);
-      for (let j = 0; j < nz; j++) {
-        for (let i = 0; i < nx; i++) {
-          const cx = -hx + i + 0.5, cz = -hz + j + 0.5;
-          for (const b of W.boxes) {
-            if (b.maxy > STEP && b.miny < 1.8 && cx > b.minx - 0.5 && cx < b.maxx + 0.5 && cz > b.minz - 0.5 && cz < b.maxz + 0.5) { this.blocked[j * nx + i] = 1; break; }
-          }
-        }
+      // every solid box you cannot step onto blocks the cells whose middle is within half a metre of it
+      for (const b of W.boxes) {
+        if (!(b.maxy > STEP && b.miny < 1.8)) continue;
+        const i0 = Math.max(0, Math.ceil(b.minx - 0.5 + hx - 0.5 + 1e-9)), i1 = Math.min(nx - 1, Math.floor(b.maxx + 0.5 + hx - 0.5 - 1e-9));
+        const j0 = Math.max(0, Math.ceil(b.minz - 0.5 + hz - 0.5 + 1e-9)), j1 = Math.min(nz - 1, Math.floor(b.maxz + 0.5 + hz - 0.5 - 1e-9));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.blocked[j * nx + i] = 1;
       }
       // Stepping on a teleporter always sends you to its partner, so the bots' map treats a pad as a one-way jump.
       for (const p of W.pads) {
@@ -765,10 +1034,11 @@
       const dist = this._dist, prev = this._prev;
       dist.fill(Infinity); prev.fill(-1);
       hn = 0; dist[s] = 0; hpush(0, s);
+      let seen = 0; const cap = World.big ? 16000 : 1e9;
       while (hn > 0) {
         const u = hpop(), du = popD;
         if (du > dist[u]) continue;
-        if (u === g) break;
+        if (u === g || ++seen > cap) break;
         if (pad[u] >= 0 && u !== s) {
           const v = pad[u], nd = du + 2;
           if (nd < dist[v]) { dist[v] = nd; prev[v] = u; hpush(nd, v); }
