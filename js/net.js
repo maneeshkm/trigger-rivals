@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const TR = window.TR, M = Math;
-  const VERSION = 1;                               // players on different versions cannot share a room
+  const VERSION = 2;                               // players on different versions cannot share a room
   const SIG = 'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.4', PRE = 'trv1-';
   // how two browsers find a path to each other (the same public helpers the PeerJS library uses)
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };
@@ -85,6 +85,7 @@
     if (FAKE) return fakeLink(sig, other, cid, offer, on);
     const pc = new RTCPeerConnection(ICE), L = { pc, r: null, u: null, up: false, dead: false, other, t0: now() }, pend = [];
     let remote = false;
+    Voice.listen(L, pc);
     const check = () => { if (!L.up && !L.dead && L.r && L.u && L.r.readyState === 'open' && L.u.readyState === 'open') { L.up = true; on.open(L); } };
     const wire = (ch) => {
       if (ch.label === 'u') L.u = ch; else L.r = ch;
@@ -95,7 +96,7 @@
     };
     const flush = () => { remote = true; for (const c of pend) pc.addIceCandidate(c).catch(() => {}); pend.length = 0; };
     const desc = () => ({ type: pc.localDescription.type, sdp: pc.localDescription.sdp });
-    L.close = (tell) => { if (L.dead) return; L.dead = true; try { pc.close(); } catch (x) { /* already closed */ } if (tell) on.close(L); };
+    L.close = (tell) => { if (L.dead) return; L.dead = true; Voice.detach(L); try { pc.close(); } catch (x) { /* already closed */ } if (tell) on.close(L); };
     L.send = (m) => { if (L.up && !L.dead && L.r.readyState === 'open') { try { L.r.send(JSON.stringify(m)); } catch (x) { /* line is going down */ } } };
     L.fast = (m) => { if (L.up && !L.dead && L.u.readyState === 'open' && L.u.bufferedAmount < 60000) { try { L.u.send(JSON.stringify(m)); } catch (x) { /* line is going down */ } } };
     L.signal = (m) => {
@@ -107,17 +108,128 @@
     pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') L.close(true); };
     if (offer === true) {
       wire(pc.createDataChannel('r')); wire(pc.createDataChannel('u', { ordered: false, maxRetransmits: 0 }));
+      Voice.send(L, pc, true);
       pc.createOffer().then((o) => pc.setLocalDescription(o))
         .then(() => sig.send('OFFER', other, { sdp: desc(), type: 'data', connectionId: cid, label: cid, reliable: true, serialization: 'json', browser: 'chrome' }))
         .catch(() => L.close(true));
     } else {
       pc.ondatachannel = (e) => wire(e.channel);
-      pc.setRemoteDescription(offer).then(() => { flush(); return pc.createAnswer(); }).then((a) => pc.setLocalDescription(a))
+      pc.setRemoteDescription(offer).then(() => { flush(); Voice.send(L, pc, false); return pc.createAnswer(); }).then((a) => pc.setLocalDescription(a))
         .then(() => sig.send('ANSWER', other, { sdp: desc(), type: 'data', connectionId: cid, browser: 'chrome' }))
         .catch(() => L.close(true));
     }
     return L;
   }
+
+  // ---------- voice chat ----------
+  // Everyone in a room can talk to each other. Your microphone stays off until you switch it on. The sound travels
+  // over the same direct lines as the game: a friend's voice goes to the player who made the room, and that player's
+  // game mixes the voices for each friend (everybody else's, never their own voice back).
+  const FAKEMIC = location.hostname === 'localhost' && /[?&]fakemic\b/.test(location.search);   // test only: a tone, not a real microphone
+  const Voice = {
+    ctx: null, gate: null, meter: null, buf: null, up: null, src: null, stream: null, osc: null,
+    mic: false, hear: true, busy: false, talk: false, talkT: -9, stepT: 0, talking: {},
+    get ok() { return !!this.ctx; },
+    open(host) {
+      this.close();
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (FAKE || !AC || !window.RTCPeerConnection) return;
+      try {
+        this.ctx = new AC();
+        this.gate = this.ctx.createGain();   // your microphone comes in here once it is on
+        this.meter = this.ctx.createAnalyser(); this.meter.fftSize = 512; this.buf = new Uint8Array(512);
+        this.gate.connect(this.meter);
+        if (!host) { this.up = this.ctx.createMediaStreamDestination(); this.gate.connect(this.up); }
+      } catch (x) { this.ctx = null; }
+    },
+    close() {
+      this.micOff();
+      for (const id in this.talking) delete this.talking[id];
+      if (this.ctx) { try { this.ctx.close(); } catch (x) { /* already closed */ } }
+      this.ctx = this.gate = this.meter = this.up = null; this.busy = false;
+    },
+    // A new line to another player: play whatever sound arrives on it.
+    listen(L, pc) {
+      if (!this.ctx) return;
+      pc.ontrack = (e) => {
+        if (L.dead || L.vEl || !this.ctx) return;
+        const stream = e.streams && e.streams[0] ? e.streams[0] : new MediaStream([e.track]);
+        const el = L.vEl = new Audio();
+        el.autoplay = true; el.srcObject = stream; el.muted = !this.hear;
+        const p = el.play(); if (p && p.catch) p.catch(() => {});
+        if (!Net.isHost) return;
+        // the host passes this friend's voice on to the other friends
+        try { L.vSrc = this.ctx.createMediaStreamSource(stream); for (const q of Net.peers) if (q.link && q.link !== L && q.link.vMix) L.vSrc.connect(q.link.vMix); } catch (x) { /* no passing on */ }
+      };
+    },
+    // ...and put our own sound on it. (A friend sends their microphone; the host sends the mix made for that friend.)
+    send(L, pc, client) {
+      if (!this.ctx) return;
+      try {
+        if (client) { pc.addTrack(this.up.stream.getAudioTracks()[0], this.up.stream); return; }
+        L.vMix = this.ctx.createMediaStreamDestination();
+        this.gate.connect(L.vMix);
+        for (const q of Net.peers) if (q.link && q.link !== L && q.link.vSrc) q.link.vSrc.connect(L.vMix);
+        pc.addTrack(L.vMix.stream.getAudioTracks()[0], L.vMix.stream);
+      } catch (x) { /* no voice on this line; the game itself still works */ }
+    },
+    detach(L) {
+      if (L.vEl) { try { L.vEl.pause(); L.vEl.srcObject = null; } catch (x) { /* gone */ } L.vEl = null; }
+      if (L.vSrc) { try { L.vSrc.disconnect(); } catch (x) { /* gone */ } L.vSrc = null; }
+      if (L.vMix) {
+        try { this.gate.disconnect(L.vMix); } catch (x) { /* gone */ }
+        for (const q of Net.peers) if (q.link && q.link.vSrc) { try { q.link.vSrc.disconnect(L.vMix); } catch (x) { /* was not connected */ } }
+        L.vMix = null;
+      }
+    },
+    lines() { return Net.isHost ? Net.peers.map((p) => p.link) : Net.host ? [Net.host] : []; },
+    // Browsers only let sound start after a click or key press: any of those wakes the voice sound up if it was held back.
+    wake() {
+      if (!this.ctx) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      for (const L of this.lines()) if (L.vEl && L.vEl.paused) { const p = L.vEl.play(); if (p && p.catch) p.catch(() => {}); }
+    },
+    setMic(on) {
+      if (!this.ctx || this.busy) return;
+      if (!on) { this.micOff(); Net.ui.voice('Your microphone is off.'); return; }
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      const ctx = this.ctx;
+      const use = (node, stream) => { this.src = node; this.stream = stream; node.connect(this.gate); this.mic = true; this.busy = false; Net.ui.voice('Your microphone is on: everyone in this room can hear you.'); };
+      if (FAKEMIC) { const o = this.osc = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0.2; o.frequency.value = 330; o.connect(g); o.start(); use(g, null); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { Net.ui.voice('This browser cannot use the microphone here.'); return; }
+      this.busy = true;
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then((stream) => {
+        if (this.ctx !== ctx) { stream.getTracks().forEach((t) => t.stop()); return; }   // left the room while the browser was still asking
+        use(ctx.createMediaStreamSource(stream), stream);
+      }, () => { this.busy = false; Net.ui.voice('The microphone is blocked. Allow it in your browser to talk.'); });
+    },
+    // Off means off: the microphone itself is let go, so the browser's "recording" light goes out.
+    micOff() {
+      if (this.src) { try { this.src.disconnect(); } catch (x) { /* gone */ } }
+      if (this.osc) { try { this.osc.stop(); } catch (x) { /* gone */ } this.osc = null; }
+      if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
+      this.src = this.stream = null; this.mic = false;
+      if (this.talk) { this.talk = false; Net.sayTalking(false); }
+    },
+    setHear(on) {
+      this.hear = !!on;
+      for (const L of this.lines()) if (L.vEl) L.vEl.muted = !this.hear;
+      Net.ui.voice(this.hear ? 'You can hear the other players again.' : 'The other players are muted for you.');
+    },
+    // Ten times a second: is there sound in your microphone? The others get a little "talking" sign next to your name.
+    step(t) {
+      if (!this.mic || t - this.stepT < 0.1) return;
+      this.stepT = t;
+      this.meter.getByteTimeDomainData(this.buf);
+      let s = 0;
+      for (let i = 0; i < this.buf.length; i++) { const v = (this.buf[i] - 128) / 128; s += v * v; }
+      if (M.sqrt(s / this.buf.length) > 0.02) this.talkT = t;
+      const talk = t - this.talkT < 0.5;
+      if (talk !== this.talk) { this.talk = talk; Net.sayTalking(talk); }
+    }
+  };
+
+  for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => Voice.wake(), true);
 
   // ---------- the room ----------
   let sig = null, replay = false, applying = false, nextPid = 2, nadeN = 1, ticker = null, joinT = 0, joined = false;
@@ -168,6 +280,7 @@
     live: false,      // in an online match right now
     isHost: false, pid: 0, code: '', seq: 0, state: 'off', room: null, peers: [], host: null,
     ui: {},           // the game's side: screens, rounds and so on (set by game.js)
+    voice: Voice,
 
     clean(text, max) {
       return String(text == null ? '' : text).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 80).replace(BAD, (w) => '*'.repeat(w.length));
@@ -181,6 +294,7 @@
     create(name, set) {
       this.leave();
       this.state = 'opening'; this.isHost = true; this.pid = 1; nextPid = 2;
+      Voice.open(true);
       const tryCode = (n) => {
         let code = '';
         for (let i = 0; i < 5; i++) code += ABC[(M.random() * ABC.length) | 0];
@@ -200,6 +314,7 @@
     join(code, name, lo) {
       this.leave();
       this.state = 'opening'; this.isHost = false; joined = false;
+      Voice.open(false);
       const fail = (text) => { if (joined || this.state !== 'opening') return; this.reset(); this.ui.status(text, true); };
       sig = signal(PRE + 'p-' + rid(), {
         open: () => {
@@ -228,6 +343,8 @@
       sig = null; evq = []; joined = false;
       if (!this.isHost && this.host && !this.host.up) this.host.close(false);
       this.on = this.live = this.isHost = false; this.state = 'off'; this.peers = []; this.host = null; this.room = null; this.code = ''; this.pid = 0;
+      Voice.close();
+      if (this.ui.voice) this.ui.voice();
     },
     lost(text) { if (this.state === 'off') return; this.reset(); this.ui.closed(text); },
 
@@ -246,6 +363,7 @@
       if (i < 0) return;
       this.peers.splice(i, 1); peer.link.close(false);
       if (!peer.pid) return;
+      if (Voice.talking[peer.pid]) { for (const q of this.peers) if (q.pid) q.link.send([['vt', peer.pid, 0]]); this.talkSet(peer.pid, false); }
       this.room.players = this.room.players.filter((q) => q.pid !== peer.pid);
       if (this.live && peer.playing) { const c = TR.G.chars[peer.cid]; if (c) { this.ui.gone(c); this.ev(['gone', c.id]); } }
       this.ui.note(peer.name + ' left the room');
@@ -273,6 +391,14 @@
     askSwap() { if (this.isHost) this.swap(1); else if (this.host) this.host.send([['team']]); },
     setLoadout(lo) { if (this.on && !this.isHost && this.host) this.host.send([['lo', this.live && TR.G.player ? TR.G.player.id : -1, lo]]); else if (this.live && this.isHost) this.ev(['lo', TR.G.player.id, lo]); },
     loadoutOf(pid) { const p = this.peers.find((q) => q.pid === pid); return p ? p.lo : null; },
+    // The little "talking" sign: tell the room when sound starts or stops in your microphone.
+    sayTalking(on) {
+      if (!this.on) return;
+      this.talkSet(this.pid, on);
+      if (this.isHost) { for (const p of this.peers) if (p.pid) p.link.send([['vt', 1, on ? 1 : 0]]); }
+      else if (this.host) this.host.send([['vt', on ? 1 : 0]]);
+    },
+    talkSet(pid, on) { if (on) Voice.talking[pid] = 1; else delete Voice.talking[pid]; this.ui.voice(); },
     roomSay(text) {
       text = this.clean(text);
       if (!text || !this.on) return;
@@ -318,6 +444,7 @@
     tick() {
       if (!this.on) return;
       const t = now(), G = TR.G;
+      Voice.step(t);
       if (this.isHost) {
         for (const p of this.peers.slice()) {
           if (p.q.length) { p.link.send(p.q); p.q = []; }
@@ -359,6 +486,7 @@
         else if (t === 'bye') { this.lost('The player who made the room has left, so the room is closed.'); return; }
         else if (t === 'rsay') this.ui.roomSay(this.clean(e[1], 14), this.clean(e[2]));
         else if (t === 'note') this.ui.note(this.clean(e[1]));
+        else if (t === 'vt') this.talkSet(e[1] | 0, !!e[2]);
         else if (t === 'start') { this.live = true; this.seq = 0; evq = []; this.ui.start(e[1]); }
         else if (this.live) this.game(e, null);
       }
@@ -381,6 +509,7 @@
           const t0 = this.teamSize(0), t1 = this.teamSize(1), team = t1 < r.cap[1] && (t1 < t0 || t0 >= r.cap[0]) ? 1 : 0;
           r.players.push({ pid: peer.pid, name: peer.name, team });
           peer.link.send([['welcome', peer.pid, r]]);
+          for (const id in Voice.talking) peer.link.send([['vt', +id, 1]]);
           this.ui.note(peer.name + ' joined the room');
           for (const q of this.peers) if (q.pid && q !== peer) q.link.send([['note', peer.name + ' joined the room']]);
           this.changed();
@@ -391,6 +520,9 @@
           if (!text) continue;
           this.ui.roomSay(peer.name, text);
           for (const q of this.peers) if (q.pid && q !== peer) q.link.send([['rsay', peer.name, text]]);
+        } else if (t === 'vt') {
+          this.talkSet(peer.pid, !!e[1]);
+          for (const q of this.peers) if (q.pid && q !== peer) q.link.send([['vt', peer.pid, e[1] ? 1 : 0]]);
         } else if (t === 'lo') {
           peer.lo = this.ui.loadout(e[2]);
           if (this.live && peer.playing) this.game(['lo', peer.cid, peer.lo], peer);

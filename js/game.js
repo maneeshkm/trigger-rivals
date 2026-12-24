@@ -434,7 +434,7 @@
 
   function endMatch() {
     const me = G.player.team, won = G.wins[me] > G.wins[1 - me], before = S().botWins, online = Net.live;
-    if (online) Net.matchEnd();
+    if (online) { Net.matchEnd(); voiceUi(); }
     G.inMatch = false; G.paused = false; G.phase = '';
     unlock(); show('specBar', false); show('pause', false); show('loadout', false); closeChat(false);
     if (won && !online) { S().botWins = before + 1; TR.save.store(); }   // only wins against bots count towards unlocking PvP
@@ -1181,7 +1181,7 @@
     G.inMatch = false; G.paused = false; G.phase = '';
     unlock();
     ['hud', 'pause', 'results', 'menu', 'loadout', 'lobby', 'online', 'modal'].forEach((s) => show(s, false));
-    renderRoom(); show('room', true);
+    renderRoom(); show('room', true); voiceUi();
   }
   function roomLine(name, text) {
     const box = $('roomLog'), el = document.createElement('div');
@@ -1211,6 +1211,34 @@
       box.appendChild(b);
     }
   }
+  // Who is in which team. A little speaker shows next to anyone who is talking.
+  function roomRoster() {
+    const r = Net.room;
+    if (!r) return;
+    const cap = Array.isArray(r.cap) ? r.cap : [3, 3], players = Array.isArray(r.players) ? r.players : [], V = Net.voice;
+    for (let t = 0; t < 2; t++) {
+      const mine = players.filter((p) => p.team === t);
+      let h = mine.map((p) => '<div class="pl' + (p.pid === Net.pid ? ' you' : '') + '">' + esc(p.name) + (p.pid === Net.pid ? ' (you)' : '') + (V.talking[p.pid] ? ' \u{1F50A}' : '') + (p.pid === 1 ? '<i>HOST</i>' : '') + '</div>').join('');
+      for (let i = mine.length; i < Math.min(8, cap[t] | 0); i++) h += r.bots ? '<div class="pl open">Bot<i>BOT</i></div>' : '<div class="pl open">Open place</div>';
+      const el = $(t ? 'roomR' : 'roomB');
+      if (el._h !== h) { el._h = h; el.innerHTML = h; }
+    }
+  }
+  // Voice chat buttons and signs: MIC and VOICES in the room and the menu, and a small MIC sign in the match (N key).
+  function voiceUi(msg) {
+    const V = Net.voice, has = Net.on && V.ok, r = Net.room, who = [];
+    $('roomMic').textContent = $('pauseMic').textContent = 'MIC: ' + (V.mic ? 'ON' : 'OFF');
+    $('roomHear').textContent = $('pauseHear').textContent = 'VOICES: ' + (V.hear ? 'ON' : 'OFF');
+    $('roomMic').classList.toggle('live', V.mic); $('pauseMic').classList.toggle('live', V.mic);
+    show('roomMic', has); show('roomHear', has); show('pauseVoice', has);
+    show('voice', has && Net.live); $('voice').classList.toggle('live', V.mic);
+    setText($('voiceMic'), V.mic ? 'MIC ON' : 'MIC OFF');
+    if (r && Array.isArray(r.players)) for (const p of r.players) if (p && V.talking[p.pid] && p.pid !== Net.pid) who.push(String(p.name));
+    setText($('voiceWho'), who.length ? '\u{1F50A} ' + who.join(', ') : '');
+    const inRoom = !$('room').classList.contains('hidden');
+    if (inRoom) roomRoster();
+    if (typeof msg === 'string' && msg && Net.on) { if (inRoom) roomLine('', msg); else if (G.inMatch) notice('VOICE CHAT', msg); }
+  }
   function renderRoom() {
     const r = Net.room;
     if (!r) return;
@@ -1221,12 +1249,7 @@
     roomOpts('roomBots', [{ id: true, name: 'Fill with bots', tip: 'Bots take the empty places' }, { id: false, name: 'No bots', tip: 'Players only' }], 'bots');
     roomOpts('roomDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
     const players = Array.isArray(r.players) ? r.players : [];
-    for (let t = 0; t < 2; t++) {
-      const mine = players.filter((p) => p.team === t);
-      let h = mine.map((p) => '<div class="pl' + (p.pid === Net.pid ? ' you' : '') + '">' + esc(p.name) + (p.pid === Net.pid ? ' (you)' : '') + (p.pid === 1 ? '<i>HOST</i>' : '') + '</div>').join('');
-      for (let i = mine.length; i < Math.min(8, cap[t] | 0); i++) h += r.bots ? '<div class="pl open">Bot<i>BOT</i></div>' : '<div class="pl open">Open place</div>';
-      $(t ? 'roomR' : 'roomB').innerHTML = h;
-    }
+    roomRoster();
     $('roomInfo').textContent = r.playing ? 'A match is being played right now. You will be in the next one.'
       : host ? 'Tell your friends the room code ' + r.code + '. They press PLAY ONLINE, type the code and press JOIN. Press START MATCH when everyone is here.'
         : 'Waiting for ' + ((players.find((p) => p.pid === 1) || {}).name || 'the host') + ' to start the match.';
@@ -1278,10 +1301,12 @@
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
     startRound();
+    voiceUi();
     if (!TR.debug.auto) openLoadout(true);
   }
   Net.ui = {
     status: onStatus,
+    voice: voiceUi,
     room() { renderRoom(); if (!Net.live && !$('online').classList.contains('hidden')) { openRoom(); $('roomLog').textContent = ''; roomLine('', Net.isHost ? 'Room ' + Net.code + ' is open.' : 'You joined room ' + Net.code + '.'); } },
     closed(text) { enterHub(true); modal('ROOM CLOSED', text); },
     note(text) { roomLine('', text); if (Net.live) feed(esc(text)); },
@@ -1346,6 +1371,11 @@
     const send = () => { const inp = $('roomIn'); Net.roomSay(inp.value); inp.value = ''; inp.focus(); };
     $('roomSend').onclick = send;
     $('roomIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+    // voice chat: your microphone only comes on when you press MIC (or N in a match)
+    const mic = () => { A.init(); A.play('ui'); Net.voice.setMic(!Net.voice.mic); }, hear = () => { A.init(); A.play('ui'); Net.voice.setHear(!Net.voice.hear); };
+    $('roomMic').onclick = mic; $('pauseMic').onclick = mic; $('roomHear').onclick = hear; $('pauseHear').onclick = hear;
+    $('voiceBtn').addEventListener('mousedown', (e) => e.stopPropagation());   // a click on it must not fire your gun
+    $('voiceBtn').onclick = () => { $('voiceBtn').blur(); mic(); };
     window.addEventListener('pagehide', () => { if (Net.state !== 'off') Net.leave(); });
   }
 
@@ -1355,13 +1385,13 @@
   function fit() {
     const w = window.innerWidth, h = window.innerHeight, st = document.documentElement.style, set = (k, v) => st.setProperty(k, v.toFixed(3));
     const s = TR.clamp(Math.min(w / 1280, h / 720), 0.4, 1.5);
-    if (!I.touch) { set('--s', s); set('--p', s); set('--pw', s); set('--pl', s); return; }
+    if (!I.touch) { set('--s', s); set('--p', s); set('--pw', s); set('--pl', s); set('--pr', TR.clamp(Math.min(w / 1280, h / 830), 0.4, 1.5)); return; }   // --pr: the online room, a taller panel
     // on a phone everything is drawn bigger, and the big menus fit the width and scroll up and down
     tScale = TR.clamp(Math.min(w, h) / 390, 0.8, 1.7);
     set('--t', tScale);
     set('--s', TR.clamp(Math.min(w / 1000, h / 470), 0.5, 1.4));
     set('--p', TR.clamp(Math.min(w / 700, h / 400), 0.45, 1.4));
-    set('--pw', TR.clamp(w / 1240, 0.3, 1.3)); set('--pl', TR.clamp(w / 800, 0.3, 1.3));
+    set('--pw', TR.clamp(w / 1240, 0.3, 1.3)); set('--pl', TR.clamp(w / 800, 0.3, 1.3)); set('--pr', TR.clamp(w / 1240, 0.3, 1.3));
     if (h > w && G.inMatch && !G.paused && G.phase !== 'hub') setPaused(true);   // phone turned upright in the middle of a match
   }
 
@@ -1566,6 +1596,7 @@
       if (inHub && e.code === 'KeyT') { enterRange(); return; }
       if (inHub && e.code === 'KeyK') { toSetup(); return; }
       if (inHub && e.code === 'KeyO') { toOnline(); return; }
+      if (e.code === 'KeyN' && Net.live && Net.voice.ok) { Net.voice.setMic(!Net.voice.mic); return; }
       if (e.code === 'KeyM') { if ($('loadout').classList.contains('hidden')) openLoadout(); else closeLoadout(); }
       else if (e.code === 'KeyP') { if (G.paused) { setPaused(false); lock(); } else { setPaused(true); unlock(); } }
       else if (e.code === 'Escape' && !document.pointerLockElement && !G.paused) setPaused(true);

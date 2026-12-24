@@ -95,7 +95,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .onjoin{display:flex;gap:8px;justify-content:center;align-items:center}
 .onp .btn:disabled,#room .btn:disabled{opacity:.45;pointer-events:none}
 #online .lotip{min-height:24px;margin:10px 0 2px}
-#room .panel{zoom:var(--pw);width:1200px;padding:20px 24px}
+#room .panel{zoom:var(--pr,1);width:1200px;padding:20px 24px}
 #roomCode{color:var(--gold);letter-spacing:6px;font-style:normal;margin-left:10px;-webkit-user-select:text;user-select:text}
 .rhead{display:flex;gap:10px}
 .opt.ro{pointer-events:none;opacity:.55} .opt.ro.on{opacity:1}
@@ -104,6 +104,14 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #roomLog b{color:var(--gold)} #roomLog .sys{opacity:.6;font-style:italic}
 #roomIn{flex:1;min-width:0;font-size:16px!important;padding:8px 12px!important}
 #hubOnline{background:var(--red)!important;color:#fff!important}
+#room .lfoot{gap:12px;margin-top:12px} #room .lfoot .btn{font-size:21px;padding:13px 22px;white-space:nowrap}
+.btn.live{background:#2f9e53!important;color:#fff!important;box-shadow:0 6px 0 #1d6b37!important}
+#voice{top:104px;left:50%;transform:translateX(-50%);zoom:var(--s);display:flex;gap:8px;align-items:center;font-size:13px;white-space:nowrap}
+#voiceBtn{pointer-events:auto;background:rgba(10,14,26,.72);border-radius:9px;padding:4px 10px;font-weight:800;color:#fff}
+#voiceBtn kbd{font:inherit;font-size:11px;background:rgba(255,255,255,.18);border-radius:5px;padding:0 6px;margin-left:7px}
+#voice.live #voiceBtn{background:#2f9e53}
+#voiceWho{background:rgba(10,14,26,.72);border-radius:9px;padding:4px 10px} #voiceWho:empty{display:none}
+body.touch #voiceBtn{padding:7px 14px} body.touch #voiceBtn kbd{display:none}
 
 /* ---------- pause / results / modal ---------- */
 #pause .panel,#results .panel,#modal .panel{text-align:center;min-width:520px}
@@ -301,6 +309,7 @@ body.touch .opt{padding:12px 8px}
   </div>
   <div id="koInfo"><span id="koMine"></span><span id="koEnemy"></span></div>
   <div id="feed"></div>
+  <div id="voice" class="hidden"><button id="voiceBtn"><b id="voiceMic">MIC OFF</b><kbd>N</kbd></button><span id="voiceWho"></span></div>
   <div id="chat"><div id="chatLog"></div><div id="chatRow" class="hidden"><input id="chatIn" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="Say something" aria-label="Chat message"><button id="chatSend">SEND</button></div><div id="chatHint" class="kb"><kbd>Y</kbd> Chat</div></div>
   <div id="toast"><div id="toastMain"></div><div id="toastSub"></div></div>
   <div id="count" class="hidden"></div>
@@ -391,7 +400,7 @@ body.touch .opt{padding:12px 8px}
       <div><h2>Join a friend's room</h2><div class="onjoin"><input id="onCode" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="btn" id="onJoin">JOIN</button></div></div>
     </div>
     <div class="lotip" id="onMsg"></div>
-    <div class="rules">Stay safe: other players see the name you type here and what you write in the chat. Never share your real name, where you live, or a password.</div>
+    <div class="rules">Stay safe: other players see the name you type here and what you write in the chat. Never share your real name, where you live, or a password.<br>Voice chat: your microphone stays off until you press MIC, and only the people in your room can hear you.</div>
   </div>
 </div>
 
@@ -421,6 +430,8 @@ body.touch .opt{padding:12px 8px}
       <button class="btn" id="roomStart">START MATCH</button>
       <button class="btn alt" id="roomTeam">SWITCH TEAM</button>
       <button class="btn alt" id="roomWeapons">WEAPONS</button>
+      <button class="btn alt hidden" id="roomMic">MIC: OFF</button>
+      <button class="btn alt hidden" id="roomHear">VOICES: ON</button>
     </div>
   </div>
 </div>
@@ -429,6 +440,7 @@ body.touch .opt{padding:12px 8px}
   <div class="panel">
     <h1 class="big" id="pauseTitle">PAUSED</h1>
     <div class="tag small hidden" id="pauseNet"></div>
+    <div class="row hidden" id="pauseVoice" style="margin-bottom:14px"><button class="btn alt small" id="pauseMic">MIC: OFF</button><button class="btn alt small" id="pauseHear">VOICES: ON</button></div>
     <div class="set"><span id="sensLbl">Mouse speed</span> <input type="range" id="sens" min="0.3" max="2.5" step="0.05"></div>
     <div class="row"><button class="btn" id="btnResume">RESUME</button><button class="btn alt" id="btnLoadout">LOADOUT</button><button class="btn alt" id="btnMute">SOUND: ON</button><button class="btn alt" id="btnQuit">QUIT</button></div>
     <div class="keys"><kbd>WASD</kbd> move <kbd>Mouse</kbd> look <kbd>E</kbd> aim <kbd>Click</kbd> shoot <kbd>R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd>Space</kbd> jump <kbd>C</kbd> slide <kbd>B</kbd> emote <kbd>M</kbd> weapons <kbd>Shift</kbd> sprint <kbd>Tab</kbd> scores</div>
@@ -466,11 +478,11 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798100004"></script>
-<script src="js/render.js?v=1798100004"></script>
-<script src="js/maps.js?v=1798100004"></script>
-<script src="js/entities.js?v=1798100004"></script>
-<script src="js/net.js?v=1798100004"></script>
-<script src="js/game.js?v=1798100004"></script>
+<script src="js/core.js?v=1798100007"></script>
+<script src="js/render.js?v=1798100007"></script>
+<script src="js/maps.js?v=1798100007"></script>
+<script src="js/entities.js?v=1798100007"></script>
+<script src="js/net.js?v=1798100007"></script>
+<script src="js/game.js?v=1798100007"></script>
 </body>
 </html>
