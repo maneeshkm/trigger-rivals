@@ -362,6 +362,50 @@
   TR.WEAPONS.barrel = { name: 'Exploding barrel', kind: 'Barrel' };
   TR.GUNS.barrel = { muzzle: 0, hand: 0, boxes: [[0, 0, 0, 0.3, 0.3, 0.46, RD], [0, 0, 0, 0.31, 0.31, 0.11, AC], [0, 0, 0.2, 0.31, 0.31, 0.03, BK], [0, 0, -0.2, 0.31, 0.31, 0.03, BK]] };
   TR.WEAPONS.bat.push = 9; TR.WEAPONS.hammer.push = 10; TR.WEAPONS.chainsaw.push = 0.5;   // how hard a swing shoves what it hits
+  // ---- bow, daggers and war horn ----
+  TR.WEAPONS.bow = Object.assign({}, TR.WEAPONS.crossbow, { name: 'Sky Bow', doubleJump: true, dmg: 95, rate: 1.3, zoom: 1.5, head: 1.8, move: 1.08, kind: 'Bow', tip: 'One arrow at a time. Lets you double jump' });
+  TR.WEAPONS.daggers = Object.assign({}, TR.WEAPONS.fists, { name: 'Twin Fangs', dmg: 30, rate: 4.6, range: 2.4, move: 1.12, snd: 'slash', kind: 'Daggers', tip: 'Very fast cuts. Lets you double jump' });
+  TR.WEAPONS.warhorn = UTIL({ name: 'War Horn', throw: false, horn: true, util: 'horn', dmg: 0, blast: 0, snd: 'horn', kind: 'War horn', tip: 'Click to blow it: you run much faster for 6 seconds' });
+  TR.HORN_TIME = 6; TR.HORN_REST = 10; TR.HORN_SPEED = 1.45;
+  // bow: held upright, limbs curving back to the string, one arrow on the rest
+  TR.GUNS.bow = { muzzle: -0.44, hand: 0, boxes: [
+    [0, 0, 0, 0.04, 0.16, 0.05, WD],
+    [0, 0.13, 0.01, 0.03, 0.12, 0.04, TN], [0, 0.24, 0.05, 0.028, 0.12, 0.035, TN], [0, 0.34, 0.11, 0.026, 0.1, 0.03, TN],
+    [0, -0.13, 0.01, 0.03, 0.12, 0.04, TN], [0, -0.24, 0.05, 0.028, 0.12, 0.035, TN], [0, -0.34, 0.11, 0.026, 0.1, 0.03, TN],
+    [0, 0.39, 0.14, 0.03, 0.03, 0.04, AC, 0.3], [0, -0.39, 0.14, 0.03, 0.03, 0.04, AC, 0.3], [0, 0, 0.15, 0.006, 0.78, 0.006, SV],
+    [0.03, 0.03, -0.12, 0.012, 0.012, 0.54, WD], [0.03, 0.03, -0.41, 0.03, 0.03, 0.05, SV], [0.03, 0.03, 0.12, 0.004, 0.05, 0.06, RD]], rl: { t: 'front', i: [10, 11, 12] } };
+  // daggers: one short blade in each hand
+  const DAG = (x, y) => [[x, y, 0.07, 0.03, 0.04, 0.13, BK], [x, y, 0, 0.08, 0.05, 0.02, AC, 0.3], [x, y, -0.16, 0.012, 0.045, 0.3, SV], [x, y - 0.005, -0.33, 0.012, 0.028, 0.06, SV], [x, y, 0.145, 0.036, 0.046, 0.02, AC, 0.3]];
+  TR.GUNS.daggers = { muzzle: -0.4, hand: 0.06, pose: [0.5, 0.3, 0, 0], boxes: DAG(0, -0.01).concat(DAG(-0.2, -0.03)) };
+  // war horn: a curved horn with gold bands, wide at the far end
+  const HN = [0.9, 0.85, 0.7], HB = [0.45, 0.3, 0.18];
+  TR.GUNS.warhorn = { muzzle: -0.3, hand: 0.05, boxes: [
+    [0, 0, 0.12, 0.035, 0.035, 0.1, HB], [0, 0.005, 0.03, 0.05, 0.05, 0.1, HN], [0, 0.02, -0.06, 0.065, 0.065, 0.1, HN], [0, 0.05, -0.15, 0.08, 0.08, 0.1, HN],
+    [0, 0.09, -0.23, 0.1, 0.1, 0.09, HN], [0, 0.14, -0.3, 0.125, 0.125, 0.07, HN], [0, 0.17, -0.34, 0.14, 0.14, 0.02, AC, 0.3], [0, 0, 0.075, 0.056, 0.056, 0.02, AC, 0.3], [0, 0.035, -0.105, 0.086, 0.086, 0.02, AC, 0.3]] };
+
+  // ---- skins: another look for one weapon. The parts keep their order, so the reload moves the same pieces. ----
+  const recol = (boxes, map) => boxes.map((a, i) => [a[0], a[1], a[2], a[3], a[4], a[5], map(a[6], i), a[7]]);
+  const skinOf = (id, boxes) => Object.assign({}, TR.GUNS[id], { boxes });
+  const JG = [0.24, 0.6, 0.24], JD = [0.12, 0.36, 0.15], JL = [0.5, 0.85, 0.32];
+  // green sniper: bright green body and stock, darker green handguard, light camo patches
+  TR.GUNS.sniper_jungle = skinOf('sniper', recol(TR.GUNS.sniper.boxes, (c) => (c === GM ? JG : c === GY ? JD : c)).concat([
+    [0.036, 0.015, -0.2, 0.004, 0.04, 0.1, JL], [-0.036, 0.015, -0.2, 0.004, 0.04, 0.1, JL], [0.036, -0.02, 0, 0.004, 0.035, 0.09, JD], [-0.036, -0.02, 0, 0.004, 0.035, 0.09, JD],
+    [0.03, 0, 0.27, 0.004, 0.04, 0.12, JL], [-0.03, 0, 0.27, 0.004, 0.04, 0.12, JL], [0.032, 0.02, -0.43, 0.004, 0.03, 0.08, JL], [-0.032, 0.02, -0.43, 0.004, 0.03, 0.08, JL]]));
+  // firework launcher: a yellow tube with black stripes, a red firework in the front and a fuse at the back
+  const FWY = [1, 0.82, 0.12], FWR = [0.95, 0.2, 0.18], FWW = [0.95, 0.95, 0.97];
+  TR.GUNS.rpg_firework = skinOf('rpg', recol(TR.GUNS.rpg.boxes, (c, i) => (i === 0 ? FWY : i === 1 || i === 3 ? BK : i === 2 ? FWY : i === 4 ? FWR : i === 5 ? FWW : i === 6 ? AC : BK)).concat(
+    [-0.42, -0.28, -0.16, -0.04, 0.26].map((z) => [0, 0.02, z, 0.074, 0.074, 0.06, BK]), [[0, 0.02, 0.4, 0.012, 0.012, 0.08, TN], [0, 0.02, 0.45, 0.03, 0.03, 0.03, AC, 0.9]]));
+  // throwing stars: a four-point star in each hand
+  const STAR = (x, y) => [[x, y, -0.15, 0.014, 0.09, 0.09, SV], [x, y + 0.09, -0.15, 0.012, 0.1, 0.04, SV], [x, y - 0.09, -0.15, 0.012, 0.1, 0.04, SV], [x, y, -0.24, 0.012, 0.04, 0.1, SV], [x, y, -0.06, 0.012, 0.04, 0.1, SV],
+    [x, y + 0.155, -0.15, 0.012, 0.04, 0.018, SV], [x, y - 0.155, -0.15, 0.012, 0.04, 0.018, SV], [x, y, -0.305, 0.012, 0.018, 0.04, SV], [x, y, 0.005, 0.012, 0.018, 0.04, SV], [x, y, -0.15, 0.018, 0.035, 0.035, BK]];
+  TR.GUNS.daggers_star = skinOf('daggers', STAR(0, 0).concat(STAR(-0.2, -0.02)));
+  TR.SKINS = {
+    jungle: { wep: 'sniper', model: 'sniper_jungle', name: 'Jungle Longshot', tip: 'A green sniper with camo patches' },
+    firework: { wep: 'rpg', model: 'rpg_firework', name: 'Firework Launcher', tip: 'A striped party tube for the rocket launcher' },
+    stars: { wep: 'daggers', model: 'daggers_star', name: 'Throwing Stars', tip: 'Four-point stars instead of daggers' }
+  };
+  // the model a character shows for a weapon: its skin if one is on, else the weapon's own
+  TR.gunOf = (c, wid) => { const k = c && c.loadout && c.loadout.skins && TR.SKINS[c.loadout.skins[wid]]; return TR.GUNS[k && k.wep === wid ? k.model : wid]; };
   for (const id in TR.GUNS) TR.GUNS[id].top = Math.max.apply(null, TR.GUNS[id].boxes.map((a) => a[1] + a[4] / 2));
   // Side-on picture of a gun for the loadout tiles, drawn from the same boxes.
   TR.gunIcon = function (id, w, h, mono) {
@@ -518,7 +562,7 @@
     },
     swap(c, slot) {
       if (slot === c.cur || !c.weapons[slot]) return;
-      if (!c.wep.def.throw) c.wep.reloadT = 0; // a grenade keeps recharging in your pocket
+      if (!c.wep.def.throw && !c.wep.def.horn) c.wep.reloadT = 0; // a grenade or horn keeps recharging in your pocket
       c.cur = slot; c.swapT = 0.3; c.wep.cd = Math.max(c.wep.cd, 0.3); c.ads = false;
     },
     // A raised katana sends a shot back: the shooter takes the damage instead of the target.
@@ -587,6 +631,14 @@
     launch(c, power) {
       const pitch = c.pitch + 0.14, cp = Math.cos(pitch), fx = -Math.sin(c.yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(c.yaw) * cp, sp = 7 + 15 * power;
       return { x: c.x + fx * 0.5, y: c.y + 1.5 + fy * 0.5, z: c.z + fz * 0.5, vx: fx * sp + c.vx * 0.5, vy: fy * sp + Math.max(0, c.vy) * 0.3, vz: fz * sp + c.vz * 0.5 };
+    },
+    // War horn: one blow makes you run fast for a while, then the horn needs a rest.
+    horn(c) {
+      const w = c.wep;
+      c.hornT = TR.HORN_TIME; w.ammo = 0; w.reloadMax = TR.HORN_REST; w.reloadT = TR.HORN_REST; w.rs = 9; w.cd = 0.5;
+      A.play('horn', c === TR.G.player ? 1 : 0.5);
+      FX.burst(c.x, c.y + 1, c.z, [1, 0.85, 0.3], 14, 4, 0.5);
+      if (c === TR.G.player && TR.G.ui) TR.G.ui.notice('WAR HORN', 'You run faster for ' + TR.HORN_TIME + ' seconds');
     },
     throwNade(c, power) {
       const w = c.wep, d = w.def, n = this.launch(c, power), N = TR.Nades;
@@ -1292,7 +1344,8 @@
       const busy = c.wep.reloadT > 0 || c.swapT > 0;
       if (busy && !c.eHeld) c.eAim = false;
       c.ads = (I.R || c.eAim) && !busy && !d.melee && !d.throw;
-      let sp = 6.4 * (c.loadout.perk === 'runner' ? 1.1 : 1) * (d.move || 1);
+      c.hornT = (c.hornT || 0) - dt;
+      let sp = 6.4 * (c.loadout.perk === 'runner' ? 1.1 : 1) * (d.move || 1) * (c.hornT > 0 ? TR.HORN_SPEED : 1);
       if (c.ads) sp *= 0.6; else if ((I.keys.ShiftLeft || I.keys.ShiftRight || I.sprint) && mz > 0) sp *= 1.3;
       if (c.slowT > 0) sp *= 0.4;
       const wx = -Math.sin(c.yaw) * mz + Math.cos(c.yaw) * mx, wz = -Math.cos(c.yaw) * mz - Math.sin(c.yaw) * mx;
@@ -1316,7 +1369,12 @@
       if (I.keys.Space && c.onGround) c.vy = 7.4;
       else if (I.just.Space && !c.onGround && d.doubleJump && !c.airJumped) { c.vy = 7.8; c.airJumped = true; FX.burst(c.x, c.y, c.z, [1, 1, 1], 6, 2.5, 0.1); A.play('spawn', 0.6); }
       const n = c.weapons.length;
+      if (G.phase === 'hub') { c.charge = 0; return; }   // nobody carries a weapon in the lobby
       for (let i = 0; i < n; i++) if (I.just['Digit' + (i + 1)]) Combat.swap(c, i);
+      if (d.horn) {
+        if ((I.justL || I.L) && c.wep.ammo > 0 && c.wep.cd <= 0 && c.wep.reloadT <= 0 && c.swapT <= 0) Combat.horn(c);
+        c.charge = 0; return;
+      }
       if (I.just.KeyR) Combat.reload(c);
       if (d.throw) {
         // Grenade: hold click to wind up, let go to throw.

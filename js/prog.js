@@ -33,7 +33,7 @@
     { id: 'multi', n: [1, 2, 3], text: 'Get {n} double knockouts', one: 'Get a double knockout' },
     { id: 'streak', n: [3, 4, 5], text: 'Get {n} knockouts in a row without being knocked out', max: true }
   ];
-  const PAY = [[40, 100], [60, 150], [80, 200]];       // [money, XP] for an easy, medium and hard mission
+  const PAY = [[4000, 100], [6000, 150], [8000, 200]];       // [money, XP] for an easy, medium and hard mission
   const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
   function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
   function missions() {
@@ -70,7 +70,7 @@
     if (TR.G) TR.G.xpEarned = (TR.G.xpEarned || 0) + n;
     const after = levelOf(s.xp).lv;
     for (let lv = before + 1; lv <= after; lv++) {
-      const gift = 20 + lv * 5, rk = rankOf(lv), up = rankOf(lv - 1).name !== rk.name;
+      const gift = 2000 + lv * 500, rk = rankOf(lv), up = rankOf(lv - 1).name !== rk.name;
       s.money = (s.money || 0) + gift; if (TR.G) { TR.G.earned = (TR.G.earned || 0) + gift; TR.G.levelUps = (TR.G.levelUps || 0) + 1; }
       callout('LEVEL ' + lv, (up ? 'New rank: ' + rk.name + '!  ' : '') + '+' + cash(gift), 'lvl', 'level');
     }

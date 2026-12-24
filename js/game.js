@@ -92,7 +92,7 @@
   function finish(w, why) {
     if (G.phase !== 'live') return;
     G.phase = 'roundEnd'; G.phaseT = 4; G.matchOver = true;
-    const me = w === G.player, pos = ranked().indexOf(G.player) + 1, pay = me ? 50 : pos <= 3 ? 20 : 10;
+    const me = w === G.player, pos = ranked().indexOf(G.player) + 1, pay = me ? 5000 : pos <= 3 ? 2000 : 1000;
     S().money = (S().money || 0) + pay; G.earned += pay; TR.save.store();
     G.result = { won: me, mvp: -1, title: me ? 'VICTORY' : place(pos) + ' PLACE', score: '<b>' + esc(w.name) + '</b> ' + (me ? 'win ' : 'wins ') + (G.rule === 'gun' ? 'Gun Game' : 'Free-for-all') + (why ? ' <small>(' + why + ')</small>' : '') };
     toast(me ? 'YOU WIN' : w.name + ' WINS', (me ? '' : 'You came ' + place(pos) + '.  ') + '+' + cash(pay), 4);
@@ -141,7 +141,7 @@
     if (G.waveQ.length && G.spawnT <= 0 && zombiesAlive() < 12) { spawnZombie(G.waveQ.shift()); G.spawnT = 0.45; }
     if (!G.waveQ.length && !zombiesAlive()) {
       // wave cleared: money, a breather, and everyone who was knocked out comes back
-      const pay = 10 + (G.wave % 5 === 0 ? 20 : 0);
+      const pay = 1000 + (G.wave % 5 === 0 ? 2000 : 0);
       S().money = (S().money || 0) + pay; G.earned += pay; TR.Prog.wave();
       for (const c of G.chars) if (c.team === 0) { if (!c.alive) { c.spawn(TR.pick(World.spawns[0])); FX.beam(c.x, c.z, TR.TEAM_COL[0], 0.6); } else c.hp = c.maxHp; }
       show('dead', false); show('specBar', false);
@@ -283,6 +283,7 @@
   }
   G.onKill = function (att, v, head, wid, how) {
     TR.Prog.kill(att, v, head, wid, how);
+    if (att === G.player && v !== att && !v.dummy && G.phase === 'live') { const pay = v.zombie ? ZOMBIE_MONEY : KO_MONEY; S().money = (S().money || 0) + pay; G.earned += pay; }
     if (G.ffa) v.respawnT = 3;
     if (G.rule === 'gun' && att !== v && G.phase === 'live') { att.rung = (att.rung || 0) + 1; if (att.rung >= LADDER.length) { att.rung = LADDER.length - 1; finish(att, 'a knockout with every gun'); } else giveGun(att); }
     const mark = how === 'backstab' ? '<i class="fm">BACKSTAB</i>' : how === 'reflect' ? '<i class="fm">REFLECT</i>' : head ? '<i class="fm">HEADSHOT</i>' : '';
@@ -335,20 +336,29 @@
     G.roster = { blue: names.splice(0, mode.n[0] - 1), red: names.splice(0, mode.n[1]) };
   }
   // The player's loadout: a primary gun, the pistol, a melee weapon and a grenade. Some weapons are bought with money.
-  const PRIMARIES = ['rifle', 'heavyrifle', 'smg', 'carbine', 'burst', 'lmg', 'minigun', 'shotgun', 'dbarrel', 'autoshot', 'sniper', 'dmr', 'heavysniper', 'crossbow', 'laser', 'launcher', 'rpg', 'minirockets', 'tommy', 'scout', 'flamer', 'railgun', 'bouncer', 'plasma'];
-  const SECONDARIES = ['pistol', 'revolver', 'uzi', 'handcannon', 'dualies', 'sawedoff', 'zapper', 'flare'], MELEES = ['fists', 'bat', 'katana', 'balisong', 'hammer', 'spear', 'axe', 'chainsaw'];
-  // Explosive utilities: the fourth slot (key 4). You carry one kind at a time.
-  const UTILS = ['grenade', 'impact', 'sticky', 'satchel', 'dynamite', 'cluster', 'molotov', 'mine', 'flash', 'smoke', 'freeze', 'vortex'];
-  const PRICES = { smg: 40, shotgun: 60, burst: 80, sniper: 100, lmg: 150, launcher: 200, rpg: 250, revolver: 30, uzi: 50, bat: 20, katana: 300, balisong: 10500,
-    heavyrifle: 70, carbine: 110, minigun: 400, dbarrel: 90, autoshot: 180, dmr: 120, heavysniper: 300, crossbow: 140, laser: 350, minirockets: 280, handcannon: 80, dualies: 90, hammer: 150, spear: 120,
-    tommy: 120, scout: 130, flamer: 320, railgun: 380, bouncer: 240, plasma: 300, sawedoff: 60, zapper: 110, flare: 90, axe: 100, chainsaw: 260,
-    impact: 30, sticky: 50, satchel: 120, dynamite: 100, cluster: 150, molotov: 60, mine: 90, flash: 40, smoke: 30, freeze: 70, vortex: 200, e_cheer: 20, e_spin: 40, e_dance: 60 }, WIN_MONEY = 10, SOLO_HP = 300000;
-  // TESTING: while this is true every weapon is free. Set it to false to make the prices above count.
-  const ALL_FREE = true;
+  const PRIMARIES = ['rifle', 'heavyrifle', 'smg', 'carbine', 'burst', 'lmg', 'minigun', 'shotgun', 'dbarrel', 'autoshot', 'sniper', 'dmr', 'heavysniper', 'crossbow', 'laser', 'launcher', 'rpg', 'minirockets', 'tommy', 'scout', 'flamer', 'railgun', 'bouncer', 'plasma', 'bow'];
+  const SECONDARIES = ['pistol', 'revolver', 'uzi', 'handcannon', 'dualies', 'sawedoff', 'zapper', 'flare'], MELEES = ['fists', 'daggers', 'bat', 'katana', 'balisong', 'hammer', 'spear', 'axe', 'chainsaw'];
+  // Utilities: the fourth slot (key 4). You carry one kind at a time.
+  const UTILS = ['grenade', 'warhorn', 'impact', 'sticky', 'satchel', 'dynamite', 'cluster', 'molotov', 'mine', 'flash', 'smoke', 'freeze', 'vortex'];
+  const PRICES = { smg: 8000, shotgun: 8000, burst: 9000, sniper: 10000, lmg: 10000, launcher: 11000, rpg: 12000, revolver: 6000, uzi: 7000, bat: 5000, katana: 10000, balisong: 10500,
+    heavyrifle: 9000, carbine: 9000, minigun: 14000, dbarrel: 9000, autoshot: 11000, dmr: 10000, heavysniper: 12000, crossbow: 9000, laser: 12000, minirockets: 12000, handcannon: 8000, dualies: 8000, hammer: 8000, spear: 8000,
+    tommy: 9000, scout: 10000, flamer: 12000, railgun: 13000, bouncer: 11000, plasma: 12000, sawedoff: 7000, zapper: 8000, flare: 7000, axe: 8000, chainsaw: 11000, bow: 10000, daggers: 9000,
+    impact: 6000, sticky: 7000, satchel: 9000, dynamite: 8000, cluster: 10000, molotov: 7000, mine: 8000, flash: 6000, smoke: 5000, freeze: 8000, vortex: 11000, warhorn: 9000, e_cheer: 2000, e_spin: 4000, e_dance: 6000,
+    s_jungle: 10000, s_firework: 12000, s_stars: 9000 }, WIN_MONEY = 2000, KO_MONEY = 1000, ZOMBIE_MONEY = 100, ACE_MONEY = 10000, SOLO_HP = 300000;
+  // Every weapon is bought with the money you win. The starter kit (assault rifle, pistol, fists, grenade) is free.
+  const ALL_FREE = false;
   const owns = (id) => ALL_FREE || !PRICES[id] || !!(S().owned && S().owned[id]);
   // Emotes always cost money, also while the weapons are free for testing. Wave has no price: everyone starts with it.
   const ownsEmote = (id) => !PRICES['e_' + id] || !!(S().owned && S().owned['e_' + id]);
   const cash = (n) => '$' + Math.floor(n).toLocaleString('en-US');
+  const ownsSkin = (id) => !!(S().owned && S().owned['s_' + id]);
+  // the skins that are switched on, by weapon: { sniper: 'jungle' }
+  function mySkins() {
+    const o = {}, w = S().wskins || {};
+    for (const wid in w) { const k = TR.SKINS[w[wid]]; if (k && k.wep === wid && ownsSkin(w[wid])) o[wid] = w[wid]; }
+    return o;
+  }
+  const cleanSkins = (x) => { const o = {}; if (x && typeof x === 'object') for (const wid in x) { const k = TR.SKINS[x[wid]]; if (k && k.wep === wid) o[wid] = x[wid]; } return o; };
   function myLoadout() {
     if (!S().owned || typeof S().owned !== 'object') S().owned = {};
     if (!(S().money >= 0)) S().money = 0;
@@ -359,14 +369,14 @@
     if (!TR.EMOTES[S().emote] || !ownsEmote(S().emote)) S().emote = 'wave';
     if (!FINISHES[S().skin] || !ownsLook('skin', S().skin)) S().skin = '';
     if (!OUTFITS[S().fit] || OUTFITS[S().fit].hidden || !ownsLook('fit', S().fit)) S().fit = '';
-    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit };
+    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit, skins: mySkins() };
   }
   function botLoadout(level) {
     const pool = (level || S().diff) === 'l1' ? ['rifle', 'smg', 'shotgun', 'tommy'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper', 'tommy', 'heavyrifle'];
     const lv = level || S().diff, util = lv === 'l3' ? TR.pick(['grenade', 'grenade', 'impact', 'molotov', 'flash']) : 'grenade';   // the better bots throw these
     // some bots dress up and carry a coloured weapon, so a match has some variety
     const fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden), fins = Object.keys(FINISHES).filter((k) => k);
-    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '' };
+    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.35 ? { sniper: 'jungle', rpg: 'firework', daggers: 'stars' } : {} };
   }
 
   // A loadout that came from another computer: only real weapons, each in its own slot.
@@ -374,7 +384,7 @@
     const g = lo && Array.isArray(lo.guns) ? lo.guns : [], perk = lo && TR.PERKS[lo.perk] ? lo.perk : 'armor';
     const guns = [PRIMARIES.includes(g[0]) ? g[0] : PRIMARIES[0], SECONDARIES.includes(g[1]) ? g[1] : SECONDARIES[0]];
     if (g.length > 2) guns.push(MELEES.includes(g[2]) ? g[2] : MELEES[0], UTILS.includes(g[3]) ? g[3] : UTILS[0]);
-    return { guns, perk, skin: lo && FINISHES[lo.skin] ? lo.skin : '', fit: lo && OUTFITS[lo.fit] && !OUTFITS[lo.fit].hidden ? lo.fit : '' };
+    return { guns, perk, skin: lo && FINISHES[lo.skin] ? lo.skin : '', fit: lo && OUTFITS[lo.fit] && !OUTFITS[lo.fit].hidden ? lo.fit : '', skins: cleanSkins(lo && lo.skins) };
   }
   const pvpOpen = () => ALL_FREE || S().botWins >= PVP_WINS;   // online play opens after 3 wins against bots (open for everyone in test mode)
 
@@ -556,7 +566,11 @@
     if (wins) G.wins = wins; else G.wins[winner]++;
     const won = winner === G.player.team;
     let reason = reasonText(winner, code);
-    if (won) { S().money = (S().money || 0) + WIN_MONEY; G.earned += WIN_MONEY; TR.save.store(); reason += '  +' + cash(WIN_MONEY); }
+    if (won) {
+      // knocking out the whole team yourself tops the round up to the full ace prize
+      const p = G.player, foes = G.chars.filter((c) => TR.foe(p, c)).length, ace = foes >= 2 && (p.roundKos || 0) >= foes ? Math.max(0, ACE_MONEY - foes * KO_MONEY - WIN_MONEY) : 0;
+      S().money = (S().money || 0) + WIN_MONEY + ace; G.earned += WIN_MONEY + ace; TR.save.store(); reason += '  +' + cash(WIN_MONEY) + (ace ? '  ACE +' + cash(ace) : '');
+    }
     G.matchOver = G.wins[winner] >= WIN_ROUNDS;
     if (Net.live && Net.isHost) Net.ev(['rend', winner, code, G.wins.slice()]);
     if (G.matchOver) botSay(anyBot(), 'over', 0.5, true);
@@ -856,24 +870,24 @@
     blob(tx, ty, tz, 0.15, 0.12, 0.16, 0.12, 0.12, 0.15, e);                           // glove
   }
 
-  // ---------- looks: weapon skins and outfits, bought with money ----------
-  // A weapon skin recolours every weapon you hold. An outfit changes your hat, arms and legs; the chest keeps your team colour.
+  // ---------- looks: wraps, skins and outfits, bought with money ----------
+  // A wrap recolours every weapon you hold. A skin gives one weapon a new shape (TR.SKINS). An outfit changes your hat, arms and legs; the chest keeps your team colour.
   const FINISHES = {
     '': { name: 'Standard', col: [0.45, 0.47, 0.52] },
-    snow: { name: 'Snow', col: [0.96, 0.97, 1.0], price: 100 }, ruby: { name: 'Ruby', col: [0.92, 0.14, 0.2], price: 150 },
-    ice: { name: 'Ice', col: [0.5, 0.85, 1.0], price: 150 }, toxic: { name: 'Toxic', col: [0.45, 0.95, 0.28], price: 150 },
-    void: { name: 'Void', col: [0.62, 0.3, 0.98], price: 200 }, gold: { name: 'Gold', col: [1.0, 0.8, 0.22], price: 300 },
-    rainbow: { name: 'Rainbow', col: [1, 0.4, 0.8], price: 500, rainbow: true }
+    snow: { name: 'Snow', col: [0.96, 0.97, 1.0], price: 3000 }, ruby: { name: 'Ruby', col: [0.92, 0.14, 0.2], price: 4000 },
+    ice: { name: 'Ice', col: [0.5, 0.85, 1.0], price: 4000 }, toxic: { name: 'Toxic', col: [0.45, 0.95, 0.28], price: 4000 },
+    void: { name: 'Void', col: [0.62, 0.3, 0.98], price: 5000 }, gold: { name: 'Gold', col: [1.0, 0.8, 0.22], price: 8000 },
+    rainbow: { name: 'Rainbow', col: [1, 0.4, 0.8], price: 12000, rainbow: true }
   };
   const DARK = [0.1, 0.1, 0.13], WHITEC = [0.95, 0.95, 0.97], GOLDC = [1.0, 0.8, 0.22];
   const OUTFITS = {
     '': { name: 'Soldier', sw: [0.3, 0.45, 0.8] },
-    ninja: { name: 'Ninja', hat: 'ninja', arms: [0.13, 0.13, 0.17], legs: [0.1, 0.1, 0.13], sw: [0.13, 0.13, 0.17], price: 150 },
-    gent: { name: 'Top Hat', hat: 'tophat', arms: [0.16, 0.16, 0.2], legs: [0.12, 0.12, 0.15], sw: [0.2, 0.2, 0.26], price: 180 },
-    santa: { name: 'Santa', hat: 'santa', arms: [0.82, 0.12, 0.14], legs: [0.7, 0.1, 0.12], sw: [0.82, 0.12, 0.14], price: 200 },
-    viking: { name: 'Viking', hat: 'horns', arms: [0.5, 0.36, 0.24], legs: [0.36, 0.26, 0.18], sw: [0.5, 0.36, 0.24], price: 220 },
-    robot: { name: 'Robot', hat: 'antenna', arms: [0.6, 0.63, 0.68], legs: [0.42, 0.44, 0.5], skin: [0.7, 0.73, 0.78], sw: [0.6, 0.63, 0.68], price: 250 },
-    king: { name: 'King', hat: 'crown', arms: [0.5, 0.2, 0.7], legs: [0.36, 0.14, 0.5], sw: [0.5, 0.2, 0.7], price: 400 },
+    ninja: { name: 'Ninja', hat: 'ninja', arms: [0.13, 0.13, 0.17], legs: [0.1, 0.1, 0.13], sw: [0.13, 0.13, 0.17], price: 5000 },
+    gent: { name: 'Top Hat', hat: 'tophat', arms: [0.16, 0.16, 0.2], legs: [0.12, 0.12, 0.15], sw: [0.2, 0.2, 0.26], price: 6000 },
+    santa: { name: 'Santa', hat: 'santa', arms: [0.82, 0.12, 0.14], legs: [0.7, 0.1, 0.12], sw: [0.82, 0.12, 0.14], price: 6000 },
+    viking: { name: 'Viking', hat: 'horns', arms: [0.5, 0.36, 0.24], legs: [0.36, 0.26, 0.18], sw: [0.5, 0.36, 0.24], price: 7000 },
+    robot: { name: 'Robot', hat: 'antenna', arms: [0.6, 0.63, 0.68], legs: [0.42, 0.44, 0.5], skin: [0.7, 0.73, 0.78], sw: [0.6, 0.63, 0.68], price: 8000 },
+    king: { name: 'King', hat: 'crown', arms: [0.5, 0.2, 0.7], legs: [0.36, 0.14, 0.5], sw: [0.5, 0.2, 0.7], price: 12000 },
     zombie: { name: 'Zombie', hat: 'none', skin: [0.52, 0.72, 0.42], hidden: true }
   };
   const lookPrice = (kind, id) => ((kind === 'skin' ? FINISHES[id] : OUTFITS[id]) || {}).price || 0;
@@ -919,7 +933,7 @@
   const MARKSMAN = { sniper: 1, heavysniper: 1, scout: 1, dmr: 1, railgun: 1 };
   function drawChar(c) {
     const tc = TR.colOf(c), e = c.protectT > 0 ? 0.5 : 0;
-    const fit = OUTFITS[c.zombie ? 'zombie' : c.loadout.fit] || OUTFITS[''], sk = fit.skin || SKIN, fin = c.loadout.skin;
+    const fit = OUTFITS[c.zombie ? 'zombie' : c.loadout.fit] || OUTFITS[''], sk = fit.skin || SKIN, bare = G.phase === 'hub';   // bare: nobody carries a weapon in the lobby
     const lg = fit.legs || [tc[0] * 0.42, tc[1] * 0.42, tc[2] * 0.42], ar = fit.arms || [tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8], atc = fit.arms ? [ar[0] / 0.8, ar[1] / 0.8, ar[2] / 0.8] : tc;
     // emote pose: turn, hop, leg swing and where each arm points (PI = straight up)
     const em = c.emote, t = em ? em.t : 0;
@@ -931,7 +945,8 @@
       else if (em.id === 'spin') { turn = t * 11; armL = armR = Math.PI * 0.55; hop = 0.08; }
       else if (em.id === 'dance') { turn = Math.sin(t * 5) * 0.7; sw = Math.sin(t * 11) * 0.7; armL = Math.PI * 0.6 + Math.sin(t * 11) * 1.2; armR = Math.PI * 0.6 - Math.sin(t * 11) * 1.2; hop = Math.abs(Math.sin(t * 11)) * 0.12; }
     }
-    const mk = !em && MARKSMAN[c.wep.id], still = 1 - c.walkAmt * 0.7;
+    if (bare && !em) { armL = 0.12 - sw * 0.7; armR = 0.12 + sw * 0.7; }
+    const mk = !em && !bare && MARKSMAN[c.wep.id], still = 1 - c.walkAmt * 0.7;
     const bt = mk ? -0.5 : 0, drop = mk ? 0.04 * still : 0;      // how far the body turns away from the aim, and the slight crouch
     let legL = sw, legR = -sw;
     if (mk) { legL = sw * 0.6 + 0.3 * still; legR = -sw * 0.6 - 0.26 * still; }   // front foot forward, back foot back
@@ -962,7 +977,7 @@
     part(hx0, 1.46, hz0, hd, 0, 0.3, 0.13, 0.44, 0.22, 0.18, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);        // helmet back
     }
     part(hx0, 1.46, hz0, hd, -0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); part(hx0, 1.46, hz0, hd, 0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); // ear pieces
-    const gun = TR.GUNS[c.wep.id], gs = 1.1;
+    const gun = TR.gunOf(c, c.wep.id), gs = 1.1, fin = gun === TR.GUNS[c.wep.id] ? c.loadout.skin : '';
     if (mk) {
       if (gun.butt === undefined) gun.butt = Math.max.apply(null, gun.boxes.map((a) => a[2] + a[5] / 2));
       // the gun turns about the shoulder; its butt sits in the shoulder and the scope comes up to the eye
@@ -979,13 +994,14 @@
       }
       return;
     }
-    part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.26, 0, 0.16, 0.52, 0.16, ar[0], ar[1], ar[2], e);
+    const ax = em || bare ? 0 : 0.08;
+    part(-0.36, 1.34, 0, armL, ax, -0.26, 0, 0.16, 0.52, 0.16, ar[0], ar[1], ar[2], e);
     part(0.36, 1.34, 0, armR, 0, -0.26, 0, 0.16, 0.52, 0.16, ar[0], ar[1], ar[2], e);
-    part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); part(0.36, 1.34, 0, armR, 0, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); // hands
-    part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); part(0.36, 1.34, 0, armR, 0, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); // shoulder pads
+    part(-0.36, 1.34, 0, armL, ax, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); part(0.36, 1.34, 0, armR, 0, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); // hands
+    part(-0.36, 1.34, 0, armL, ax, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); part(0.36, 1.34, 0, armR, 0, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); // shoulder pads
     const gz = -0.5 - gun.hand * gs;
-    if (!em) for (const a of gun.boxes) { const q = finish3(fin, a[6]); part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); }
-    if (c.fireT > 0) {
+    if (!em && !bare) for (const a of gun.boxes) { const q = finish3(fin, a[6]); part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); }
+    if (c.fireT > 0 && !bare) {
       M.trs(m1, 0.2, 1.3, 0, c.pitch, 0, 1, 1, 1); M.trs(m2, 0, 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.28, 0.28, 0.28);
       M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9);
     }
@@ -1009,9 +1025,9 @@
   const GUARD = TR.GUARD = [0.2, 1.3, -0.02, 0.06]; // katana guard stance: tilt, turn, shift right, shift up
   function drawViewmodel() {
     const p = G.player, w = p.wep;
-    if (!p.alive || !w || (w.def.scope && G.adsK > 0.8)) return;
+    if (!p.alive || !w || G.phase === 'hub' || (w.def.scope && G.adsK > 0.8)) return;
     const remote = w.def.util === 'satchel' && !!p.satchel; // a satchel is out: you hold its remote
-    const gun = TR.GUNS[remote ? 'detonator' : w.id], k = G.adsK, bobX = Math.sin(p.walkPhase) * 0.012 * p.walkAmt, bobY = Math.abs(Math.cos(p.walkPhase)) * 0.012 * p.walkAmt;
+    const gun = remote ? TR.GUNS.detonator : TR.gunOf(p, w.id), k = G.adsK, bobX = Math.sin(p.walkPhase) * 0.012 * p.walkAmt, bobY = Math.abs(Math.cos(p.walkPhase)) * 0.012 * p.walkAmt;
     const ps0 = gun.pose || [0, 0, 0, 0]; // how a melee weapon is held: tilt up, turn in, shift
     // a reflecting katana is held sideways across your view as a guard, hilt low on the right and the tip up to the left
     G.guardK = (G.guardK || 0) + ((w.def.reflect && p.reflectT > 0 ? 1 : 0) - (G.guardK || 0)) * 0.25;
@@ -1062,7 +1078,7 @@
     M.trs(base, x, y, z - 0.1, rx, ry, sc, sc, sc);
     const tc = TR.TEAM_COL[0];
     const vbox = (a, r, g, b, e) => { M.trs(m1, a[0], a[1], a[2], 0, 0, a[3], a[4], a[5]); M.mul(m2, base, m1); R.vm(m2, r, g, b, e); };
-    const fin = remote ? '' : p.loadout.skin;
+    const fin = remote || gun !== TR.GUNS[w.id] ? '' : p.loadout.skin;
     const moved = (a) => { const q = finish3(fin, a[6]); vbox([a[0] + ox, a[1] + oy, a[2] + oz, a[3], a[4], a[5]], q[0], q[1], q[2], a[7] || 0); };
     if (armed) gun.boxes.forEach((a, i) => {
       if (t >= 0 && rl.i.includes(i)) { if (!hidePart) moved(a); } else { const q = finish3(fin, a[6]); vbox(a, q[0], q[1], q[2], a[7] || 0); }
@@ -1269,6 +1285,7 @@
 
   // ---------- lobby ----------
   const ICONS = {};
+  const EARN = 'You get ' + cash(KO_MONEY) + ' for every knockout, ' + cash(WIN_MONEY) + ' for every round you win, and ' + cash(ACE_MONEY) + ' for a round where you knock out the whole team yourself.';
   const gunTile = (id) => '<img alt="" src="' + (ICONS[id] || (ICONS[id] = TR.gunIcon(id, 96, 48))) + '"><b>' + esc(TR.WEAPONS[id].kind) + '</b><small>' + esc(TR.WEAPONS[id].name) + '</small>';
   // One weapon tile. A weapon you do not own shows its price, and clicking it buys it if you have the money.
   function weaponTile(box, id, slotKey, tag) {
@@ -1279,7 +1296,7 @@
       A.init();
       if (!owns(id)) {
         const need = PRICES[id] - (S().money || 0);
-        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more to buy the ' + TR.WEAPONS[id].kind + '. You get ' + cash(WIN_MONEY) + ' for every round you win.', true); return; }
+        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more to buy the ' + TR.WEAPONS[id].kind + '. ' + EARN, true); return; }
         S().money -= PRICES[id]; S().owned[id] = true; A.play('buy');
       } else A.play('ui');
       S()[slotKey] = id; TR.save.store();
@@ -1298,7 +1315,7 @@
       A.init();
       if (!mine) {
         const need = PRICES[key] - (S().money || 0);
-        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more to buy the ' + em.name + ' emote. You get ' + cash(WIN_MONEY) + ' for every round you win.', true); return; }
+        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more to buy the ' + em.name + ' emote. ' + EARN, true); return; }
         S().money -= PRICES[key]; S().owned = S().owned || {}; S().owned[key] = true; A.play('buy');
       } else A.play('ui');
       S().emote = id; TR.save.store();
@@ -1307,7 +1324,28 @@
     };
     box.appendChild(b);
   }
-  // A weapon skin or an outfit in the shop.
+  // A skin in the shop: a new shape for one weapon. Click to buy it, click again to take it off.
+  function skinTile(box, id) {
+    const k = TR.SKINS[id], mine = ownsSkin(id), on = mine && (S().wskins || {})[k.wep] === id, b = document.createElement('button'), price = PRICES['s_' + id];
+    b.className = 'tile' + (on ? ' on' : '') + (mine ? '' : ' locked');
+    b.innerHTML = '<img alt="" src="' + (ICONS[k.model] || (ICONS[k.model] = TR.gunIcon(k.model, 96, 48))) + '"><b>' + esc(k.name) + '</b><small>for the ' + esc(TR.WEAPONS[k.wep].kind) + '</small>' + (mine ? '' : '<i class="price">' + cash(price) + '</i>');
+    b.onclick = () => {
+      A.init();
+      if (!mine) {
+        const need = price - (S().money || 0);
+        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more for the ' + k.name + ' skin. ' + EARN, true); return; }
+        S().money -= price; S().owned = S().owned || {}; S().owned['s_' + id] = true; A.play('buy');
+      } else A.play('ui');
+      const w = S().wskins = S().wskins || {};
+      if (on) delete w[k.wep]; else w[k.wep] = id;
+      TR.save.store();
+      loMsg(on ? k.name + ' is off. Your ' + TR.WEAPONS[k.wep].kind + ' looks normal again.' : k.name + ' is on: ' + k.tip + '.' + (owns(k.wep) ? '' : ' You still need to buy the ' + TR.WEAPONS[k.wep].kind + ' itself.'));
+      const p = G.player; if (p && G.inMatch) { p.loadout.skins = mySkins(); if (Net.live) Net.setLoadout(myLoadout()); }
+      renderLoadout(true);
+    };
+    box.appendChild(b);
+  }
+  // A wrap or an outfit in the shop.
   function lookTile(box, kind, id) {
     const d = (kind === 'skin' ? FINISHES : OUTFITS)[id], key = (kind === 'skin' ? 'f_' : 'o_') + id, mine = ownsLook(kind, id), b = document.createElement('button'), sw = d.sw || d.col;
     const css = d.rainbow ? 'linear-gradient(90deg,#ff5a4d,#ffd23f,#4be37a,#3d8bff,#b06bff)' : 'rgb(' + sw.map((v) => Math.round(v * 255)).join(',') + ')';
@@ -1317,11 +1355,11 @@
       A.init();
       if (!mine) {
         const need = d.price - (S().money || 0);
-        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more for ' + d.name + '. Win rounds, finish daily missions and level up to earn money.', true); return; }
+        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more for ' + d.name + '. ' + EARN, true); return; }
         S().money -= d.price; S().owned = S().owned || {}; S().owned[key] = true; A.play('buy');
       } else A.play('ui');
       S()[kind] = id; TR.save.store();
-      loMsg(kind === 'skin' ? d.name + ' skin is on all your weapons.' : 'You are now dressed as: ' + d.name + '.');
+      loMsg(kind === 'skin' ? d.name + ' wrap is on all your weapons.' : 'You are now dressed as: ' + d.name + '.');
       const p = G.player; if (p && G.inMatch) { p.loadout.skin = S().skin; p.loadout.fit = S().fit; if (Net.live) Net.setLoadout(myLoadout()); }
       renderLoadout(true);
     };
@@ -1342,12 +1380,13 @@
     for (const id of UTILS) weaponTile(ub, id, 'util');
     const eb = $('loEmote'); eb.innerHTML = '';
     for (const id in TR.EMOTES) emoteTile(eb, id);
-    const sb = $('loSkin'), fb = $('loFit'); sb.innerHTML = ''; fb.innerHTML = '';
+    const sb = $('loSkin'), fb = $('loFit'), kb = $('loWSkin'); sb.innerHTML = ''; fb.innerHTML = ''; kb.innerHTML = '';
+    for (const id in TR.SKINS) skinTile(kb, id);
     for (const id in FINISHES) lookTile(sb, 'skin', id);
     for (const id in OUTFITS) if (!OUTFITS[id].hidden) lookTile(fb, 'fit', id);
     show('loCodeRow', !ALL_FREE);
     $('loMoney').textContent = cash(S().money || 0);
-    if (!keepMsg) loMsg(ALL_FREE ? 'Test mode: every weapon is free. Emotes cost money: you get ' + cash(WIN_MONEY) + ' for every round you win.' : 'Click a weapon to use it. Weapons with a price are bought with the money you win.');
+    if (!keepMsg) loMsg(ALL_FREE ? 'Test mode: every weapon is free.' : 'Click a weapon to use it. Weapons with a price are bought with the money you win. ' + EARN);
   }
   function openLoadout(atStart) {
     loTab(false);
@@ -1780,10 +1819,10 @@
       t.i++; $('tut').classList.remove('ok');
       if (t.i < TUT.length) { tutBase(); tutDraw(); return; }
       const first = S().tut !== 2;
-      S().tut = 2; if (first) S().money = (S().money || 0) + 50; TR.save.store();
+      S().tut = 2; if (first) S().money = (S().money || 0) + 5000; TR.save.store();
       t.done = 3.5; A.play('level'); $('tut').classList.add('ok');
       $('tutStep').textContent = 'TUTORIAL DONE'; $('tutBar').style.width = '100%';
-      $('tutText').textContent = 'You know the controls' + (first ? ': +' + cash(50) : '') + '. Back to the lobby...'; $('tutTip').textContent = '';
+      $('tutText').textContent = 'You know the controls' + (first ? ': +' + cash(5000) : '') + '. Back to the lobby...'; $('tutTip').textContent = '';
       return;
     }
     if (TUT[t.i].ok(t, p)) { t.wait = 0.7; A.play('buy'); $('tut').classList.add('ok'); $('tutBar').style.width = ((t.i + 1) / TUT.length * 100) + '%'; }
