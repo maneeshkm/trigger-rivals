@@ -617,7 +617,6 @@
         // a bounce launcher grenade behaves like a thrown one: it bounces, then bursts on a short fuse or when it touches a rival
         if (d.proj === 'bounce') { shot.util = 'frag'; shot.fuse = 1.6; shot.touch = true; shot.col = [0.25, 0.45, 0.9]; } else shot.kind = d.proj;
         if (!TR.Net.live || TR.Net.nade(shot)) TR.Nades.list.push(shot);   // online, only the shooter's own game launches it
-        if (c.isPlayer) { const kk = d.kick * 1.4; c.pitch = TR.clamp(c.pitch + kk, -1.5, 1.5); c.recoil = Math.min(0.5, (c.recoil || 0) + kk); }
         const ear0 = G.player;
         A.play(d.snd, c === ear0 ? 1 : TR.clamp(1 - Math.hypot(c.x - ear0.x, c.z - ear0.z) / 55, 0, 1) * 0.55);
         if (w.ammo <= 0) this.reload(c);
@@ -685,7 +684,7 @@
         }
       }
       if (!d.tracer && !d.flame && (c === G.player || Math.random() < 0.5)) FX.casing(c);
-      if (human) { const kk = d.kick * 1.4 * (0.6 + Math.random() * 0.6); c.pitch = TR.clamp(c.pitch + kk, -1.5, 1.5); c.recoil = Math.min(0.5, (c.recoil || 0) + kk); c.yaw += (Math.random() - 0.5) * d.kick * 0.9; }
+      // (no recoil: shooting never moves your view, it stays exactly where you aim)
       const ear = G.player;
       const vol = c === ear ? 1 : TR.clamp(1 - Math.hypot(c.x - ear.x, c.z - ear.z) / 55, 0, 1) * 0.55;
       A.play(d.snd, vol);
@@ -1264,12 +1263,6 @@
       const sens = 0.0023 * S.sens * (G.cam.fov / TR.BASE_FOV);
       c.yaw -= I.mdx * sens;
       c.pitch = TR.clamp(c.pitch - I.mdy * sens, -1.5, 1.5);
-      // Recoil settles: the gun climbs while you shoot and the view comes back down by itself when you stop.
-      // Pulling the view down yourself uses the climb up, so it never drags you below where you aimed.
-      if (c.recoil > 0) {
-        if (I.mdy > 0) c.recoil = Math.max(0, c.recoil - I.mdy * sens);
-        if (c.fireT < -0.16) { const back = Math.min(c.recoil, (0.04 + c.recoil * 7) * dt); c.pitch = TR.clamp(c.pitch - back, -1.5, 1.5); c.recoil -= back; }
-      }
       if (G.phase !== 'live' && G.phase !== 'hub' && G.phase !== 'range') { c.vx = 0; c.vz = 0; c.ads = false; return; }
       // Emote: B plays it. You stand still while it runs; moving, jumping or clicking stops it.
       if (I.just.KeyB && !c.emote && c.onGround) G.tryEmote(c);

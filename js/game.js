@@ -791,8 +791,8 @@
     // a reflecting katana is held sideways across your view as a guard, hilt low on the right and the tip up to the left
     G.guardK = (G.guardK || 0) + ((w.def.reflect && p.reflectT > 0 ? 1 : 0) - (G.guardK || 0)) * 0.25;
     const gk = w.def.reflect ? G.guardK : 0, ps = gk > 0.01 ? [TR.lerp(ps0[0], GUARD[0], gk), TR.lerp(ps0[1], GUARD[1], gk), GUARD[2] * gk, GUARD[3] * gk, ps0[4]] : ps0;
-    let x = TR.lerp(0.24, 0, k) + bobX * (1 - k) + ps[2], y = TR.lerp(-0.22, -gun.top * 0.72 - 0.014, k) - bobY * (1 - k) + ps[3], z = TR.lerp(-0.5, -0.42, k) + p.kick * (w.def.melee ? -0.2 : 0.05) + p.charge * 0.14;
-    let rx = (w.def.melee ? -p.kick * 0.25 : p.kick * 0.07 + p.charge * 0.5) + ps[0], ry = 0.03 * (1 - k) + ps[1] + (w.def.melee ? p.kick * 0.45 : 0);
+    let x = TR.lerp(0.24, 0, k) + bobX * (1 - k) + ps[2], y = TR.lerp(-0.22, -gun.top * 0.72 - 0.014, k) - bobY * (1 - k) + ps[3], z = TR.lerp(-0.5, -0.42, k) + p.kick * (w.def.melee ? -0.2 : 0.015) + p.charge * 0.14;   // a gun only nudges straight back a little when fired: it does not rise
+    let rx = (w.def.melee ? -p.kick * 0.25 : p.charge * 0.5) + ps[0], ry = 0.03 * (1 - k) + ps[1] + (w.def.melee ? p.kick * 0.45 : 0);
     {
       // the weapon has weight: it trails behind a turn, leans when you strafe, floats in a jump, drops on landing and breathes when still
       const F = G.feel, h = 1 - k * 0.75;
