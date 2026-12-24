@@ -354,7 +354,7 @@
   }
 
   function startRound() {
-    FX.clear(); TR.Nades.clear();
+    FX.clear(); TR.Nades.clear(); TR.Phys.scatter();
     G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = ROUND_TIME; G.phase = 'countdown'; G.phaseT = 3.4; G.lastCount = 4;
     for (let t = 0; t < 2; t++) {
       const pts = World.spawns[t].slice().sort((a, b) => Math.abs(a.z) - Math.abs(b.z));
@@ -558,7 +558,7 @@
       G.phaseT -= dt;
       if (G.phaseT <= 0) { if (G.matchOver) { endMatch(); return; } G.round++; startRound(); }
     }
-    FX.update(dt); TR.Nades.update(dt); chatStep();
+    FX.update(dt); TR.Nades.update(dt); TR.Phys.update(dt); chatStep();
     // camera
     const cam = G.cam, d = p.wep ? p.wep.def : null;
     if (p.alive && p.emote) {
@@ -632,6 +632,30 @@
     R.box(m4, r, g, b, e);
   }
   const SKIN = [0.96, 0.8, 0.64];
+  // A box that runs from one point to another (in the body's own space): an upper arm or a forearm.
+  function limb(ax, ay, az, bx, by, bz, w, r, g, b, e) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz) || 0.01;
+    M.trs(m1, ax, ay, az, Math.acos(TR.clamp(-dy / L, -1, 1)), Math.atan2(-dx, -dz), 1, 1, 1);
+    M.trs(m2, 0, -L / 2, 0, 0, 0, w, L, w);
+    M.mul(m3, base, m1); M.mul(m4, m3, m2); R.box(m4, r, g, b, e);
+  }
+  function blob(x, y, z, sx, sy, sz, r, g, b, e) { M.trs(m1, x, y, z, 0, 0, sx, sy, sz); M.mul(m4, base, m1); R.box(m4, r, g, b, e); }
+  // An arm with an elbow: from the shoulder to wherever the hand holds the gun. (ex, ey) = which way the elbow sticks out.
+  function arm(sx, sy, sz, tx, ty, tz, ex, ey, tc, e) {
+    const A = 0.33, far = A * 2 - 0.02;
+    let dx = tx - sx, dy = ty - sy, dz = tz - sz, L = Math.hypot(dx, dy, dz);
+    if (L > far) { const f = far / L; tx = sx + dx * f; ty = sy + dy * f; tz = sz + dz * f; L = far; }
+    const h = Math.sqrt(Math.max(0, A * A - L * L / 4));
+    const mx = (sx + tx) / 2 + ex * h, my = (sy + ty) / 2 + ey * h, mz = (sz + tz) / 2;
+    limb(sx, sy, sz, mx, my, mz, 0.16, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, e);
+    limb(mx, my, mz, tx, ty, tz, 0.145, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, e);
+    blob(sx, sy, sz, 0.21, 0.17, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e);   // shoulder pad
+    blob(mx, my, mz, 0.17, 0.12, 0.17, 0.2, 0.2, 0.24, e);                             // elbow pad
+    blob(tx, ty, tz, 0.15, 0.12, 0.16, 0.12, 0.12, 0.15, e);                           // glove
+  }
+  // Players who carry one of these stand like a marksman: side-on, feet apart, the rifle up in the shoulder
+  // with the scope at the eye, one hand on the grip and the other under the barrel.
+  const MARKSMAN = { sniper: 1, heavysniper: 1, scout: 1, dmr: 1, railgun: 1 };
   function drawChar(c) {
     const tc = TR.TEAM_COL[c.team], e = c.protectT > 0 ? 0.5 : 0;
     // emote pose: turn, hop, leg swing and where each arm points (PI = straight up)
@@ -644,30 +668,56 @@
       else if (em.id === 'spin') { turn = t * 11; armL = armR = Math.PI * 0.55; hop = 0.08; }
       else if (em.id === 'dance') { turn = Math.sin(t * 5) * 0.7; sw = Math.sin(t * 11) * 0.7; armL = Math.PI * 0.6 + Math.sin(t * 11) * 1.2; armR = Math.PI * 0.6 - Math.sin(t * 11) * 1.2; hop = Math.abs(Math.sin(t * 11)) * 0.12; }
     }
-    M.trs(base, c.x, c.y + hop, c.z, 0, c.yaw + turn, 1, 1, 1);
+    const mk = !em && MARKSMAN[c.wep.id], still = 1 - c.walkAmt * 0.7;
+    const bt = mk ? -0.5 : 0, drop = mk ? 0.04 * still : 0;      // how far the body turns away from the aim, and the slight crouch
+    let legL = sw, legR = -sw;
+    if (mk) { legL = sw * 0.6 + 0.3 * still; legR = -sw * 0.6 - 0.26 * still; }   // front foot forward, back foot back
+    const by = c.y + hop - drop;
+    // ---- the body: legs, hips and chest ----
+    M.trs(base, c.x, by, c.z, 0, c.yaw + turn + bt, 1, 1, 1);
     const hp = em ? 0 : c.pitch * 0.5;
-    part(-0.15, 0.8, 0, sw, 0, -0.4, 0, 0.24, 0.8, 0.26, tc[0] * 0.42, tc[1] * 0.42, tc[2] * 0.42, e);
-    part(0.15, 0.8, 0, -sw, 0, -0.4, 0, 0.24, 0.8, 0.26, tc[0] * 0.42, tc[1] * 0.42, tc[2] * 0.42, e);
+    part(-0.15, 0.8, 0, legL, 0, -0.4, 0, 0.24, 0.8, 0.26, tc[0] * 0.42, tc[1] * 0.42, tc[2] * 0.42, e);
+    part(0.15, 0.8, 0, legR, 0, -0.4, 0, 0.24, 0.8, 0.26, tc[0] * 0.42, tc[1] * 0.42, tc[2] * 0.42, e);
     part(0, 1.12, 0, 0, 0, 0, 0, 0.6, 0.66, 0.32, tc[0], tc[1], tc[2], e);
-    part(0, 1.46, 0, hp, 0, 0.21, 0, 0.4, 0.4, 0.4, SKIN[0], SKIN[1], SKIN[2], e);
-    part(0, 1.46, 0, hp, 0, 0.25, -0.2, 0.42, 0.12, 0.06, tc[0], tc[1], tc[2], 0.7);
-    part(0, 1.46, 0, hp, 0, 0.43, 0, 0.44, 0.08, 0.44, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);
-    part(0, 1.46, 0, hp, 0, 0.3, 0.13, 0.44, 0.22, 0.18, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);          // helmet back
-    part(0, 1.46, 0, hp, -0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); part(0, 1.46, 0, hp, 0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); // ear pieces
-    part(-0.15, 0.8, 0, sw, 0, -0.75, -0.04, 0.26, 0.11, 0.36, 0.12, 0.12, 0.15, e);                           // shoes
-    part(0.15, 0.8, 0, -sw, 0, -0.75, -0.04, 0.26, 0.11, 0.36, 0.12, 0.12, 0.15, e);
-    part(-0.15, 0.8, 0, sw, 0, -0.42, -0.135, 0.2, 0.14, 0.03, 0.2, 0.2, 0.24, e); part(0.15, 0.8, 0, -sw, 0, -0.42, -0.135, 0.2, 0.14, 0.03, 0.2, 0.2, 0.24, e); // knee pads
+    part(-0.15, 0.8, 0, legL, 0, -0.75, -0.04, 0.26, 0.11, 0.36, 0.12, 0.12, 0.15, e);                         // shoes
+    part(0.15, 0.8, 0, legR, 0, -0.75, -0.04, 0.26, 0.11, 0.36, 0.12, 0.12, 0.15, e);
+    part(-0.15, 0.8, 0, legL, 0, -0.42, -0.135, 0.2, 0.14, 0.03, 0.2, 0.2, 0.24, e); part(0.15, 0.8, 0, legR, 0, -0.42, -0.135, 0.2, 0.14, 0.03, 0.2, 0.2, 0.24, e); // knee pads
     part(0, 1.12, 0, 0, 0, -0.3, 0, 0.63, 0.09, 0.35, 0.12, 0.12, 0.15, e);                                    // belt
     part(0, 1.12, 0, 0, 0, -0.3, -0.17, 0.12, 0.1, 0.03, 0.85, 0.72, 0.25, 0.3);                               // buckle
     part(0, 1.12, 0, 0, 0, 0.08, -0.165, 0.4, 0.32, 0.03, tc[0] * 0.6, tc[1] * 0.6, tc[2] * 0.6, e);           // chest plate
     part(0, 1.12, 0, 0, 0, 0.12, -0.185, 0.2, 0.06, 0.02, Math.min(1, tc[0] + 0.5), Math.min(1, tc[1] + 0.5), Math.min(1, tc[2] + 0.5), 0.6); // team light
     part(0, 1.12, 0, 0, 0, 0.04, 0.23, 0.42, 0.46, 0.16, tc[0] * 0.5, tc[1] * 0.5, tc[2] * 0.5, e);            // backpack
     part(0, 1.12, 0, 0, 0, 0.3, 0.23, 0.3, 0.08, 0.12, 0.2, 0.2, 0.24, e);
+    // ---- everything that follows the aim: head, arms and the gun ----
+    if (mk) M.trs(base, c.x, by, c.z, 0, c.yaw + turn, 1, 1, 1);
+    const hx0 = mk ? 0.05 : 0, hz0 = mk ? -0.05 : 0, hd = hp - (mk ? 0.07 : 0);   // a marksman leans the head onto the stock
+    part(hx0, 1.46, hz0, hd, 0, 0.21, 0, 0.4, 0.4, 0.4, SKIN[0], SKIN[1], SKIN[2], e);
+    part(hx0, 1.46, hz0, hd, 0, 0.25, -0.2, 0.42, 0.12, 0.06, tc[0], tc[1], tc[2], 0.7);
+    part(hx0, 1.46, hz0, hd, 0, 0.43, 0, 0.44, 0.08, 0.44, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);
+    part(hx0, 1.46, hz0, hd, 0, 0.3, 0.13, 0.44, 0.22, 0.18, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);        // helmet back
+    part(hx0, 1.46, hz0, hd, -0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); part(hx0, 1.46, hz0, hd, 0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); // ear pieces
+    const gun = TR.GUNS[c.wep.id], gs = 1.1;
+    if (mk) {
+      if (gun.butt === undefined) gun.butt = Math.max.apply(null, gun.boxes.map((a) => a[2] + a[5] / 2));
+      // the gun turns about the shoulder; its butt sits in the shoulder and the scope comes up to the eye
+      const gx = 0.13, py = 1.5, oy = 1.64 - (gun.top - 0.04) * gs - py, gz = 0.07 - gun.butt * gs, ca = Math.cos(c.pitch), sa = Math.sin(c.pitch);
+      for (const a of gun.boxes) part(gx, py, 0, c.pitch, a[0] * gs, oy + a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, a[6][0], a[6][1], a[6][2], a[7] || 0);
+      // where each hand holds it: the grip, and under the barrel
+      const ry = oy - 0.11 * gs, rz = gz + 0.07 * gs, ly = oy - 0.07 * gs, lz = gz - 0.3 * gs;
+      const sx = 0.36 * Math.cos(bt), sz = -0.36 * Math.sin(bt);   // the shoulders turn with the body
+      arm(sx, 1.34, sz, gx + 0.03, py + ry * ca - rz * sa, ry * sa + rz * ca, 0.5, -0.87, tc, e);
+      arm(-sx, 1.34, -sz, gx - 0.03, py + ly * ca - lz * sa, ly * sa + lz * ca, -0.3, -0.95, tc, e);
+      if (c.fireT > 0) {
+        M.trs(m1, gx, py, 0, c.pitch, 0, 1, 1, 1); M.trs(m2, 0, oy + 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.3, 0.3, 0.3);
+        M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9);
+      }
+      return;
+    }
     part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.26, 0, 0.16, 0.52, 0.16, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, e);
     part(0.36, 1.34, 0, armR, 0, -0.26, 0, 0.16, 0.52, 0.16, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, e);
     part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.56, 0, 0.17, 0.12, 0.17, SKIN[0], SKIN[1], SKIN[2], e); part(0.36, 1.34, 0, armR, 0, -0.56, 0, 0.17, 0.12, 0.17, SKIN[0], SKIN[1], SKIN[2], e); // hands
     part(-0.36, 1.34, 0, armL, em ? 0 : 0.08, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); part(0.36, 1.34, 0, armR, 0, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); // shoulder pads
-    const gun = TR.GUNS[c.wep.id], gs = 1.1, gz = -0.5 - gun.hand * gs;
+    const gz = -0.5 - gun.hand * gs;
     if (!em) for (const a of gun.boxes) part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, a[6][0], a[6][1], a[6][2], a[7] || 0);
     if (c.fireT > 0) {
       M.trs(m1, 0.2, 1.3, 0, c.pitch, 0, 1, 1, 1); M.trs(m2, 0, 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.28, 0.28, 0.28);
@@ -802,7 +852,7 @@
     R.begin();
     drawPads(); drawWeather();
     for (const c of G.chars) { if (c.alive && !(c === G.player && G.inMatch && !c.emote)) drawChar(c); }
-    FX.draw();
+    TR.Phys.draw(); FX.draw();
     if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote) drawViewmodel(); }
     R.render(G.cam, World.def.env);
   }

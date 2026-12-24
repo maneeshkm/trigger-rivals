@@ -566,6 +566,7 @@
       (def.gates || []).forEach((g) => check(g.x, g.z, 'lobby pad'));
       def.spawns.forEach((s) => s.forEach((p) => check(p.x, p.z, 'spawn')));
       this.pads.forEach((p) => check(p.x, p.z, 'teleporter'));
+      if (TR.Phys) TR.Phys.scatter();
     },
 
     buildMini() {

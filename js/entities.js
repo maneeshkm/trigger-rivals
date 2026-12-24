@@ -356,6 +356,9 @@
     cyl: [[0.14, 'magout'], [0.52, 'shell'], [0.62, 'shell'], [0.72, 'shell'], [0.86, 'magin']],
     front: [[0.7, 'magin'], [0.86, 'rack']]
   };
+  TR.WEAPONS.barrel = { name: 'Exploding barrel', kind: 'Barrel' };
+  TR.GUNS.barrel = { muzzle: 0, hand: 0, boxes: [[0, 0, 0, 0.3, 0.3, 0.46, RD], [0, 0, 0, 0.31, 0.31, 0.11, AC], [0, 0, 0.2, 0.31, 0.31, 0.03, BK], [0, 0, -0.2, 0.31, 0.31, 0.03, BK]] };
+  TR.WEAPONS.bat.push = 9; TR.WEAPONS.hammer.push = 10; TR.WEAPONS.chainsaw.push = 0.5;   // how hard a swing shoves what it hits
   for (const id in TR.GUNS) TR.GUNS[id].top = Math.max.apply(null, TR.GUNS[id].boxes.map((a) => a[1] + a[4] / 2));
   // Side-on picture of a gun for the loadout tiles, drawn from the same boxes.
   TR.gunIcon = function (id, w, h, mono) {
@@ -524,6 +527,13 @@
       if (v === G.player) A.play('slash', 0.5);
       if (shooter.alive) this.damage(shooter, amt, v, false, 'katana', 'reflect');
     },
+    // A shove: a blast or a heavy swing throws a body. carry = how long it flies before its legs take over again.
+    knock(c, ix, iy, iz, carry) {
+      if (!c.alive || c.dummy) return;
+      c.vx += ix; c.vz += iz;
+      if (iy > 0) { c.vy = Math.max(c.vy, 0) + iy; c.onGround = false; }
+      c.blastT = Math.max(c.blastT || 0, carry === undefined ? 0.4 : carry);
+    },
     // Punch or slash: hits the nearest enemy that is close and in front of you.
     // stab = the E attack of a backstab blade; only that one can knock a target out from behind.
     melee(c, stab) {
@@ -547,9 +557,12 @@
         TR.G.backstab = behind;
         this.damage(best, behind ? Math.max(d.dmg, best.hp / c.dmgMul + 1) : d.dmg, c, false, c.wep.id, behind ? 'backstab' : '');
         TR.G.backstab = false;
+        const K = d.push !== undefined ? d.push : TR.clamp(1.5 + d.dmg * 0.05, 2, 8);
+        this.knock(best, fx * K, 1.2 + K * 0.3, fz * K, 0.2 + K * 0.04);
         if (behind && c === TR.G.player) A.play('head');
         FX.burst(best.x, best.y + 1.2, best.z, TR.TEAM_COL[best.team], 4, 3, 0.1);
       }
+      TR.Phys.swing(c, fx, fy, fz, d);
       if (d.fx) this.slashFx(c, best, fx, fy, fz);
       return true;
     },
@@ -637,6 +650,14 @@
           if (tb < t) { t = tb; victim = e; head = false; }
           if (th < t) { t = th; victim = e; head = true; }
         }
+        // loose things stop a bullet too, and the bullet shoves them
+        const prop = TR.Phys.ray(ox, oy, oz, dx, dy, dz, through ? wallT : t);
+        if (prop) {
+          if (!through) { t = TR.Phys.hitT; victim = null; }
+          const pw = d.flame ? 0.5 : d.dmg * 0.22;
+          TR.Phys.hit(prop, dx * pw, dy * pw + pw * 0.12, dz * pw, d.dmg, c);
+          if (!d.flame) FX.burst(ox + dx * TR.Phys.hitT, oy + dy * TR.Phys.hitT, oz + dz * TR.Phys.hitT, [1, 0.85, 0.5], 3, 3, 0.06);
+        }
         const hx = ox + dx * t, hy = oy + dy * t, hz = oz + dz * t;
         if (d.flame) {
           // a tongue of fire instead of a tracer
@@ -648,11 +669,11 @@
           const fall = tt <= d.far[0] ? 1 : tt >= d.far[1] ? 0.45 : 1 - 0.55 * (tt - d.far[0]) / (d.far[1] - d.far[0]);
           const amt = d.dmg * fall * (hd ? d.head : 1);
           if (e.reflectT > 0 && !TR.NO_REFLECT[w.id]) this.reflect(e, c, amt, px, py, pz);
-          else { this.damage(e, amt, c, hd, w.id); FX.burst(px, py, pz, d.flame ? [1, 0.6, 0.15] : TR.TEAM_COL[e.team], 3, 2.5, 0.09); }
+          else { this.damage(e, amt, c, hd, w.id); if (!d.flame) this.knock(e, dx * amt * 0.03, 0, dz * amt * 0.03, 0.12); FX.burst(px, py, pz, d.flame ? [1, 0.6, 0.15] : TR.TEAM_COL[e.team], 3, 2.5, 0.09); }
         };
         if (through) for (const h of through) hitOne(h[0], h[1], h[2]);
         else if (victim) hitOne(victim, head, t);
-        if (!victim && t < d.range && !d.flame) {
+        if (!victim && !prop && t < d.range && !d.flame) {
           // the wall takes it: a puff of dust and a mark that stays for a while
           FX.burst(hx, hy, hz, [0.95, 0.9, 0.7], 2, 2, 0.06);
           FX.mark(hx - dx * 0.02, hy - dy * 0.02, hz - dz * 0.02, 0.09, 0.09, 0.09, d.tracer ? [d.tracer[0] * 0.5, d.tracer[1] * 0.5, d.tracer[2] * 0.5] : [0.1, 0.1, 0.11], 12);
@@ -679,7 +700,8 @@
       if (v.hp <= 0) {
         v.hp = 0; v.alive = false; v.respawnT = TR.RESPAWN_TIME; v.deaths++;
         att.kills++; G.teamKills[att.team]++;
-        FX.burst(v.x, v.y + 1, v.z, TR.TEAM_COL[v.team], 26, 5.5, 0.2);
+        FX.burst(v.x, v.y + 1, v.z, TR.TEAM_COL[v.team], 9, 5, 0.14);
+        TR.Phys.breakUp(v, att);
         G.onKill(att, v, head, wid || (att.wep && att.wep.id), how);
       }
     }
@@ -723,6 +745,7 @@
             const nx = n.x + n.vx * h, ny = n.y + n.vy * h, nz = n.z + n.vz * h;
             if (solid(nx, ny, nz)) { boom = true; break; }
             n.x = nx; n.y = ny; n.z = nz;
+            if (TR.Phys.at(nx, ny, nz)) boom = true;
             for (const e of G.chars) if (e.alive && e.team !== n.owner.team && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) boom = true;
           }
           n.life -= dt;
@@ -777,6 +800,7 @@
           if (z.tick <= 0) {
             z.tick += 0.25;
             for (const e of G.chars) if (e.alive && e.team !== z.owner.team && Math.hypot(e.x - z.x, e.z - z.z) < z.r + 0.3 && Math.abs(e.y - z.y) < 2 && World.clear(z.x, z.y + 0.8, z.z, e.x, e.y + 1, e.z)) Combat.damage(e, z.dps * 0.25, z.owner, false, z.wid);
+            TR.Phys.burn(z.x, z.y, z.z, z.r, z.dps * 0.25, z.owner);
           }
         } else if (z.type === 'vortex') {
           for (const e of G.chars) {
@@ -785,6 +809,7 @@
             if (l > z.r || l < 0.4 || !World.clear(z.x, z.y, z.z, e.x, e.y + 1, e.z)) continue;
             e.vx += dx / l * 60 * dt; e.vz += dz / l * 60 * dt;
           }
+          TR.Phys.pull(z.x, z.y, z.z, z.r, 40 * dt);
           for (let k = 0; k < 2; k++) {
             const a = Math.random() * 6.283, r = z.r * (0.5 + Math.random() * 0.5), px = Math.cos(a) * r, pz = Math.sin(a) * r, py = (Math.random() - 0.5) * 2;
             FX.puff(z.x + px, z.y + py, z.z + pz, -px / 0.4, -py / 0.4, -pz / 0.4, 0.4, 0.16, VOID_COL, 0.8, -0.5);
@@ -861,6 +886,7 @@
       FX.burst(n.x, n.y + 0.2, n.z, col, big ? 30 : 8, 9, 0.22); if (big) FX.burst(n.x, n.y + 0.2, n.z, [0.4, 0.4, 0.42], 14, 5, 0.3);
       A.play(o.snd || 'boom', TR.clamp(1.1 - Math.hypot(n.x - ear.x, n.z - ear.z) / 50, 0, 1) * (big ? 1 : 0.4));
       if (n.y < 0.7 && big) FX.mark(n.x, 0.014, n.z, R * 0.5, 0.02, R * 0.5, o.slow ? [0.75, 0.9, 1] : [0.13, 0.12, 0.12], 22);
+      if (o.toss !== false) TR.Phys.blast(n.x, n.y, n.z, R, n.dmg, n.owner);
       for (const c of G.chars) {
         if (!c.alive) continue;
         const dx = c.x - n.x, dy = c.y + 0.9 - n.y, dz = c.z - n.z, dist = Math.hypot(dx, dy, dz);
@@ -876,6 +902,7 @@
         } else if (c.team !== n.owner.team) {
           const amt = Math.min(n.dmg, 20) + Math.max(0, n.dmg - 20) * f;
           if (o.slow) c.slowT = o.slow;
+          else if (big) { const l = Math.hypot(dx, dz) || 1, imp = 3 + 8 * f; Combat.knock(c, dx / l * imp, 2.5 + 4 * f, dz / l * imp, 0.6); }   // the blast throws them
           if (c.reflectT > 0 && n.kind) Combat.reflect(c, n.owner, amt, c.x, c.y + 1.2, c.z); else Combat.damage(c, amt, n.owner, false, n.wid || 'grenade');
         }
       }
@@ -946,6 +973,267 @@
           if (i % 2 === 0 || hit) { const s = hit ? 0.32 : 0.11; M.trs(m0, n.x, n.y, n.z, 0, 0, s, s, s); R.glow(m0, 1, hit ? 0.8 : 1, hit ? 0.3 : 1, hit ? 0.6 : 0.85); }
           if (hit) break;
         }
+      }
+    }
+  };
+
+  // ---------- physics: loose things you can push, shoot and blast around ----------
+  // Barrels, crates, balls and cones sit on every map. They have weight: walking into one pushes it, a bullet
+  // shoves it, a swing or a blast sends it flying, and it bounces off walls and the floor. Red barrels explode.
+  // Knocked out players fall apart into blocks that tumble the same way.
+  const KINDS = {
+    barrel: { r: 0.33, h: 0.95, mass: 2.2, fr: 3.2, bounce: 0.3, gain: 0.95 },
+    boom: { r: 0.33, h: 0.95, mass: 2.2, fr: 3.2, bounce: 0.3, gain: 0.95, hp: 30 },
+    crate: { r: 0.4, h: 0.8, mass: 3, fr: 5, bounce: 0.2, gain: 0.8 },
+    ball: { r: 0.4, h: 0.8, mass: 0.45, fr: 0.5, bounce: 0.72, gain: 1.45 },
+    cone: { r: 0.22, h: 0.62, mass: 0.6, fr: 3.5, bounce: 0.35, gain: 1.2 }
+  };
+  const ST = [0.36, 0.44, 0.56], STD = [0.2, 0.25, 0.33], WD1 = [0.66, 0.47, 0.25], WD2 = [0.42, 0.29, 0.15], CN = [1, 0.5, 0.1], WH = [0.95, 0.95, 0.95], Q = 0.785;
+  // [x, y, z, width, height, length, colour, glow, turn] around the middle of the thing
+  const SHAPES = {
+    barrel: [[0, 0, 0, 0.56, 0.95, 0.56, ST], [0, 0, 0, 0.56, 0.95, 0.56, ST, 0, Q], [0, 0.3, 0, 0.6, 0.07, 0.6, STD], [0, 0.3, 0, 0.6, 0.07, 0.6, STD, 0, Q], [0, -0.3, 0, 0.6, 0.07, 0.6, STD], [0, -0.3, 0, 0.6, 0.07, 0.6, STD, 0, Q], [0, 0.48, 0, 0.4, 0.02, 0.4, STD]],
+    boom: [[0, 0, 0, 0.56, 0.95, 0.56, RD], [0, 0, 0, 0.56, 0.95, 0.56, RD, 0, Q], [0, 0, 0, 0.59, 0.24, 0.59, AC, 0.15], [0, 0, 0, 0.59, 0.24, 0.59, AC, 0.15, Q], [0, 0.44, 0, 0.6, 0.06, 0.6, BK], [0, -0.44, 0, 0.6, 0.06, 0.6, BK], [0, 0.5, 0, 0.14, 0.06, 0.14, [1, 0.45, 0.1], 1]],
+    crate: [[0, 0, 0, 0.76, 0.76, 0.76, WD1], [0, 0.36, 0, 0.8, 0.08, 0.8, WD2], [0, -0.36, 0, 0.8, 0.08, 0.8, WD2], [0.36, 0, 0.36, 0.09, 0.8, 0.09, WD2], [-0.36, 0, 0.36, 0.09, 0.8, 0.09, WD2], [0.36, 0, -0.36, 0.09, 0.8, 0.09, WD2], [-0.36, 0, -0.36, 0.09, 0.8, 0.09, WD2]],
+    ball: [[0, 0, 0, 0.8, 0.44, 0.44, RD], [0, 0, 0, 0.44, 0.8, 0.44, WH], [0, 0, 0, 0.44, 0.44, 0.8, BL], [0, 0, 0, 0.6, 0.6, 0.6, AC], [0, 0, 0, 0.6, 0.6, 0.6, AC, 0, Q], [0, 0, 0, 0.74, 0.3, 0.3, RD, 0, Q], [0, 0, 0, 0.3, 0.3, 0.74, BL, 0, Q]],
+    cone: [[0, -0.28, 0, 0.44, 0.06, 0.44, BK], [0, -0.15, 0, 0.3, 0.2, 0.3, CN], [0, 0.03, 0, 0.22, 0.16, 0.22, WH], [0, 0.18, 0, 0.15, 0.16, 0.15, CN], [0, 0.28, 0, 0.09, 0.06, 0.09, CN]]
+  };
+  const pb = M.create(), pc = M.create(), pm = M.create();
+  const Phys = TR.Phys = {
+    props: [], bits: [], hitT: 0, thudT: 0,
+    clear() { this.props.length = 0; this.bits.length = 0; },
+    add(kind, x, z) {
+      const k = KINDS[kind];
+      const p = { kind, k, x, y: 0, z, ox: x, oz: z, vx: 0, vy: 0, vz: 0, radius: k.r, height: k.h, onGround: true, hitWall: false, rx: 0, ry: Math.random() * 6.283, rv: 0, sv: 0, hp: k.hp || 0, fuse: 0, dead: false, deadT: 0, by: null };
+      this.props.push(p);
+      return p;
+    },
+    // Puts this map's loose things back where they belong: the same spots every round, the same for both teams.
+    scatter() {
+      const W = World.def, hx = World.hx, hz = World.hz, room = !W.bases, list = [];
+      this.props.length = 0; this.bits.length = 0;
+      let s = 7;
+      for (let i = 0; i < W.id.length; i++) s = (s * 31 + W.id.charCodeAt(i)) >>> 0;
+      const rnd = () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const far = (x, z, px, pz, d) => Math.hypot(x - px, z - pz) > d;
+      const ok = (x, z) => {
+        if (TR.Nav.blockedAt(x, z) || World.overlap(x, 0.05, z, 0.6, 1.3)) return false;
+        if (!room && Math.hypot(x, z) < 1.2) return false;
+        for (const t of W.spawns) for (const q of t) if (!far(x, z, q.x, q.z, 4)) return false;
+        for (const q of World.pads) if (!far(x, z, q.x, q.z, 2.2)) return false;
+        for (const q of W.gates || []) if (!far(x, z, q.x, q.z, 2.6)) return false;
+        for (const q of W.dummies || []) if (Math.abs(x - q.x) < 1.6 && Math.abs(z - q.z) < (q.span || 0) + 1.6) return false;
+        for (const q of list) if (!far(x, z, q[1], q[2], 1.7) || (!room && !far(x, z, -q[1], -q[2], 1.7))) return false;
+        return true;
+      };
+      const kinds = W.id === 'hub' ? ['ball', 'ball', 'boom', 'barrel', 'crate', 'cone', 'cone', 'ball', 'crate'] : room ? ['boom', 'boom', 'barrel', 'crate', 'ball', 'boom', 'cone', 'barrel'] : ['boom', 'crate', 'barrel', 'ball', 'boom', 'cone', 'crate', 'barrel'];
+      for (const kind of kinds) {
+        for (let tries = 0; tries < 60; tries++) {
+          const x = (rnd() * 2 - 1) * (hx - 2.5), z = (rnd() * 2 - 1) * (hz - 2.5);
+          if (ok(x, z)) { list.push([kind, x, z]); break; }
+        }
+      }
+      for (const q of list) { this.add(q[0], q[1], q[2]); if (!room) this.add(q[0], -q[1], -q[2]); }
+    },
+    // The first loose thing a shot meets before it has gone maxT. How far that was is left in hitT.
+    ray(ox, oy, oz, dx, dy, dz, maxT) {
+      let best = null, bt = maxT;
+      for (const p of this.props) {
+        if (p.dead) continue;
+        const t = TR.rayBox(ox, oy, oz, dx, dy, dz, p.x - p.radius, p.y, p.z - p.radius, p.x + p.radius, p.y + p.height, p.z + p.radius);
+        if (t > 0 && t < bt) { bt = t; best = p; }
+      }
+      this.hitT = bt;
+      return best;
+    },
+    at(x, y, z) {
+      for (const p of this.props) if (!p.dead && Math.abs(x - p.x) < p.radius + 0.1 && Math.abs(z - p.z) < p.radius + 0.1 && y > p.y && y < p.y + p.height + 0.1) return p;
+      return null;
+    },
+    // Shove one. (ix, iy, iz) is the push: heavy things move less. dmg only matters to the red barrels.
+    hit(p, ix, iy, iz, dmg, by) {
+      const m = p.k.mass, sp = Math.hypot(ix, iy, iz) / m;
+      p.vx += ix / m; p.vy += iy / m; p.vz += iz / m;
+      const v = Math.hypot(p.vx, p.vy, p.vz);
+      if (v > 22) { const f = 22 / v; p.vx *= f; p.vy *= f; p.vz *= f; }
+      if (p.vy > 0.5) p.onGround = false;
+      if (sp > 2.5 && p.kind !== 'ball') { p.rv += (Math.random() - 0.5) * sp * 1.6; p.sv += (Math.random() - 0.5) * sp * 2; }
+      if (p.k.hp && dmg > 0 && !p.fuse) { if (by) p.by = by; p.hp -= dmg; if (p.hp <= 0) p.fuse = 0.12 + Math.random() * 0.22; }
+    },
+    // A punch, a bat or a blade also hits the loose things in reach.
+    swing(c, fx, fy, fz, d) {
+      for (const p of this.props) {
+        if (p.dead) continue;
+        const dx = p.x - c.x, dy = p.y + p.height / 2 - (c.y + 1.3), dz = p.z - c.z, dist = Math.hypot(dx, dy, dz);
+        if (dist > d.range + 0.3 || (dx * fx + dy * fy + dz * fz) / (dist || 1) < 0.5) continue;
+        const pw = 4 + d.dmg * 0.12;
+        this.hit(p, fx * pw, Math.max(0, fy) * pw + pw * 0.3, fz * pw, d.dmg, c);
+        FX.burst(p.x, p.y + p.height / 2, p.z, [1, 0.9, 0.6], 4, 3, 0.07);
+      }
+    },
+    blast(x, y, z, R, dmg, by) {
+      const reach = R * 1.15;
+      for (const p of this.props) {
+        if (p.dead) continue;
+        const dx = p.x - x, dy = p.y + p.height / 2 - y, dz = p.z - z, d = Math.hypot(dx, dy, dz);
+        if (d > reach) continue;
+        const f = 1 - d / reach, l = d || 1, imp = (5 + 15 * f) * (R >= 3 ? 1 : 0.4);
+        this.hit(p, dx / l * imp, Math.max(0.35, dy / l) * imp + 3 * f, dz / l * imp, dmg * f, by);
+      }
+      for (const b of this.bits) {
+        const dx = b.x - x, dy = b.y + 0.3 - y, dz = b.z - z, d = Math.hypot(dx, dy, dz);
+        if (d > reach) continue;
+        const f = 1 - d / reach, l = d || 1, imp = 4 + 10 * f;
+        b.vx += dx / l * imp; b.vy += Math.max(0.4, dy / l) * imp; b.vz += dz / l * imp; b.rv = (Math.random() - 0.5) * 16; b.sv = (Math.random() - 0.5) * 12; b.rest = false; b.y += 0.12;
+      }
+    },
+    burn(x, y, z, r, dmg, by) {
+      for (const p of this.props) if (!p.dead && p.k.hp && Math.hypot(p.x - x, p.z - z) < r + 0.3 && Math.abs(p.y - y) < 2) this.hit(p, 0, 0, 0, dmg, by);
+    },
+    pull(x, y, z, r, pw) {
+      for (const p of this.props) {
+        if (p.dead) continue;
+        const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz);
+        if (l > r || l < 0.3) continue;
+        p.vx += dx / l * pw; p.vz += dz / l * pw; p.vy += pw * 0.25; p.onGround = false;
+      }
+    },
+    // A red barrel goes off: a real blast, credited to whoever set it off.
+    boom(p) {
+      p.dead = true; p.deadT = 10; p.fuse = 0;
+      TR.Nades.blast({ x: p.x, y: p.y + 0.5, z: p.z, owner: p.by || TR.G.player, dmg: 85, radius: 5.2, wid: 'barrel' });
+      for (let i = 0; i < 7; i++) {
+        const a = Math.random() * 6.283, sp = 3 + Math.random() * 5;
+        this.bit(p.x, p.y + 0.5, p.z, Math.cos(a) * sp, 4 + Math.random() * 5, Math.sin(a) * sp, 0.3, 0.04, 0.22 + Math.random() * 0.14, i % 3 ? RD : BK, 0, null, 3.5);
+      }
+    },
+    // One loose block: a piece of a knocked out player, a dropped weapon, a bit of barrel.
+    bit(x, y, z, vx, vy, vz, sx, sy, sz, c, e, boxes, life) {
+      if (this.bits.length >= 120) this.bits.shift();
+      const up = sy <= sz || boxes;   // which side it comes to rest on: its thinnest
+      this.bits.push({ x, y, z, vx, vy, vz, sx, sy, sz, r: c[0], g: c[1], b: c[2], e: e || 0, boxes: boxes || null, rx: 0, ry: 0, rv: (Math.random() - 0.5) * 14, sv: (Math.random() - 0.5) * 10,
+        flat: up ? 0 : 1.5708, lift: Math.max(0, (boxes ? 0.12 : (up ? sy : sz) / 2) - 0.1), life: life || 7 + Math.random() * 2, rest: false });
+      return this.bits[this.bits.length - 1];
+    },
+    // A knocked out player falls apart into blocks that tumble away from the hit, and drops the weapon.
+    breakUp(c, att) {
+      const tc = TR.TEAM_COL[c.team], cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), sh = (k) => [tc[0] * k, tc[1] * k, tc[2] * k];
+      let kx = c.vx * 0.5, kz = c.vz * 0.5;
+      if (att && att !== c) { const dx = c.x - att.x, dz = c.z - att.z, l = Math.hypot(dx, dz) || 1; kx += dx / l * 3.2; kz += dz / l * 3.2; }
+      const P = (lx, ly, lz, w, h, d, col, boxes) => {
+        const b = this.bit(c.x + cy * lx + sy * lz, c.y + ly, c.z - sy * lx + cy * lz, kx + (Math.random() - 0.5) * 3.4, 2.2 + Math.random() * 3.6 + Math.max(0, c.vy) * 0.4, kz + (Math.random() - 0.5) * 3.4, w, h, d, col, 0, boxes);
+        b.ry = c.yaw;
+      };
+      P(-0.15, 0.4, 0, 0.24, 0.8, 0.26, sh(0.42)); P(0.15, 0.4, 0, 0.24, 0.8, 0.26, sh(0.42));
+      P(0, 1.12, 0, 0.6, 0.66, 0.32, tc); P(0, 1.67, 0, 0.4, 0.4, 0.4, SK); P(0, 1.92, 0, 0.44, 0.1, 0.44, sh(0.7));
+      P(-0.36, 1.1, 0, 0.16, 0.52, 0.16, sh(0.8)); P(0.36, 1.1, 0, 0.16, 0.52, 0.16, sh(0.8)); P(0, 1.16, 0.23, 0.42, 0.46, 0.16, sh(0.5));
+      if (c.wep && !c.emote) P(0.2, 1.3, -0.5, 0.1, 0.2, 0.6, tc, TR.GUNS[c.wep.id].boxes);
+    },
+    update(dt) {
+      const G = TR.G, ps = this.props, room = !World.def.bases, ear = G.player;
+      this.thudT -= dt;
+      for (const p of ps) {
+        if (p.dead) {
+          // in the lobby and the range a barrel that went off comes back after a while
+          if (room && (p.deadT -= dt) <= 0) { p.dead = false; p.x = p.ox; p.z = p.oz; p.y = 0; p.vx = p.vy = p.vz = 0; p.rx = p.rv = p.sv = 0; p.hp = p.k.hp; p.by = null; FX.beam(p.x, p.z, [1, 0.6, 0.2], 0.4); }
+          continue;
+        }
+        if (p.fuse > 0) {
+          p.fuse -= dt;
+          FX.puff(p.x, p.y + p.height, p.z, (Math.random() - 0.5) * 2, 2.5, (Math.random() - 0.5) * 2, 0.25, 0.14, [1, 0.7, 0.2], 0.9, 0.5);
+          if (p.fuse <= 0) { this.boom(p); continue; }
+        }
+        // players and bots walk into it
+        for (const c of G.chars) {
+          if (!c.alive || c.y > p.y + p.height || c.y + 1.8 < p.y) continue;
+          const dx = p.x - c.x, dz = p.z - c.z, d = Math.hypot(dx, dz), min = p.radius + c.radius;
+          if (d >= min) continue;
+          const l = d || 1, nx = dx / l, nz = dz / l, toward = c.vx * nx + c.vz * nz;
+          const want = Math.max(toward * p.k.gain, (min - d) * 6), cur = p.vx * nx + p.vz * nz;
+          if (want > cur) {
+            p.vx += nx * (want - cur); p.vz += nz * (want - cur);
+            if (p.kind === 'ball' && toward > 3 && p.onGround) { p.vy = toward * 0.42; p.onGround = false; }   // a running kick lifts the ball
+          }
+        }
+        const sp0 = p.vx * p.vx + p.vz * p.vz;
+        if (p.onGround && sp0 < 0.0009 && Math.abs(p.vy) < 0.4) {
+          // at rest: it settles upright or flat on its side
+          p.vx = p.vz = 0; p.rv = p.sv = 0;
+          if (p.kind !== 'ball') { const q = Math.PI / 2, to = Math.round(p.rx / q) * q; p.rx += (to - p.rx) * Math.min(1, 12 * dt); }
+          continue;
+        }
+        const vx0 = p.vx, vy0 = p.vy, vz0 = p.vz, b = p.k.bounce;
+        p.onGround = false;   // (a walker climbs low steps; a barrel does not)
+        World.move(p, dt);
+        let thud = 0;
+        if (p.hitWall) {
+          if (p.vx === 0 && vx0 !== 0) { p.vx = -vx0 * b; thud = Math.abs(vx0); }
+          if (p.vz === 0 && vz0 !== 0) { p.vz = -vz0 * b; thud = Math.max(thud, Math.abs(vz0)); }
+        }
+        const lx = World.hx - p.radius, lz = World.hz - p.radius;
+        if (Math.abs(p.x) > lx) { p.x = Math.sign(p.x) * lx; p.vx = -p.vx * b; }
+        if (Math.abs(p.z) > lz) { p.z = Math.sign(p.z) * lz; p.vz = -p.vz * b; }
+        if (p.onGround) {
+          if (vy0 < -2.5) { p.vy = -vy0 * b; if (p.vy > 1.2) p.onGround = false; thud = Math.max(thud, -vy0); }
+          const v = Math.hypot(p.vx, p.vz), f = v > 0 ? Math.max(0, v * (1 - p.k.fr * dt) - 0.7 * dt) / v : 0; p.vx *= f; p.vz *= f;   // it slows down and then really stops
+        }
+        if (thud > 3.5 && this.thudT <= 0) { this.thudT = 0.09; A.play(p.kind === 'ball' ? 'step' : 'land', TR.clamp(1 - Math.hypot(p.x - ear.x, p.z - ear.z) / 28, 0, 1) * Math.min(1, thud / 9)); }
+        const sp = Math.hypot(p.vx, p.vz);
+        if (p.kind === 'ball') { p.rx -= sp / p.radius * dt * 0.7; if (sp > 0.4) p.ry = Math.atan2(-p.vx, -p.vz); }
+        else {
+          if (p.onGround) {
+            p.rv *= Math.max(0, 1 - 7 * dt); p.sv *= Math.max(0, 1 - 4 * dt);
+            const q = Math.PI / 2, to = Math.round(p.rx / q) * q; p.rx += (to - p.rx) * Math.min(1, 9 * dt);
+          }
+          p.rx += p.rv * dt; p.ry += p.sv * dt;
+        }
+      }
+      // loose things bump each other
+      for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
+        const a = ps[i], b = ps[j];
+        if (a.dead || b.dead || a.y > b.y + b.height || b.y > a.y + a.height) continue;
+        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = a.radius + b.radius;
+        if (d >= min || d < 1e-4) continue;
+        const nx = dx / d, nz = dz / d, ma = a.k.mass, mb = b.k.mass, rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+        const j2 = Math.max(rel, 0) * 1.4 + (min - d) * 5;
+        a.vx -= nx * j2 * mb / (ma + mb); a.vz -= nz * j2 * mb / (ma + mb); b.vx += nx * j2 * ma / (ma + mb); b.vz += nz * j2 * ma / (ma + mb);
+      }
+      for (let i = this.bits.length - 1; i >= 0; i--) {
+        const b = this.bits[i];
+        b.life -= dt;
+        if (b.life <= 0) { this.bits.splice(i, 1); continue; }
+        if (b.rest) continue;
+        const hit = flyStep(b, dt);
+        b.rx += b.rv * dt; b.ry += b.sv * dt;
+        if (hit) {
+          b.rv *= 0.55; b.sv *= 0.55;
+          if (Math.abs(b.vy) < 1.3 && Math.hypot(b.vx, b.vz) < 1) b.slow = (b.slow || 0) + 1;
+        }
+        if (b.slow > 2) {
+          // nearly still: lie down flat and stay there
+          const to = b.flat + Math.round((b.rx - b.flat) / Math.PI) * Math.PI;
+          b.vx = b.vz = 0; b.rv = b.sv = 0; b.rx += (to - b.rx) * Math.min(1, 14 * dt);
+          if (Math.abs(to - b.rx) < 0.02 && b.y < 0.35 + (World.overlap(b.x, b.y - 0.15, b.z, 0.1, 0.2) ? 9 : 0)) { b.rx = to; b.rest = true; }
+        }
+      }
+    },
+    draw() {
+      const R = TR.R;
+      for (const p of this.props) {
+        if (p.dead) continue;
+        const k = p.k, tip = Math.abs(Math.sin(p.rx));
+        M.trs(pb, p.x, p.y + (p.kind === 'ball' ? k.r : k.h / 2 * (1 - tip) + k.r * tip), p.z, p.rx, p.ry, 1, 1, 1);
+        const hot = p.fuse > 0 ? 0.8 : 0;
+        for (const a of SHAPES[p.kind]) {
+          M.trs(pc, a[0], a[1], a[2], 0, a[8] || 0, a[3], a[4], a[5]); M.mul(pm, pb, pc);
+          R.box(pm, a[6][0], a[6][1], a[6][2], Math.max(a[7] || 0, hot));
+        }
+      }
+      for (const b of this.bits) {
+        const s = Math.min(1, b.life / 0.5);
+        if (b.boxes) {
+          M.trs(pb, b.x, b.y + b.lift, b.z, b.rx, b.ry, s, s, s);
+          for (const a of b.boxes) { M.trs(pc, a[0] * 1.1, a[1] * 1.1, a[2] * 1.1 + 0.3, 0, 0, a[3] * 1.1, a[4] * 1.1, a[5] * 1.1); M.mul(pm, pb, pc); R.box(pm, a[6][0], a[6][1], a[6][2], a[7] || 0); }
+        } else { M.trs(pm, b.x, b.y + b.lift, b.z, b.rx, b.ry, b.sx * s, b.sy * s, b.sz * s); R.box(pm, b.r, b.g, b.b, b.e); }
       }
     }
   };
@@ -1131,7 +1419,8 @@
         const l = Math.hypot(ax, az) || 1;
         wx = ax / l; wz = az / l; sp *= 0.8;
       }
-      const k = Math.min(1, 10 * dt);
+      c.blastT = (c.blastT || 0) - dt;
+      const k = Math.min(1, (c.blastT > 0 ? 1.5 : 10) * dt);   // a shove carries a bot for a moment before its legs take over
       c.vx += (wx * sp - c.vx) * k; c.vz += (wz * sp - c.vz) * k;
 
       // --- unstick ---
