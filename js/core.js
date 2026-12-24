@@ -217,6 +217,8 @@
         case 'beep': this.tone(660, 660, 0.09, 'square', 0.12 * v); break;
         case 'go': this.tone(990, 990, 0.25, 'square', 0.14 * v); break;
         case 'ui': this.tone(700, 900, 0.04, 'triangle', 0.1 * v); break;
+        case 'streak': [784, 988, 1319].forEach((f, i) => this.tone(f, f, 0.09, 'square', 0.13 * v, i * 0.06)); break;
+        case 'level': [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, 0.14, 'triangle', 0.2 * v, i * 0.09)); break;
         case 'step': this.noise(0.04, 0.09 * v, 500); break;
         case 'chat': this.tone(880, 1175, 0.05, 'triangle', 0.1 * v); break;
         case 'land': this.noise(0.09, 0.26 * v, 420); this.tone(120, 60, 0.08, 'sine', 0.18 * v); break;

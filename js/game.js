@@ -67,6 +67,8 @@
     setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 5500);
   }
 
+  G.ui = { toast, notice, feed, nameHtml };   // for the progress code (levels, missions, call-outs)
+
   // ---------- chat ----------
   // A chat box like the ones in online games: press Y (or tap CHAT), type, press Enter.
   // Only you and the bots are in the game for now, so it is the bots who answer. Nothing you type leaves your device.
@@ -152,6 +154,7 @@
     return '<img class="fi" alt="" title="' + TR.WEAPONS[wid].name + '" src="' + (feedIcons[wid] || (feedIcons[wid] = TR.gunIcon(wid, 132, 44, true))) + '">';
   }
   G.onKill = function (att, v, head, wid, how) {
+    TR.Prog.kill(att, v, head, wid, how);
     const mark = how === 'backstab' ? '<i class="fm">BACKSTAB</i>' : how === 'reflect' ? '<i class="fm">REFLECT</i>' : head ? '<i class="fm">HEADSHOT</i>' : '';
     const mine = att === G.player || v === G.player;
     feed(nameHtml(att) + feedIcon(wid) + mark + nameHtml(v), mine);
@@ -184,6 +187,7 @@
       d = { v, x: v.x, y: v.y + 1.95, z: v.z, amt, t: G.time, txt: stab ? 'BACKSTAB' : '', cls: purple ? 'purple' : head ? 'head' : '', ox: (Math.random() - 0.5) * 60 };
       G.dnums.push(d);
     }
+    TR.Prog.damage(amt);
     if (G.phase === 'range' && G.rangeStat) { const s = G.rangeStat; s.total += amt; s.lastRef = d; s.hits.push({ t: G.time, amt }); }
   };
   G.tryEmote = function (c) {
@@ -265,6 +269,7 @@
       });
     });
     G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
+    TR.Prog.matchStart();
     $('feed').innerHTML = '';
     ['menu', 'lobby', 'results', 'pause', 'modal', 'online', 'room'].forEach((s) => show(s, false));
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
@@ -304,6 +309,7 @@
       c.spawn({ x: s[0], z: s[1] }); c.protectT = 0; c.yaw = Math.random() * 6.283;
       G.chars.push(c);
     });
+    TR.Prog.card();
     toast('LOBBY', I.touch ? 'Tap PLAY for a random match, or walk onto a pad to pick a mode.' : 'Press PLAY (or Enter) for a random match, or walk onto a pad to pick a mode.', 6);
   }
   // Lobby bots: stroll to a random spot, stand around for a bit, sometimes emote.
@@ -381,6 +387,7 @@
       G.chars.filter((c) => c.team === t).forEach((c, i) => c.spawn(pts[i % pts.length]));
     }
     G.player.pitch = 0;
+    TR.Prog.roundStart();
     show('dead', false); show('elim', false);
     G.specI = 0; show('specBar', false);
     const goal = G.mode.id === '1v7' && G.player.team === 0 ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
@@ -408,6 +415,7 @@
     if (G.matchOver) botSay(anyBot(), 'over', 0.5, true);
     toast(won ? 'ROUND WON' : 'ROUND LOST', reason, 4);
     A.play(won ? 'win' : 'lose');
+    TR.Prog.roundEnd(won);
   }
   function go() {
     G.phase = 'live'; A.play('go'); toast('GO!', '', 0.9);
@@ -426,7 +434,7 @@
     let h = '<table class="sb"><tr><th>PLAYER</th><th>KNOCKOUTS</th><th>KNOCKED OUT</th><th>DAMAGE</th></tr>';
     for (let t = 0; t < 2; t++) {
       G.chars.filter((c) => c.team === t).sort((a, b) => b.kills - a.kills).forEach((c) => {
-        h += '<tr class="' + (t ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c.isPlayer || c.human ? '' : ' <small style="opacity:.5">BOT</small>') + '</td><td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
+        h += '<tr class="' + (t ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c === G.player ? TR.Prog.badge(TR.Prog.level()) : c.lv ? TR.Prog.badge(c.lv) : '') + (c.isPlayer || c.human ? '' : ' <small style="opacity:.5">BOT</small>') + '</td><td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
       });
     }
     return h + '</table>';
@@ -443,6 +451,7 @@
     $('resTitle').style.color = won ? 'var(--gold)' : 'var(--red)';
     $('resScore').innerHTML = '<span class="cb">BLUE ' + G.wins[0] + '</span> &ndash; <span class="cr">' + G.wins[1] + ' RED</span>';
     $('resTable').innerHTML = scoreTable();
+    $('resExtra').innerHTML = TR.Prog.matchEnd(won, G.wins[0] > G.wins[1] ? 0 : 1);
     const w = S().botWins;
     $('resUnlock').textContent = online ? 'Online match. BACK TO ROOM lets you play again with the same friends.' : w >= PVP_WINS ? (before < PVP_WINS ? 'PVP UNLOCKED! You beat the bots ' + PVP_WINS + ' times.' : 'PvP is unlocked.') : 'PvP unlock: ' + w + ' / ' + PVP_WINS + ' wins against bots';
     $('resMoney').textContent = 'You earned ' + cash(G.earned) + ' this match. You now have ' + cash(S().money || 0) + '.';
@@ -1218,7 +1227,7 @@
     const cap = Array.isArray(r.cap) ? r.cap : [3, 3], players = Array.isArray(r.players) ? r.players : [], V = Net.voice;
     for (let t = 0; t < 2; t++) {
       const mine = players.filter((p) => p.team === t);
-      let h = mine.map((p) => '<div class="pl' + (p.pid === Net.pid ? ' you' : '') + '">' + esc(p.name) + (p.pid === Net.pid ? ' (you)' : '') + (V.talking[p.pid] ? ' \u{1F50A}' : '') + (p.pid === 1 ? '<i>HOST</i>' : '') + '</div>').join('');
+      let h = mine.map((p) => '<div class="pl' + (p.pid === Net.pid ? ' you' : '') + '">' + esc(p.name) + (p.pid === Net.pid ? ' (you)' : '') + (p.lv ? TR.Prog.badge(p.lv) : '') + (V.talking[p.pid] ? ' \u{1F50A}' : '') + (p.pid === 1 ? '<i>HOST</i>' : '') + '</div>').join('');
       for (let i = mine.length; i < Math.min(8, cap[t] | 0); i++) h += r.bots ? '<div class="pl open">Bot<i>BOT</i></div>' : '<div class="pl open">Open place</div>';
       const el = $(t ? 'roomR' : 'roomB');
       if (el._h !== h) { el._h = h; el.innerHTML = h; }
@@ -1267,7 +1276,7 @@
     const names = shuffle(BOT_NAMES.filter((n) => !r.players.some((p) => p.name === n))), chars = [];
     for (let t = 0; t < 2; t++) {
       const mine = r.players.filter((p) => p.team === t);
-      for (const pl of mine) chars.push({ name: pl.name, team: t, pid: pl.pid, lo: pl.pid === Net.pid ? myLoadout() : Net.loadoutOf(pl.pid) || cleanLoadout({ guns: [0, 0, 0, 0] }) });
+      for (const pl of mine) chars.push({ name: pl.name, team: t, pid: pl.pid, lv: pl.pid === Net.pid ? TR.Prog.level() : pl.lv | 0, lo: pl.pid === Net.pid ? myLoadout() : Net.loadoutOf(pl.pid) || cleanLoadout({ guns: [0, 0, 0, 0] }) });
       if (r.bots) for (let i = mine.length; i < mode.n[t]; i++) chars.push({ name: names.pop() || 'Bot', team: t, pid: 0, lo: botLoadout(diff), dm: TR.DIFFS[diff].dmg });
     }
     if (!chars.some((c) => c.team === 0) || !chars.some((c) => c.team === 1)) { A.play('empty'); roomLine('', 'Each team needs at least one player. Pick "Fill with bots", or ask a friend to switch team.'); return; }
@@ -1287,7 +1296,7 @@
       e = e || {};
       const team = e.team === 1 ? 1 : 0, mine = e.pid === Net.pid;
       const c = new TR.Char(i, e.pid ? Net.name(e.name, i + 1) : Net.clean(e.name, 12) || 'Bot', team, mine, cleanLoadout(e.lo));
-      c.human = !!e.pid;
+      c.human = !!e.pid; c.lv = e.pid ? TR.clamp(e.lv | 0, 0, 100) : 0;
       if (e.hp > 0) c.hpFixed = Math.min(SOLO_HP, +e.hp);
       c.dmgMul = TR.clamp(+e.dm || 1, 0.1, 3);
       if (mine) { G.player = c; Bots.init(c, TR.DIFFS.l3, 'attack', 0); }   // (the bot brain on your own player is only used by the ?auto test mode)
@@ -1300,6 +1309,7 @@
     ['menu', 'lobby', 'results', 'pause', 'modal', 'online', 'room', 'loadout'].forEach((s) => show(s, false));
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
+    TR.Prog.matchStart();
     startRound();
     voiceUi();
     if (!TR.debug.auto) openLoadout(true);

@@ -301,7 +301,7 @@
         sig = signal(PRE + code, {
           open: () => {
             this.on = true; this.state = 'room'; this.code = code; startTicker();
-            this.room = Object.assign({ code, playing: false, players: [{ pid: 1, name: this.name(name, 1), team: 0 }] }, set);
+            this.room = Object.assign({ code, playing: false, players: [{ pid: 1, name: this.name(name, 1), team: 0, lv: TR.Prog.level() }] }, set);
             this.ui.room();
           },
           fail: (why) => { if (this.state !== 'opening') return; if (why === 'taken' && n < 5) tryCode(n + 1); else { this.reset(); this.ui.status(FAIL[why] || FAIL.offline, true); } },
@@ -319,7 +319,7 @@
       sig = signal(PRE + 'p-' + rid(), {
         open: () => {
           this.host = link(sig, PRE + code, 'dc_' + rid(), true, {
-            open: (L) => { lastHost = now(); L.send([['hello', VERSION, name, lo]]); },
+            open: (L) => { lastHost = now(); L.send([['hello', VERSION, name, lo, TR.Prog.level()]]); },
             data: (L, m) => { if (this.host === L) this.fromHost(m); },
             close: (L) => { if (this.host !== L) return; if (joined) this.lost('The connection to the room was lost.'); else fail('Could not connect to that room. Check the code and try again.'); }
           });
@@ -507,7 +507,7 @@
           peer.pid = nextPid++; peer.name = this.name(e[2], peer.pid); peer.lo = this.ui.loadout(e[3]);
           while (r.players.some((p) => p.name === peer.name)) peer.name = (peer.name.slice(0, 10) + ' ' + peer.pid).slice(0, 12);
           const t0 = this.teamSize(0), t1 = this.teamSize(1), team = t1 < r.cap[1] && (t1 < t0 || t0 >= r.cap[0]) ? 1 : 0;
-          r.players.push({ pid: peer.pid, name: peer.name, team });
+          r.players.push({ pid: peer.pid, name: peer.name, team, lv: M.max(1, M.min(100, e[4] | 0)) });
           peer.link.send([['welcome', peer.pid, r]]);
           for (const id in Voice.talking) peer.link.send([['vt', +id, 1]]);
           this.ui.note(peer.name + ' joined the room');
