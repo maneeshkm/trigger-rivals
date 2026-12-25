@@ -399,17 +399,80 @@
   const STAR = (x, y) => [[x, y, -0.15, 0.014, 0.09, 0.09, SV], [x, y + 0.09, -0.15, 0.012, 0.1, 0.04, SV], [x, y - 0.09, -0.15, 0.012, 0.1, 0.04, SV], [x, y, -0.24, 0.012, 0.04, 0.1, SV], [x, y, -0.06, 0.012, 0.04, 0.1, SV],
     [x, y + 0.155, -0.15, 0.012, 0.04, 0.018, SV], [x, y - 0.155, -0.15, 0.012, 0.04, 0.018, SV], [x, y, -0.305, 0.012, 0.018, 0.04, SV], [x, y, 0.005, 0.012, 0.018, 0.04, SV], [x, y, -0.15, 0.018, 0.035, 0.035, BK]];
   TR.GUNS.daggers_star = skinOf('daggers', STAR(0, 0).concat(STAR(-0.2, -0.02)));
+  // ---- more skins. reskin() gives every part a new colour (or [colour, glow]) and keeps the order of the parts. ----
+  const reskin = (boxes, map) => boxes.map((a, i) => { const r = map(a[6], i); return Array.isArray(r[0]) ? [a[0], a[1], a[2], a[3], a[4], a[5], r[0], r[1]] : [a[0], a[1], a[2], a[3], a[4], a[5], r, a[7]]; });
+  const both = (list) => list.concat(list.map((a) => [-a[0]].concat(a.slice(1))));   // the same parts on the left and the right side
+  const CY = [0.25, 0.95, 1], NB = [0.09, 0.1, 0.15], WHT = [0.95, 0.95, 0.97], GOLD = [1, 0.8, 0.22], GOLDD = [0.72, 0.52, 0.1], CRED = [0.9, 0.14, 0.16], HOT = [1, 0.55, 0.1], YEL = [1, 0.9, 0.3];
+  // neon rifle: a night-black body with glowing cyan lines and a cyan magazine
+  TR.GUNS.rifle_neon = skinOf('rifle', reskin(TR.GUNS.rifle.boxes, (c, i) => (i === 3 ? [CY, 0.5] : c === OL || c === OD ? NB : c === TN ? CY : c)).concat(both([
+    [0.037, 0.02, 0.2, 0.004, 0.016, 0.42, CY, 0.9], [0.037, -0.035, 0.2, 0.004, 0.012, 0.3, CY, 0.9], [0.031, 0.005, -0.17, 0.004, 0.014, 0.26, CY, 0.9], [0.022, 0.125, -0.14, 0.004, 0.012, 0.24, CY, 0.9]]),
+    [[0, 0.015, -0.635, 0.03, 0.03, 0.012, CY, 1]]));
+  // dragon shotgun: red scales, gold rings and spines, horns, yellow eyes, white teeth and a glowing mouth
+  const DRG = [0.78, 0.12, 0.1], DRD = [0.42, 0.07, 0.08];
+  TR.GUNS.shotgun_dragon = skinOf('shotgun', reskin(TR.GUNS.shotgun.boxes, (c, i) => (i === 0 || i === 3 ? DRG : i === 1 ? DRD : i >= 4 && i <= 7 ? GOLD : i >= 9 && i <= 11 ? DRD : c)).concat(
+    [-0.24, -0.34, -0.44, -0.54, -0.64].map((z) => [0, 0.062, z, 0.012, 0.035, 0.05, GOLD]),
+    both([[0.022, 0.075, 0.07, 0.016, 0.07, 0.03, GOLD], [0.034, 0.02, -0.13, 0.004, 0.022, 0.03, YEL, 1], [0.018, -0.052, -0.715, 0.012, 0.03, 0.012, WHT], [0.018, 0.058, -0.715, 0.012, 0.026, 0.012, WHT]]),
+    [[0, 0.004, -0.722, 0.034, 0.06, 0.01, HOT, 1]]));
+  // space blaster: a white toy ray gun with glowing rings, a red fin and an orange tip
+  const BLU = [0.2, 0.4, 0.9];
+  TR.GUNS.pistol_blaster = skinOf('pistol', reskin(TR.GUNS.pistol.boxes, (c, i) => (i === 0 || i === 5 ? WHT : i === 1 || i === 2 ? [CY, 0.8] : i === 3 ? [0.75, 0.78, 0.84] : i === 10 ? [HOT, 0.8] : BLU)).concat([
+    [0, 0.02, -0.2, 0.06, 0.07, 0.016, CY, 0.9], [0, 0.02, -0.15, 0.058, 0.068, 0.016, CY, 0.9], [0, 0.02, -0.262, 0.03, 0.03, 0.03, HOT, 1],
+    [0, 0.072, -0.04, 0.01, 0.05, 0.12, CRED], [0, 0.085, 0.0, 0.01, 0.03, 0.05, CRED]]));
+  // bumblebee SMG: yellow with black stripes, two small wings and a stinger
+  TR.GUNS.smg_bee = skinOf('smg', reskin(TR.GUNS.smg.boxes, (c, i) => (i === 0 || i === 2 ? YEL : c)).concat(
+    [-0.18, -0.08, 0.02].map((z) => [0, 0, z, 0.068, 0.093, 0.04, BK]),
+    both([[0.055, 0.06, 0.0, 0.06, 0.006, 0.1, [0.85, 0.95, 1], 0.4]]), [[0, 0.01, -0.39, 0.016, 0.016, 0.03, BK]]));
+  // golden revolver: gold barrel and frame, a pearl grip and a star on each side
+  const PEARL = [0.96, 0.94, 0.86];
+  TR.GUNS.revolver_gold = skinOf('revolver', reskin(TR.GUNS.revolver.boxes, (c, i) => (i === 0 || i === 2 || i === 4 ? GOLD : i === 1 ? GOLDD : i === 3 ? PEARL : c)).concat(
+    [[0, 0.02, -0.12, 0.038, 0.048, 0.02, GOLDD], [0, 0.02, -0.28, 0.038, 0.048, 0.02, GOLDD]],
+    both([[0.024, -0.1, 0.07, 0.004, 0.056, 0.018, GOLD, 0.3], [0.024, -0.1, 0.07, 0.004, 0.018, 0.056, GOLD, 0.3], [0.024, -0.1, 0.07, 0.004, 0.034, 0.034, GOLD, 0.3]])));
+  // ember katana: the blade glows orange with a yellow core and small flames on the back
+  TR.GUNS.katana_ember = skinOf('katana', reskin(TR.GUNS.katana.boxes, (c, i) => (i === 4 || i === 5 ? [[1, 0.36, 0.05], 0.9] : i === 1 || i === 2 ? CRED : i === 3 ? GOLDD : c)).concat(
+    [[0, -0.012, -0.4, 0.012, 0.01, 0.7, YEL, 1]], [-0.15, -0.3, -0.45, -0.6, -0.72].map((z) => [0, 0.02, z, 0.01, 0.026, 0.05, CRED, 0.8])));
+  // candy cane bat: white with red stripes and a hook on the end
+  TR.GUNS.bat_candy = skinOf('bat', reskin(TR.GUNS.bat.boxes, (c, i) => (i === 3 ? CRED : WHT)).concat(
+    [-0.06, -0.16, -0.26, -0.36].map((z) => [0, -0.02, z, 0.054, 0.054, 0.04, CRED]),
+    [[0, 0.025, -0.47, 0.05, 0.1, 0.05, WHT], [0, 0.085, -0.42, 0.05, 0.05, 0.14, WHT], [0, 0.055, -0.36, 0.05, 0.06, 0.04, WHT], [0, 0.03, -0.47, 0.055, 0.028, 0.055, CRED], [0, 0.085, -0.43, 0.055, 0.055, 0.03, CRED], [0, -0.02, 0.21, 0.049, 0.049, 0.016, CRED]]));
+  // toy mallet: a yellow handle and a big red head with yellow ends and a white star
+  TR.GUNS.hammer_toy = skinOf('hammer', reskin(TR.GUNS.hammer.boxes, (c, i) => (i === 0 ? YEL : i === 1 || i === 2 ? BLU : i === 3 ? CRED : i === 6 ? WHT : YEL)).concat(
+    [[0, 0.115, -0.44, 0.105, 0.03, 0.115, YEL], [0, -0.155, -0.44, 0.105, 0.03, 0.115, YEL]],
+    both([[0.061, -0.02, -0.44, 0.004, 0.07, 0.022, WHT, 0.3], [0.061, -0.02, -0.44, 0.004, 0.022, 0.07, WHT, 0.3], [0.061, -0.02, -0.44, 0.004, 0.044, 0.044, WHT, 0.3]])));
+  // boxing gloves: big red gloves with a thumb and a white cuff, on both hands
+  const GLV = (x) => [[x, -0.02, -0.15, 0.135, 0.135, 0.16, CRED], [x + 0.075, -0.035, -0.12, 0.04, 0.07, 0.08, CRED], [x, -0.045, -0.055, 0.128, 0.128, 0.045, WHT], [x, 0.02, -0.19, 0.1, 0.03, 0.05, [1, 0.45, 0.45]]];
+  TR.GUNS.fists_gloves = skinOf('fists', reskin(TR.GUNS.fists.boxes, (c, i) => (i === 0 || i === 2 ? CRED : c)).concat(GLV(0), GLV(-0.46)));
+  // frost bow: ice-blue limbs, a glowing string, icicles and an ice arrow
+  const ICB = [0.55, 0.85, 1], ICD = [0.16, 0.3, 0.6];
+  TR.GUNS.bow_frost = skinOf('bow', reskin(TR.GUNS.bow.boxes, (c, i) => (i === 0 ? ICD : i >= 1 && i <= 6 ? ICB : i === 7 || i === 8 ? [WHT, 0.8] : i === 9 ? [CY, 0.9] : i === 10 ? WHT : i === 11 ? [ICB, 0.9] : ICD)).concat(
+    [[0, 0.19, 0.0, 0.016, 0.05, 0.016, WHT, 0.4], [0, 0.3, 0.05, 0.014, 0.04, 0.014, WHT, 0.4], [0, -0.19, 0.0, 0.016, 0.05, 0.016, WHT, 0.4], [0, -0.3, 0.05, 0.014, 0.04, 0.014, WHT, 0.4],
+      [0, 0.085, -0.01, 0.044, 0.02, 0.054, [WHT[0], WHT[1], WHT[2]]], [0, -0.085, -0.01, 0.044, 0.02, 0.054, WHT]]));
+  // magma axe: a dark stone head with a glowing edge and bright cracks
+  const STN = [0.16, 0.13, 0.13];
+  TR.GUNS.axe_magma = skinOf('axe', reskin(TR.GUNS.axe.boxes, (c, i) => (i === 0 ? [0.2, 0.16, 0.14] : i === 2 || i === 5 ? STN : i === 3 ? [HOT, 0.7] : i === 4 ? [YEL, 1] : c)).concat(
+    both([[0.011, 0.04, -0.33, 0.002, 0.11, 0.016, HOT, 1], [0.011, 0.02, -0.33, 0.002, 0.016, 0.08, HOT, 1], [0.011, 0.07, -0.31, 0.002, 0.014, 0.05, YEL, 1], [0.014, -0.05, -0.33, 0.002, 0.03, 0.014, HOT, 1]]),
+    [[0, -0.02, -0.2, 0.034, 0.034, 0.03, HOT, 0.6]]));
   TR.SKINS = {
     jungle: { wep: 'sniper', model: 'sniper_jungle', name: 'Jungle Longshot', tip: 'A green sniper with camo patches' },
     firework: { wep: 'rpg', model: 'rpg_firework', name: 'Firework Launcher', tip: 'A striped party tube for the rocket launcher' },
-    stars: { wep: 'daggers', model: 'daggers_star', name: 'Throwing Stars', tip: 'Four-point stars instead of daggers' }
+    stars: { wep: 'daggers', model: 'daggers_star', name: 'Throwing Stars', tip: 'Four-point stars instead of daggers' },
+    neon: { wep: 'rifle', model: 'rifle_neon', name: 'Neon Vector', tip: 'A black rifle with glowing cyan lines' },
+    dragon: { wep: 'shotgun', model: 'shotgun_dragon', name: 'Dragon Breath', tip: 'A red dragon with horns, teeth and gold spines' },
+    blaster: { wep: 'pistol', model: 'pistol_blaster', name: 'Space Blaster', tip: 'A white toy ray gun with glowing rings' },
+    bee: { wep: 'smg', model: 'smg_bee', name: 'Bumblebee', tip: 'Yellow and black stripes, with wings and a stinger' },
+    sheriff: { wep: 'revolver', model: 'revolver_gold', name: 'Golden Sheriff', tip: 'A gold revolver with a pearl grip and a star' },
+    ember: { wep: 'katana', model: 'katana_ember', name: 'Ember Edge', tip: 'A blade that glows like hot metal' },
+    candy: { wep: 'bat', model: 'bat_candy', name: 'Candy Cane', tip: 'A red and white striped cane with a hook' },
+    mallet: { wep: 'hammer', model: 'hammer_toy', name: 'Toy Mallet', tip: 'A big red and yellow toy hammer' },
+    gloves: { wep: 'fists', model: 'fists_gloves', name: 'Boxing Gloves', tip: 'Big red gloves for your bare hands' },
+    frost: { wep: 'bow', model: 'bow_frost', name: 'Frost Bow', tip: 'An ice bow with a glowing string' },
+    magma: { wep: 'axe', model: 'axe_magma', name: 'Magma Axe', tip: 'A stone axe with glowing cracks' }
   };
   // the model a character shows for a weapon: its skin if one is on, else the weapon's own
   TR.gunOf = (c, wid) => { const k = c && c.loadout && c.loadout.skins && TR.SKINS[c.loadout.skins[wid]]; return TR.GUNS[k && k.wep === wid ? k.model : wid]; };
   for (const id in TR.GUNS) TR.GUNS[id].top = Math.max.apply(null, TR.GUNS[id].boxes.map((a) => a[1] + a[4] / 2));
   // Side-on picture of a gun for the loadout tiles, drawn from the same boxes.
   TR.gunIcon = function (id, w, h, mono) {
-    const cv = document.createElement('canvas'), g = cv.getContext('2d'), bx = TR.GUNS[id].boxes.slice().sort((a, b) => a[3] - b[3]);
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'), side = (a) => Math.abs(a[0]) + a[3] / 2, bx = TR.GUNS[id].boxes.slice().sort((a, b) => side(a) - side(b));   // the parts that stick out most to the side are drawn last
     cv.width = w; cv.height = h;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const a of bx) { x0 = Math.min(x0, a[2] - a[5] / 2); x1 = Math.max(x1, a[2] + a[5] / 2); y0 = Math.min(y0, a[1] - a[4] / 2); y1 = Math.max(y1, a[1] + a[4] / 2); }

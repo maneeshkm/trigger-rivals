@@ -360,7 +360,7 @@
     heavyrifle: 9000, carbine: 9000, minigun: 14000, dbarrel: 9000, autoshot: 11000, dmr: 10000, heavysniper: 12000, crossbow: 9000, laser: 12000, minirockets: 12000, handcannon: 8000, dualies: 8000, hammer: 8000, spear: 8000,
     tommy: 9000, scout: 10000, flamer: 12000, railgun: 13000, bouncer: 11000, plasma: 12000, sawedoff: 7000, zapper: 8000, flare: 7000, axe: 8000, chainsaw: 11000, bow: 10000, daggers: 9000,
     impact: 6000, sticky: 7000, satchel: 9000, dynamite: 8000, cluster: 10000, molotov: 7000, mine: 8000, flash: 6000, smoke: 5000, freeze: 8000, vortex: 11000, warhorn: 9000, e_cheer: 2000, e_spin: 4000, e_dance: 6000,
-    s_jungle: 10000, s_firework: 12000, s_stars: 9000 }, WIN_MONEY = 2000, KO_MONEY = 1000, ZOMBIE_MONEY = 100, ACE_MONEY = 10000, SOLO_HP = 300000;
+    s_jungle: 10000, s_firework: 12000, s_stars: 9000, s_neon: 10000, s_dragon: 12000, s_blaster: 8000, s_bee: 9000, s_sheriff: 10000, s_ember: 12000, s_candy: 7000, s_mallet: 9000, s_gloves: 6000, s_frost: 11000, s_magma: 10000 }, WIN_MONEY = 2000, KO_MONEY = 1000, ZOMBIE_MONEY = 100, ACE_MONEY = 10000, SOLO_HP = 300000;
   // Every weapon is bought with the money you win. The starter kit (assault rifle, pistol, fists, grenade) is free.
   const ALL_FREE = false;
   const owns = (id) => ALL_FREE || !PRICES[id] || !!(S().owned && S().owned[id]);
@@ -388,12 +388,14 @@
     if (!OUTFITS[S().fit] || OUTFITS[S().fit].hidden || !ownsLook('fit', S().fit)) S().fit = '';
     return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit, skins: mySkins() };
   }
+  // one skin for every weapon that has one, picked at random, so bots show the skins too
+  function botSkins() { const o = {}; for (const id in TR.SKINS) { const w = TR.SKINS[id].wep; if (!o[w] || Math.random() < 0.5) o[w] = id; } return o; }
   function botLoadout(level) {
     const pool = (level || S().diff) === 'l1' ? ['rifle', 'smg', 'shotgun', 'tommy'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper', 'tommy', 'heavyrifle'];
     const lv = level || S().diff, util = lv === 'l3' ? TR.pick(['grenade', 'grenade', 'impact', 'molotov', 'flash']) : 'grenade';   // the better bots throw these
     // some bots dress up and carry a coloured weapon, so a match has some variety
     const fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden), fins = Object.keys(FINISHES).filter((k) => k);
-    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.35 ? { sniper: 'jungle', rpg: 'firework', daggers: 'stars' } : {} };
+    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.4 ? botSkins() : {} };
   }
 
   // A loadout that came from another computer: only real weapons, each in its own slot.
@@ -905,8 +907,39 @@
     snow: { name: 'Snow', col: [0.96, 0.97, 1.0], price: 3000 }, ruby: { name: 'Ruby', col: [0.92, 0.14, 0.2], price: 4000 },
     ice: { name: 'Ice', col: [0.5, 0.85, 1.0], price: 4000 }, toxic: { name: 'Toxic', col: [0.45, 0.95, 0.28], price: 4000 },
     void: { name: 'Void', col: [0.62, 0.3, 0.98], price: 5000 }, gold: { name: 'Gold', col: [1.0, 0.8, 0.22], price: 8000 },
-    rainbow: { name: 'Rainbow', col: [1, 0.4, 0.8], price: 12000, rainbow: true }
+    rainbow: { name: 'Rainbow', col: [1, 0.4, 0.8], price: 12000, rainbow: true },
+    ocean: { name: 'Ocean', col: [0.12, 0.38, 0.95], price: 3000 }, bubble: { name: 'Bubblegum', col: [1, 0.5, 0.78], price: 3000 },
+    sunny: { name: 'Sunny', col: [1, 0.92, 0.25], price: 3000 }, emerald: { name: 'Emerald', col: [0.1, 0.72, 0.45], price: 4000 },
+    lava: { name: 'Lava', col: [1, 0.42, 0.1], price: 4000 }, chrome: { name: 'Chrome', col: [0.82, 0.86, 0.94], price: 5000 },
+    // patterns: the colour depends on where the block sits on the weapon (and for some, on the time)
+    camo: { name: 'Camo', col: [0.35, 0.45, 0.25], price: 6000, pat: (a) => CAMO[Math.floor(spot(a[0], Math.round(a[1] * 9), Math.floor(a[2] / 0.06)) * 4)], css: 'conic-gradient(from 40deg,#5f7340,#3c4a2a,#8a7a52,#2c3320,#5f7340)' },
+    candy: { name: 'Candy Stripe', col: [0.95, 0.2, 0.25], price: 6000, pat: (a) => (cell(a) % 4 < 2 ? WHITEC : CANDY), css: 'repeating-linear-gradient(115deg,#f0353f 0 7px,#fff 7px 14px)' },
+    tiger: { name: 'Tiger', col: [1, 0.55, 0.1], price: 7000, pat: (a) => (cell(a) % 3 ? TIGER : DARK), css: 'repeating-linear-gradient(115deg,#ff8c1a 0 8px,#17171c 8px 13px)' },
+    zebra: { name: 'Zebra', col: [0.9, 0.9, 0.9], price: 7000, pat: (a) => (cell(a) % 4 < 2 ? WHITEC : DARK), css: 'repeating-linear-gradient(115deg,#f4f4f6 0 7px,#17171c 7px 13px)' },
+    sunset: { name: 'Sunset', col: [1, 0.5, 0.4], price: 8000, pat: (a) => mix3(SUNSET, Math.max(0, Math.min(1, 0.5 - a[2] * 0.75))), css: 'linear-gradient(90deg,#6a35d6,#ff4f8b,#ff9a2e,#ffe14d)' },
+    galaxy: { name: 'Galaxy', col: [0.4, 0.2, 0.8], price: 9000, pat: (a, t) => { const h = spot(a[0], a[1], a[2]); return h > 0.86 ? mix3(STARS, 0.5 + 0.5 * Math.sin(t * 3 + h * 40)) : h > 0.4 ? GAL1 : GAL2; }, css: 'radial-gradient(circle at 30% 40%,#fff 0 2px,transparent 3px),radial-gradient(circle at 70% 60%,#9fe8ff 0 2px,transparent 3px),linear-gradient(90deg,#2a1466,#6a2bc8,#1b2a80)' },
+    flame: { name: 'Flame', col: [1, 0.4, 0.1], price: 10000, pat: (a, t) => mix3(FIRE, 0.5 + 0.5 * Math.sin(t * 5 + a[2] * 9 + a[1] * 14)), css: 'linear-gradient(90deg,#d81e1e,#ff7a18,#ffd83a,#ff7a18,#d81e1e)' }
   };
+  const CAMO = [[0.36, 0.45, 0.24], [0.2, 0.27, 0.15], [0.55, 0.48, 0.32], [0.15, 0.18, 0.11]], CANDY = [0.94, 0.16, 0.2], TIGER = [1, 0.55, 0.1], GAL1 = [0.42, 0.18, 0.8], GAL2 = [0.14, 0.14, 0.5];
+  const SUNSET = [[0.42, 0.2, 0.85], [1, 0.3, 0.55], [1, 0.6, 0.18], [1, 0.9, 0.3]], STARS = [[0.42, 0.18, 0.8], [0.6, 0.9, 1], [1, 1, 1]], FIRE = [[0.85, 0.1, 0.1], [1, 0.48, 0.1], [1, 0.88, 0.25]];
+  // a number from 0 to 1 that is always the same for one block, and stripes that run across the weapon
+  const spot = (x, y, z) => { const v = Math.sin(x * 91.7 + y * 57.3 + z * 33.1) * 43758.5; return v - Math.floor(v); };
+  const CUT = 0.03;   // a pattern is drawn in slices this long, so stripes run across a weapon however big its blocks are
+  const cell = (a) => Math.floor(a[2] / CUT + 1000) + Math.round(a[1] * 12);
+  const piece = [0, 0, 0, 0, 0, 0, null, 0];
+  // calls fn for a block of a weapon; with a pattern wrap on, for each slice of the block instead
+  function pieces(fin, a, fn) {
+    const f = fin && FINISHES[fin];
+    if (!f || !f.pat || a[5] <= CUT * 1.2 || a[5] > 1.5) { fn(a); return; }
+    const z0 = a[2] - a[5] / 2, z1 = z0 + a[5];
+    piece[0] = a[0]; piece[1] = a[1]; piece[3] = a[3]; piece[4] = a[4]; piece[6] = a[6]; piece[7] = a[7];
+    for (let z = z0; z < z1 - 1e-5;) {
+      let n = (Math.floor(z / CUT + 1e-4) + 1) * CUT; if (n > z1 - 0.004) n = z1;
+      piece[2] = (z + n) / 2; piece[5] = n - z; fn(piece); z = n;
+    }
+  }
+  const mixc = [0, 0, 0];
+  function mix3(list, t) { const n = list.length - 1, i = Math.min(n - 1, Math.floor(t * n)), f = t * n - i, p = list[i], q = list[i + 1]; mixc[0] = p[0] + (q[0] - p[0]) * f; mixc[1] = p[1] + (q[1] - p[1]) * f; mixc[2] = p[2] + (q[2] - p[2]) * f; return mixc; }
   const DARK = [0.1, 0.1, 0.13], WHITEC = [0.95, 0.95, 0.97], GOLDC = [1.0, 0.8, 0.22];
   const OUTFITS = {
     '': { name: 'Soldier', sw: [0.3, 0.45, 0.8] },
@@ -922,10 +955,15 @@
   const ownsLook = (kind, id) => !lookPrice(kind, id) || !!(S().owned && S().owned[(kind === 'skin' ? 'f_' : 'o_') + id]);
   const fcol = [0, 0, 0];
   // the colour of one block of a weapon once the skin is on it: the skin's colour, as light or dark as the block was
-  function finish3(id, c) {
+  function finish3(id, c, a) {
     const f = id && FINISHES[id];
     if (!f) return c;
     let col = f.col;
+    if (f.pat && a) {   // a pattern shows its own colours, only a little darker on the dark blocks
+      col = f.pat(a, G.time); const P = 0.72 + (c[0] + c[1] + c[2]) / 3 * 0.5;
+      fcol[0] = Math.min(1, col[0] * P); fcol[1] = Math.min(1, col[1] * P); fcol[2] = Math.min(1, col[2] * P);
+      return fcol;
+    }
     if (f.rainbow) { const h = G.time * 1.6 + c[0] * 3 + c[1] * 5; col = [0.5 + 0.5 * Math.sin(h), 0.5 + 0.5 * Math.sin(h + 2.09), 0.5 + 0.5 * Math.sin(h + 4.19)]; }
     const L = 0.3 + (c[0] + c[1] + c[2]) / 3 * 1.25;
     fcol[0] = Math.min(1, col[0] * L); fcol[1] = Math.min(1, col[1] * L); fcol[2] = Math.min(1, col[2] * L);
@@ -1010,7 +1048,7 @@
       if (gun.butt === undefined) gun.butt = Math.max.apply(null, gun.boxes.map((a) => a[2] + a[5] / 2));
       // the gun turns about the shoulder; its butt sits in the shoulder and the scope comes up to the eye
       const gx = 0.13, py = 1.5, oy = 1.64 - (gun.top - 0.04) * gs - py, gz = 0.07 - gun.butt * gs, ca = Math.cos(c.pitch), sa = Math.sin(c.pitch);
-      for (const a of gun.boxes) { const q = finish3(fin, a[6]); part(gx, py, 0, c.pitch, a[0] * gs, oy + a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); }
+      for (const b of gun.boxes) pieces(fin, b, (a) => { const q = finish3(fin, a[6], a); part(gx, py, 0, c.pitch, a[0] * gs, oy + a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); });
       // where each hand holds it: the grip, and under the barrel
       const ry = oy - 0.11 * gs, rz = gz + 0.07 * gs, ly = oy - 0.07 * gs, lz = gz - 0.3 * gs;
       const sx = 0.36 * Math.cos(bt), sz = -0.36 * Math.sin(bt);   // the shoulders turn with the body
@@ -1028,7 +1066,7 @@
     part(-0.36, 1.34, 0, armL, ax, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); part(0.36, 1.34, 0, armR, 0, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); // hands
     part(-0.36, 1.34, 0, armL, ax, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); part(0.36, 1.34, 0, armR, 0, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); // shoulder pads
     const gz = -0.5 - gun.hand * gs;
-    if (!em && !bare) for (const a of gun.boxes) { const q = finish3(fin, a[6]); part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); }
+    if (!em && !bare) for (const b of gun.boxes) pieces(fin, b, (a) => { const q = finish3(fin, a[6], a); part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); });
     if (c.fireT > 0 && !bare) {
       M.trs(m1, 0.2, 1.3, 0, c.pitch, 0, 1, 1, 1); M.trs(m2, 0, 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.28, 0.28, 0.28);
       M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9);
@@ -1107,9 +1145,10 @@
     const tc = TR.TEAM_COL[0];
     const vbox = (a, r, g, b, e) => { M.trs(m1, a[0], a[1], a[2], 0, 0, a[3], a[4], a[5]); M.mul(m2, base, m1); R.vm(m2, r, g, b, e); };
     const fin = remote || gun !== TR.GUNS[w.id] ? '' : p.loadout.skin;
-    const moved = (a) => { const q = finish3(fin, a[6]); vbox([a[0] + ox, a[1] + oy, a[2] + oz, a[3], a[4], a[5]], q[0], q[1], q[2], a[7] || 0); };
+    const still = (a) => { const q = finish3(fin, a[6], a); vbox(a, q[0], q[1], q[2], a[7] || 0); };
+    const moved = (b) => pieces(fin, b, (a) => { const q = finish3(fin, a[6], a); vbox([a[0] + ox, a[1] + oy, a[2] + oz, a[3], a[4], a[5]], q[0], q[1], q[2], a[7] || 0); });
     if (armed) gun.boxes.forEach((a, i) => {
-      if (t >= 0 && rl.i.includes(i)) { if (!hidePart) moved(a); } else { const q = finish3(fin, a[6]); vbox(a, q[0], q[1], q[2], a[7] || 0); }
+      if (t >= 0 && rl.i.includes(i)) { if (!hidePart) moved(a); } else pieces(fin, a, still);
     });
     if (t >= 0 && rl.x && oy < -0.01) moved(rl.x);
     if (shell) { vbox([shell[0], shell[1], shell[2], 0.032, 0.032, 0.07], SHELL[0], SHELL[1], SHELL[2], 0); vbox([shell[0], shell[1], shell[2] + 0.04, 0.034, 0.034, 0.016], BRASS[0], BRASS[1], BRASS[2], 0); }
@@ -1384,7 +1423,7 @@
   // A wrap or an outfit in the shop.
   function lookTile(box, kind, id) {
     const d = (kind === 'skin' ? FINISHES : OUTFITS)[id], key = (kind === 'skin' ? 'f_' : 'o_') + id, mine = ownsLook(kind, id), b = document.createElement('button'), sw = d.sw || d.col;
-    const css = d.rainbow ? 'linear-gradient(90deg,#ff5a4d,#ffd23f,#4be37a,#3d8bff,#b06bff)' : 'rgb(' + sw.map((v) => Math.round(v * 255)).join(',') + ')';
+    const css = d.css || (d.rainbow ? 'linear-gradient(90deg,#ff5a4d,#ffd23f,#4be37a,#3d8bff,#b06bff)' : 'rgb(' + sw.map((v) => Math.round(v * 255)).join(',') + ')');
     b.className = 'tile' + ((S()[kind] || '') === id ? ' on' : '') + (mine ? '' : ' locked');
     b.innerHTML = '<span class="sw" style="background:' + css + '"></span><b>' + esc(d.name) + '</b>' + (mine ? '' : '<i class="price">' + cash(d.price) + '</i>');
     b.onclick = () => {
