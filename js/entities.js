@@ -364,7 +364,7 @@
   TR.WEAPONS.bat.push = 9; TR.WEAPONS.hammer.push = 10; TR.WEAPONS.chainsaw.push = 0.5;   // how hard a swing shoves what it hits
   // ---- bow, daggers and war horn ----
   TR.WEAPONS.bow = Object.assign({}, TR.WEAPONS.crossbow, { name: 'Sky Bow', doubleJump: true, dmg: 95, rate: 1.3, zoom: 1.5, head: 1.8, move: 1.08, kind: 'Bow', tip: 'One arrow at a time. Lets you double jump' });
-  TR.WEAPONS.daggers = Object.assign({}, TR.WEAPONS.fists, { name: 'Twin Fangs', dmg: 30, rate: 4.6, range: 2.4, move: 1.12, snd: 'slash', kind: 'Daggers', tip: 'Very fast cuts. Lets you double jump' });
+  TR.WEAPONS.daggers = Object.assign({}, TR.WEAPONS.fists, { name: 'Twin Fangs', slot: 'secondary', dmg: 30, rate: 4.6, range: 2.4, move: 1.12, snd: 'slash', kind: 'Daggers', tip: 'Very fast cuts. Lets you double jump' });
   TR.WEAPONS.warhorn = UTIL({ name: 'War Horn', throw: false, horn: true, util: 'horn', dmg: 0, blast: 0, snd: 'horn', kind: 'War horn', tip: 'Click to blow it: you run much faster for 6 seconds' });
   TR.HORN_TIME = 6; TR.HORN_REST = 10; TR.HORN_SPEED = 1.45;
   // bow: held upright, limbs curving back to the string, one arrow on the rest

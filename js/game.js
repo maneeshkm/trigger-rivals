@@ -353,7 +353,7 @@
   }
   // The player's loadout: a primary gun, the pistol, a melee weapon and a grenade. Some weapons are bought with money.
   const PRIMARIES = ['rifle', 'heavyrifle', 'smg', 'carbine', 'burst', 'lmg', 'minigun', 'shotgun', 'dbarrel', 'autoshot', 'sniper', 'dmr', 'heavysniper', 'crossbow', 'laser', 'launcher', 'rpg', 'minirockets', 'tommy', 'scout', 'flamer', 'railgun', 'bouncer', 'plasma', 'bow'];
-  const SECONDARIES = ['pistol', 'revolver', 'uzi', 'handcannon', 'dualies', 'sawedoff', 'zapper', 'flare'], MELEES = ['fists', 'daggers', 'bat', 'katana', 'balisong', 'hammer', 'spear', 'axe', 'chainsaw'];
+  const SECONDARIES = ['pistol', 'revolver', 'uzi', 'handcannon', 'dualies', 'sawedoff', 'zapper', 'flare', 'daggers'], MELEES = ['fists', 'bat', 'katana', 'balisong', 'hammer', 'spear', 'axe', 'chainsaw'];
   // Utilities: the fourth slot (key 4). You carry one kind at a time.
   const UTILS = ['grenade', 'warhorn', 'impact', 'sticky', 'satchel', 'dynamite', 'cluster', 'molotov', 'mine', 'flash', 'smoke', 'freeze', 'vortex'];
   const PRICES = { smg: 8000, shotgun: 8000, burst: 9000, sniper: 10000, lmg: 10000, launcher: 11000, rpg: 12000, revolver: 6000, uzi: 7000, bat: 5000, katana: 10000, balisong: 10500,
@@ -378,6 +378,7 @@
   function myLoadout() {
     if (!S().owned || typeof S().owned !== 'object') S().owned = {};
     if (!(S().money >= 0)) S().money = 0;
+    if (S().melee === 'daggers') S().secondary = 'daggers';   // daggers moved from the melee slot to the secondary slot
     if (!PRIMARIES.includes(S().primary) || !owns(S().primary)) S().primary = PRIMARIES[0];
     if (!SECONDARIES.includes(S().secondary) || !owns(S().secondary)) S().secondary = SECONDARIES[0];
     if (!MELEES.includes(S().melee) || !owns(S().melee)) S().melee = MELEES[0];
