@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const TR = window.TR, M = Math;
-  const VERSION = 2;                               // players on different versions cannot share a room
+  const VERSION = 3;                               // players on different versions cannot share a room
   const SIG = 'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.4', PRE = 'trv1-';
   // how two browsers find a path to each other (the same public helpers the PeerJS library uses)
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };
@@ -247,6 +247,7 @@
       w.onmessage = bg; ticker = { stop: () => w.terminate() };
     } catch (x) { const t = setInterval(bg, 250); ticker = { stop: () => clearInterval(t) }; }
   }
+  const vw = (w) => (typeof w === 'string' && (TR.WEAPONS[w] || (TR.VEH_WEP && TR.VEH_WEP[w])) ? w : undefined);   // a weapon name we know (vehicle guns too)
   function stateOf(c) {
     return [c.id, r2(c.x), r2(c.y), r2(c.z), r3(c.yaw), r3(c.pitch), c.cur, M.round(c.hp * 10) / 10, (c.ads ? 1 : 0) | (c.reflectT > 0 ? 2 : 0), c.emote ? EMOTE_IDS.indexOf(c.emote.id) + 1 : 0];
   }
@@ -254,7 +255,7 @@
     if (!c || !c.puppet || !Array.isArray(s)) return;
     for (let i = 1; i <= 5; i++) if (typeof s[i] !== 'number' || !isFinite(s[i])) return;
     const W = TR.World, b = c.nb || (c.nb = []);
-    b.push({ t: now(), x: num(s[1], -W.hx, W.hx), y: num(s[2], 0, 60), z: num(s[3], -W.hz, W.hz), yaw: s[4], pitch: num(s[5], -1.5, 1.5) });
+    b.push({ t: now(), x: num(s[1], -W.hx, W.hx), y: num(s[2], 0, 140), z: num(s[3], -W.hz, W.hz), yaw: s[4], pitch: num(s[5], -1.5, 1.5) });
     if (b.length > 4) b.shift();
     if (c.weapons[s[6]]) c.cur = s[6];
     if (c.alive && typeof s[7] === 'number' && s[7] > 0) c.hp = M.min(s[7], c.maxHp);
@@ -262,7 +263,7 @@
     const em = s[9] ? EMOTE_IDS[s[9] - 1] : null;
     if (!em) c.emote = null; else if (!c.emote || c.emote.id !== em) c.emote = { id: em, t: 0 };
   }
-  const NADE_NUM = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'dmg', 'radius', 'fuse', 'life', 'burn', 'armT'], NADE_STR = ['util', 'wid', 'kind'];
+  const NADE_NUM = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'dmg', 'radius', 'fuse', 'life', 'burn', 'armT', 'turn', 'vid', 'hid', 'msl'], NADE_STR = ['util', 'wid', 'kind'];
   function nadeFrom(o, owner, nid) {
     const n = { owner, nid, remote: true };
     for (const k of NADE_NUM) if (typeof o[k] === 'number' && isFinite(o[k])) n[k] = o[k];
@@ -273,7 +274,11 @@
     if (n.x === undefined || n.z === undefined || n.y === undefined) return null;
     n.vx = n.vx || 0; n.vy = n.vy || 0; n.vz = n.vz || 0; n.dmg = num(n.dmg || 0, 0, 400); n.radius = num(n.radius || 0, 0, 12);
     if (n.kind) n.life = n.life || 4; else n.fuse = n.fuse === undefined ? 1.7 : n.fuse;
-    if (n.wid && !TR.WEAPONS[n.wid]) n.wid = 'grenade';
+    if (n.wid && !vw(n.wid)) n.wid = 'grenade';
+    // fired from a vehicle: which one (so it does not blow up on its own launcher) and who a missile follows
+    if (n.vid !== undefined) n.veh = TR.Veh.list[n.vid] || null;
+    if (n.hid !== undefined) { const h = TR.G.chars[n.hid]; n.home = h && h.alive ? h : null; }
+    n.turn = num(n.turn || 0, 0, 5);
     return n;
   }
 
@@ -463,7 +468,15 @@
         if (this.isHost) {
           const all = G.chars.map((c) => (c.puppet && c.raw ? c.raw : stateOf(c)));
           for (const p of this.peers) if (p.playing) p.link.fast(['S', this.seq, all]);
-        } else this.host.fast(['s', this.seq, stateOf(G.player)]);
+          if (TR.Veh.list.length) {
+            const vs = TR.Veh.states();
+            for (let i = 0; i < vs.length; i += 8) { const part = vs.slice(i, i + 8); for (const p of this.peers) if (p.playing) p.link.fast(['V', this.seq, part]); }
+          }
+        } else {
+          this.host.fast(['s', this.seq, stateOf(G.player)]);
+          const pv = G.player.veh;
+          if (pv && pv.alive) this.host.fast(['v', this.seq, TR.Veh.state(pv)]);   // the vehicle you drive is worked out on your computer
+        }
       }
       if (this.isHost && t - statT >= 1) { statT = t; this.ev(['st', r2(G.roundT), G.chars.map((c) => [c.id, c.kills, c.deaths, M.round(c.dmgDealt)])]); }
     },
@@ -472,6 +485,7 @@
     fromHost(m) {
       lastHost = now();
       if (m[0] === 'S') { if (this.live && m[1] === this.seq && Array.isArray(m[2])) for (const s of m[2]) if (Array.isArray(s)) applyState(TR.G.chars[s[0]], s); return; }
+      if (m[0] === 'V') { if (this.live && m[1] === this.seq && Array.isArray(m[2])) for (const s of m[2]) TR.Veh.netState(s); return; }
       for (const e of m) {
         if (!Array.isArray(e)) continue;
         const t = e[0];
@@ -498,6 +512,11 @@
       if (m[0] === 's') {
         const c = this.live && peer.playing ? TR.G.chars[peer.cid] : null;
         if (c && m[1] === this.seq && Array.isArray(m[2])) { m[2][0] = c.id; c.raw = m[2]; applyState(c, m[2]); }
+        return;
+      }
+      if (m[0] === 'v') {
+        const c = this.live && peer.playing ? TR.G.chars[peer.cid] : null, s = m[2], v = c && Array.isArray(s) ? TR.Veh.list[s[0]] : null;
+        if (v && v.driver === c && m[1] === this.seq && TR.Veh.netState(s)) v.raw = s;
         return;
       }
       for (const e of m) {
@@ -554,11 +573,11 @@
         const L = TR.Nades.list, i = L.findIndex((n) => n.remote && n.nid === m[1]);
         if (i < 0 || (from && L[i].owner.id !== from.cid)) return;
         const n = L[i], W = TR.World;
-        n.x = num(m[2], -W.hx, W.hx); n.y = num(m[3], 0, 60); n.z = num(m[4], -W.hz, W.hz);
+        n.x = num(m[2], -W.hx, W.hx); n.y = num(m[3], 0, 140); n.z = num(m[4], -W.hz, W.hz);
         L.splice(i, 1); TR.Nades.explode(n);
         this.relay(from, m);
       } else if (t === 'h') {
-        const v = ch(m[1]), a = ch(m[2]), amt = num(m[3], 0, 1e6), wid = TR.WEAPONS[m[5]] ? m[5] : undefined;
+        const v = ch(m[1]), a = ch(m[2]), amt = num(m[3], 0, 1e6), wid = vw(m[5]);
         if (!v || !a || (from && from.cid !== a.id)) return;
         if (!v.puppet) { applying = true; try { Combat.damage(v, amt, a, !!m[4], wid, m[6] === 'backstab' ? 'backstab' : ''); } finally { applying = false; } }
         else if (this.isHost) { a.dmgDealt += amt * a.dmgMul; G.teamDmg[a.team] += amt * a.dmgMul; this.evTo(v, m); }
@@ -570,7 +589,8 @@
       } else if (t === 'd') {
         const v = ch(m[1]), a = ch(m[2]);
         if (!v || !a || !v.puppet || !v.alive || (from && from.cid !== v.id)) return;
-        Combat.down(v, a, !!m[3], TR.WEAPONS[m[4]] ? m[4] : undefined, m[5] === 'backstab' || m[5] === 'reflect' ? m[5] : '');
+        if (v.veh) { if (v.veh.driver === v) v.veh.driver = null; v.veh = null; }
+        Combat.down(v, a, !!m[3], vw(m[4]), m[5] === 'backstab' || m[5] === 'reflect' ? m[5] : '');
         this.relay(from, m);
       } else if (t === 'say') {
         const c = ch(m[1]), text = this.clean(m[2]);
@@ -583,7 +603,37 @@
         const lo = this.ui.loadout(m[2]), cur = c.cur, hp = c.hp;
         c.loadout = lo; c.equip(); c.cur = M.min(cur, c.weapons.length - 1); c.hp = M.min(hp, c.maxHp);
         this.relay(from, ['lo', c.id, lo]);
+      } else if (t === 've') {
+        // getting into a vehicle. A friend asks the host; the host's answer goes to everyone.
+        const c = ch(m[1]), v = TR.Veh.list[m[2]];
+        if (!c || !v || !v.alive) return;
+        if (from) { if (from.cid === c.id && c.alive && !c.veh && !v.driver) TR.Veh.enter(c, v); }
+        else TR.Veh.enter(c, v, true);
+      } else if (t === 'vl') {
+        const c = ch(m[1]), v = TR.Veh.list[m[2]];
+        if (!c || !v || !c.puppet || (from && from.cid !== c.id)) return;
+        TR.Veh.netLeave(c, v, m); this.relay(from, m);
+      } else if (t === 'vx') {
+        const v = TR.Veh.list[m[1]];
+        if (!v || (from && from.cid !== v.lastDrv)) return;
+        TR.Veh.netWreck(v, m); this.relay(from, m);
+      } else if (t === 'vf') {
+        const v = TR.Veh.list[m[1]];
+        if (!v || !v.driver || !v.driver.puppet || (from && from.cid !== v.driver.id)) return;
+        TR.Veh.netFire(v, m); this.relay(from, m);
+      } else if (t === 'vh') {
+        // a hit on a vehicle: it counts on the computer that works that vehicle out
+        const v = TR.Veh.list[m[1]], a = ch(m[2]);
+        if (!v || !a || (from && from.cid !== a.id)) return;
+        if (!TR.Veh.netHit(v, num(m[3], 0, 1e5), a, vw(m[4])) && this.isHost && v.driver) this.evTo(v.driver, m);
+      } else if (t === 'sp') {
+        // Free-for-all: somebody is back in the game
+        const c = ch(m[1]), W = TR.World;
+        if (!c || !c.puppet || c.alive || (from && from.cid !== c.id)) return;
+        this.ui.spawn(c, num(m[2], -W.hx, W.hx), num(m[3], -W.hz, W.hz)); this.relay(from, m);
       } else if (from) return;   // everything below is only ever said by the host
+      else if (t === 'vr') { const v = TR.Veh.list[m[1]]; if (v) TR.Veh.netReset(v); }
+      else if (t === 'fin') this.ui.fin(m[1], m[2]);
       else if (t === 'round') { this.seq = m[3]; this.ui.round(m[1], m[2]); }
       else if (t === 'live') this.ui.go();
       else if (t === 'rend') this.ui.rend(m[1], m[2], m[3]);
@@ -607,6 +657,8 @@
       if (att === G.player) { G.onPlayerHit(head); G.onDamage(v, amt * att.dmgMul, head); }
       return false;
     },
+    // run something as if another computer had reported it (a hit that must count here whoever made it)
+    force(fn) { const was = applying; applying = true; try { fn(); } finally { applying = was; } },
     died(att, v, head, wid, how) { if (!v.puppet) this.ev(['d', v.id, att.id, head ? 1 : 0, wid || '', how || '']); },
     fired(c) { if (!replay && !c.puppet) this.ev(['f', c.id, c.cur, r3(c.yaw), r3(c.pitch)]); },
     swung(c, stab) { if (!replay && !c.puppet) this.ev(['m', c.id, c.cur, r3(c.yaw), r3(c.pitch), stab ? 1 : 0]); },

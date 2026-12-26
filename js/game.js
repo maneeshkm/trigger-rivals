@@ -15,6 +15,7 @@
     { id: 'gun', name: 'Gun Game', n: [1, 7], tip: 'New gun every knockout', rule: 'gun' },
     { id: 'waves', name: 'Zombies', n: [3, 0], tip: 'Survive the waves', rule: 'waves' }
   ];
+  const ONLINE_MODES = MODES.concat(SPECIAL[0]), ROOM_MAX = 10;   // what a room of friends can play (Free-for-all has the vehicles)
   const ALL_MODES = MODES.concat(SPECIAL), modeName = (m) => (m.rule === 'ffa' ? 'Free-for-all' : m.name || m.id);
   const FFA_GOAL = 15, FFA_TIME = 300, BIG_TIME = 480;   // (a match on a very big map gets more time)
   // Gun Game: every knockout moves you to the next weapon. A knockout with the last one wins.
@@ -106,10 +107,11 @@
   // Free-for-all and Gun Game end here: somebody reached the goal, or the time ran out.
   function finish(w, why) {
     if (G.phase !== 'live') return;
+    if (Net.live && Net.isHost) Net.ev(['fin', w.id, why || '']);
     G.phase = 'roundEnd'; G.phaseT = 4; G.matchOver = true;
     const me = w === G.player, pos = ranked().indexOf(G.player) + 1, pay = me ? 5000 : pos <= 3 ? 2000 : 1000;
     S().money = (S().money || 0) + pay; G.earned += pay; TR.save.store();
-    G.result = { won: me, mvp: -1, title: me ? 'VICTORY' : place(pos) + ' PLACE', score: '<b>' + esc(w.name) + '</b> ' + (me ? 'win ' : 'wins ') + (G.rule === 'gun' ? 'Gun Game' : 'Free-for-all') + (why ? ' <small>(' + why + ')</small>' : '') };
+    G.result = { won: me, mvp: -1, title: me ? 'VICTORY' : place(pos) + ' PLACE', score: '<b>' + esc(w.name) + '</b> ' + (me && w.name === 'You' ? 'win ' : 'wins ') + (G.rule === 'gun' ? 'Gun Game' : 'Free-for-all') + (why ? ' <small>(' + why + ')</small>' : '') };
     toast(me ? 'YOU WIN' : w.name + ' WINS', (me ? '' : 'You came ' + place(pos) + '.  ') + '+' + cash(pay), 4);
     A.play(me ? 'win' : 'lose');
   }
@@ -835,7 +837,13 @@
     if (G.ffa) for (const c of G.chars) { c.alive = false; } 
     if (G.ffa) for (const c of G.chars) {
       // spread out, facing the middle (on a very big map you start beside the vehicles in town)
-      const home = c === G.player && World.def.start;
+      const st = c === G.player && World.def.start;
+      let home = st;
+      if (st && Net.live) {
+        // online everybody starts in town, in a ring, not on one spot
+        const hx = st.x + Math.cos(c.id * 2.4) * 4, hz = st.z + Math.sin(c.id * 2.4) * 4;
+        if (!World.overlap(hx, 0.05, hz, 0.5, 1.9)) home = { x: hx, z: hz };
+      }
       c.spawn(home || farSpot(c)); c.yaw = home ? 0 : Math.atan2(c.x, c.z);
     }
     G.player.pitch = 0;
@@ -996,6 +1004,7 @@
       else if (G.ffa && G.phase === 'live' && c.respawnT <= 0) {
         // Free-for-all and Gun Game: you come back somewhere far from the others
         c.spawn(farSpot(c, 14)); c.yaw = Math.atan2(c.x, c.z); FX.beam(c.x, c.z, TR.colOf(c), 0.5);
+        if (Net.live) Net.ev(['sp', c.id, Math.round(c.x * 100) / 100, Math.round(c.z * 100) / 100]);
         if (c === G.player) { show('dead', false); G.flashT = 0.3; A.play('tp'); }
       }
       return;
@@ -1946,8 +1955,9 @@
       if (host) b.onclick = () => {
         A.init();
         if (key === 'mode') {
-          const cap = MODES.find((m) => m.id === o.id).n;
+          const md = ONLINE_MODES.find((m) => m.id === o.id), cap = md.rule ? [ROOM_MAX, 0] : md.n;
           if (cap[0] + cap[1] < r.players.length) { A.play('empty'); roomLine('', 'There are too many players in the room for ' + o.id + '.'); return; }
+          if ((r.mode === 'ffa') !== (o.id === 'ffa')) r.map = 'random';   // (Free-for-all has its own, very big maps)
           r.cap = cap.slice(); r.mode = o.id; Net.fit();
         } else r[key] = o.id;
         A.play('ui'); Net.changed();
@@ -1988,8 +1998,10 @@
     if (!r) return;
     const host = Net.isHost, cap = Array.isArray(r.cap) ? r.cap : [3, 3];
     setText($('roomCode'), String(r.code || ''));
-    roomOpts('roomMode', MODES.map((m) => ({ id: m.id, name: m.id, tip: m.tip })), 'mode');
-    roomOpts('roomMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat(TR.MAPS.map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] }))), 'map');
+    const big = r.mode === 'ffa';
+    roomOpts('roomMode', ONLINE_MODES.map((m) => ({ id: m.id, name: m.name || m.id, tip: m.tip })), 'mode');
+    roomOpts('roomMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat((big ? TR.BIGMAPS : TR.MAPS).map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] }))), 'map');
+    $('roomB').previousElementSibling.textContent = big ? 'PLAYERS' : 'BLUE TEAM'; $('roomR').parentNode.style.display = big ? 'none' : '';
     roomOpts('roomBots', [{ id: true, name: 'Fill with bots', tip: 'Bots take the empty places' }, { id: false, name: 'No bots', tip: 'Players only' }], 'bots');
     roomOpts('roomDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
     const players = Array.isArray(r.players) ? r.players : [];
@@ -2006,20 +2018,26 @@
     const r = Net.room;
     if (!Net.isHost || !r || r.playing || Net.live) return;
     A.init();
-    const mode = MODES.find((m) => m.id === r.mode) || MODES[2], def = TR.MAPS.find((m) => m.id === r.map) || TR.pick(TR.MAPS), diff = TR.DIFFS[r.diff] ? r.diff : 'l3';
+    const mode = ONLINE_MODES.find((m) => m.id === r.mode) || MODES[2], ffa = mode.rule === 'ffa', diff = TR.DIFFS[r.diff] ? r.diff : 'l3';
+    const def = ffa ? TR.BIGMAPS.find((m) => m.id === r.map) || TR.pick(TR.BIGMAPS) : TR.MAPS.find((m) => m.id === r.map) || TR.pick(TR.MAPS);
     const names = shuffle(BOT_NAMES.filter((n) => !r.players.some((p) => p.name === n))), chars = [];
-    for (let t = 0; t < 2; t++) {
+    if (ffa) {
+      // Free-for-all: everybody for themselves; bots make it up to twelve
+      for (const pl of r.players) chars.push({ name: pl.name, team: 0, pid: pl.pid, lv: pl.pid === Net.pid ? TR.Prog.level() : pl.lv | 0, lo: pl.pid === Net.pid ? myLoadout() : Net.loadoutOf(pl.pid) || cleanLoadout({ guns: [0, 0, 0, 0] }) });
+      if (r.bots) for (let i = chars.length; i < 12; i++) chars.push({ name: names.pop() || 'Bot', team: 1, pid: 0, lo: botLoadout(diff), dm: TR.DIFFS[diff].dmg });
+      if (chars.length < 2) { A.play('empty'); roomLine('', 'Free-for-all needs at least two players. Pick "Fill with bots", or wait for a friend.'); return; }
+    } else for (let t = 0; t < 2; t++) {
       const mine = r.players.filter((p) => p.team === t);
       for (const pl of mine) chars.push({ name: pl.name, team: t, pid: pl.pid, lv: pl.pid === Net.pid ? TR.Prog.level() : pl.lv | 0, lo: pl.pid === Net.pid ? myLoadout() : Net.loadoutOf(pl.pid) || cleanLoadout({ guns: [0, 0, 0, 0] }) });
       if (r.bots) for (let i = mine.length; i < mode.n[t]; i++) chars.push({ name: names.pop() || 'Bot', team: t, pid: 0, lo: botLoadout(diff), dm: TR.DIFFS[diff].dmg });
     }
-    if (!chars.some((c) => c.team === 0) || !chars.some((c) => c.team === 1)) { A.play('empty'); roomLine('', 'Each team needs at least one player. Pick "Fill with bots", or ask a friend to switch team.'); return; }
+    if (!ffa && (!chars.some((c) => c.team === 0) || !chars.some((c) => c.team === 1))) { A.play('empty'); roomLine('', 'Each team needs at least one player. Pick "Fill with bots", or ask a friend to switch team.'); return; }
     chars.forEach((c, i) => { c.id = i; if (mode.id === '1v7' && c.team === 0) { c.hp = SOLO_HP; c.dm = 1.25; } });
     Net.begin({ map: def.id, mode: mode.id, diff, chars });
   }
   // An online match begins: the same list of players and bots is built on every computer in the room.
   function netMatch(cfg) {
-    const mode = cfg && MODES.find((m) => m.id === cfg.mode), def = cfg && TR.MAPS.find((m) => m.id === cfg.map), list = cfg && Array.isArray(cfg.chars) ? cfg.chars : [];
+    const mode = cfg && ONLINE_MODES.find((m) => m.id === cfg.mode), ffa = !!mode && mode.rule === 'ffa', def = cfg && (ffa ? TR.BIGMAPS : TR.MAPS).find((m) => m.id === cfg.map), list = cfg && Array.isArray(cfg.chars) ? cfg.chars : [];
     if (!mode || !def || list.length < 2 || list.length > 16 || list.filter((e) => e && e.pid === Net.pid).length !== 1) { Net.leave(); enterHub(true); modal('PLAY ONLINE', 'The match could not start. Try again.'); return; }
     A.init(); count('matches');
     const diff = TR.DIFFS[cfg.diff] || TR.DIFFS.l3, lane = [0, 0];
@@ -2028,7 +2046,7 @@
     G.chars = []; G.earned = 0;
     list.forEach((e, i) => {
       e = e || {};
-      const team = e.team === 1 ? 1 : 0, mine = e.pid === Net.pid;
+      const mine = e.pid === Net.pid, team = ffa ? (mine ? 0 : 1) : e.team === 1 ? 1 : 0;   // (Free-for-all: on your screen you are blue and everyone else is red)
       const c = new TR.Char(i, e.pid ? Net.name(e.name, i + 1) : Net.clean(e.name, 12) || 'Bot', team, mine, cleanLoadout(e.lo));
       c.human = !!e.pid; c.lv = e.pid ? TR.clamp(e.lv | 0, 0, 100) : 0;
       if (e.hp > 0) c.hpFixed = Math.min(SOLO_HP, +e.hp);
@@ -2043,7 +2061,8 @@
     ['menu', 'lobby', 'results', 'pause', 'modal', 'online', 'room', 'loadout'].forEach((s) => show(s, false));
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
-    G.rule = 'ko'; G.ffa = false; G.result = null; G.pows = []; endPodium();
+    G.rule = ffa ? 'ffa' : 'ko'; G.ffa = ffa; G.result = null; G.pows = []; G.wave = 0; endPodium();
+    if (ffa) findSpots();
     TR.Prog.matchStart();
     startRound();
     voiceUi();
@@ -2065,6 +2084,14 @@
       startRound();
     },
     go() { if (G.inMatch && G.phase === 'countdown') go(); },
+    // Free-for-all: the host says who won, and somebody else's player is back after a knockout
+    fin(id, why) {
+      const w = G.chars[id];
+      if (!G.inMatch || !w || !G.ffa) return;
+      if (G.phase === 'countdown') G.phase = 'live';
+      finish(w, Net.clean(why, 40));
+    },
+    spawn(c, x, z) { c.spawn({ x, z }); c.nb = null; c.yaw = Math.atan2(c.x, c.z); FX.beam(c.x, c.z, TR.colOf(c), 0.5); },
     rend(winner, code, wins) {
       if (!G.inMatch || !Array.isArray(wins)) return;
       if (G.phase === 'countdown') G.phase = 'live';
@@ -2074,7 +2101,7 @@
     gone(c) {
       if (!c.human) return;
       c.human = false; feed(nameHtml(c) + ' left the match');
-      if (Net.isHost) { c.puppet = false; c.nb = c.raw = null; Bots.init(c, TR.DIFFS[Net.room && Net.room.diff] || TR.DIFFS.l3, 'attack', 0); }
+      if (Net.isHost) { c.puppet = false; c.nb = c.raw = null; Bots.init(c, TR.DIFFS[Net.room && Net.room.diff] || TR.DIFFS.l3, 'attack', 0); if (c.veh) TR.Veh.leave(c, c.veh); }
     },
     // The browser tab is hidden, so the screen is not being drawn: keep the match moving for the other players.
     catchUp() {

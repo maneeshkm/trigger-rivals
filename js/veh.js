@@ -104,6 +104,32 @@
     return md;
   }
 
+  // ---------- online ----------
+  // In an online match each vehicle is worked out on one computer only: its driver's, or (with nobody in it) the computer
+  // of the player who made the room. Everybody else is told where it is 20 times a second and draws it a moment behind.
+  const NET_DELAY = 0.1, tnow = () => performance.now() / 1000, n2 = (x) => Math.round(x * 100) / 100, n3 = (x) => Math.round(x * 1000) / 1000;
+  const mine = (v) => !TR.Net.live || (v.driver ? !v.driver.puppet : TR.Net.isHost);
+  const state = (v) => [v.id, n2(v.x), n2(v.y), n2(v.z), n3(v.yaw), n3(v.pit), n3(v.roll), Math.round(v.hp), n3(v.aimYaw), n3(v.aimPit), n2(v.spd), (v.air ? 1 : 0) | (v.onGround ? 2 : 0)];
+  // a vehicle worked out somewhere else: glide between the places we were sent
+  function puppetMove(v, dt) {
+    const b = v.nb, T = v.T, ox = v.x, oy = v.y, oz = v.z;
+    if (b && b.length) {
+      const t = tnow() - NET_DELAY;
+      let i = b.length - 1;
+      while (i > 0 && b[i - 1].t > t) i--;
+      const q = b[i], p = b[i - 1];
+      if (!p || t >= q.t) { v.x = q.x; v.y = q.y; v.z = q.z; v.yaw = q.yaw; v.pit = q.pit; v.roll = q.roll; }
+      else {
+        const k = clamp((t - p.t) / (q.t - p.t || 1), 0, 1);
+        v.x = p.x + (q.x - p.x) * k; v.y = p.y + (q.y - p.y) * k; v.z = p.z + (q.z - p.z) * k;
+        v.yaw = p.yaw + angDiff(q.yaw, p.yaw) * k; v.pit = p.pit + (q.pit - p.pit) * k; v.roll = p.roll + (q.roll - p.roll) * k;
+      }
+    }
+    if (dt > 0) { v.vx = (v.x - ox) / dt; v.vy = (v.y - oy) / dt; v.vz = (v.z - oz) / dt; }
+    v.dy = v.y;
+    if (T.air && !T.jet) { v.rotorV += ((v.driver ? 26 : 0) - v.rotorV) * Math.min(1, (v.driver ? 2.2 : 0.7) * dt); v.rotor += v.rotorV * dt; }
+  }
+
   function make(def, i) {
     const T = TYPES[def.type], id = World.def.id;
     const army = id === 'ridge' ? SNOW : id === 'dunes' ? TAN : OLIVE;
@@ -119,6 +145,7 @@
     v.hp = v.T.hp; v.alive = true; v.deadT = 0; v.wreckT = 0; v.driver = null; v.onGround = true; v.hitWall = false; v.air = false;
     v.cd = 0; v.cd2 = 0; v.cd3 = 0; v.lock = null; v.bombs = v.T.bombMax || 0; v.msl = v.T.mslMax || 0; v.aimYaw = d.yaw; v.aimPit = 0; v.aimP = null; v.rotor = 0; v.rotorV = 0; v.idleT = 0; v.sndT = 0; v.side = 1; v.airT = 0; v.lastAtt = null;
     const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.yaw = d.yaw; q.pitch = 0; q.fire = q.fire2 = q.bomb = false;
+    v.nb = null; v.raw = null; v.sig = ''; v.lastDrv = -1;
   }
 
   // local point (x right, y up, z back) on a vehicle -> where it is in the world
@@ -130,13 +157,20 @@
   }
 
   // ---------- getting in and out ----------
-  function enter(c, v) {
-    const G = TR.G;
+  // quiet = we were told about it by another computer (so we do not tell everyone again)
+  function enter(c, v, quiet) {
+    const G = TR.G, N = TR.Net;
+    if (N.live) {
+      if (v.driver && v.driver !== c) v.driver.veh = null;
+      if (c.veh && c.veh !== v) c.veh.driver = null;
+      v.nb = null; v.raw = null; v.lastDrv = c.id;
+      if (!quiet && N.isHost) N.ev(['ve', c.id, v.id]);
+    }
     v.driver = c; c.veh = v; c.vx = c.vy = c.vz = 0; c.ads = false; c.emote = null; c.charge = 0; v.idleT = 0;
     if (c === G.player) { c.pitch = v.T.jet ? 0 : -0.16; if (!v.T.air || !v.air) c.yaw = v.yaw; A.play('ui'); G.vehHelpT = 9; }
     if (c.bot) { c.bot.veh = null; c.bot.revT = 0; c.bot.stuckV = 0; c.bot.jetMode = 'attack'; c.bot.vBurst = 0.6; }
   }
-  function leave(c, v, thrown) {
+  function leave(c, v, thrown, quiet) {
     v.driver = null; c.veh = null;
     const r = v.radius + 0.85, rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw), bx = Math.sin(v.yaw), bz = Math.cos(v.yaw), py = v.y + 0.05;
     let px = v.x, pz = v.z;
@@ -147,12 +181,23 @@
     c.x = px; c.y = py; c.z = pz; c.vx = v.vx * 0.4; c.vz = v.vz * 0.4; c.vy = thrown ? 7 : 0; c.onGround = false;
     if (c.bot) { c.bot.vehCd = TR.G.time + 14; c.bot.repathT = 0; c.bot.veh = null; c.yaw = v.yaw; }
     const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = q.bomb = false; v.lock = null;
+    const N = TR.Net;
+    if (N.live) { v.nb = null; v.raw = null; if (!quiet && !c.puppet) N.ev(['vl', c.id, v.id, n2(v.x), n2(v.y), n2(v.z), n3(v.yaw), n3(v.pit), n2(v.vx), n2(v.vy), n2(v.vz), n2(v.spd), v.air ? 1 : 0]); }
   }
 
   // ---------- damage ----------
-  function hurt(v, amt, att, wid) {
-    const G = TR.G;
+  // told = another computer reported this hit to us
+  function hurt(v, amt, att, wid, told) {
+    const G = TR.G, N = TR.Net;
     if (!v.alive || G.phase !== 'live' || (att && att === v.driver)) return;
+    if (N.live && !told) {
+      if (att && att.puppet) return;   // someone else's shot: their game reports it
+      if (!mine(v)) {
+        // this vehicle is worked out on another computer: tell it about the hit
+        if (att) { N.evTo(v.driver, ['vh', v.id, att.id, n2(amt), wid || '']); if (att === G.player) G.onPlayerHit(false); }
+        return;
+      }
+    }
     if (att) { amt *= att.dmgMul || 1; v.lastAtt = att; }
     v.hp -= amt;
     const c = v.driver;
@@ -161,20 +206,27 @@
     if (att === G.player) G.onPlayerHit(false);
     if (v.hp <= 0) explode(v, att || v.lastAtt, wid);
   }
-  function explode(v, att, wid) {
-    const G = TR.G, c = v.driver, ear = G.player, dist = Math.hypot(v.x - ear.x, v.y - ear.y, v.z - ear.z);
+  // what everybody sees and hears when a vehicle blows up
+  function wreck(v) {
+    const G = TR.G, ear = G.player, dist = Math.hypot(v.x - ear.x, v.y - ear.y, v.z - ear.z);
     v.alive = false; v.hp = 0; v.deadT = 28; v.wreckT = 10;
     TR.Nades.blasts.push({ x: v.x, y: v.y + 1, z: v.z, life: 0.4, r: 7 });
     FX.burst(v.x, v.y + 1, v.z, [1, 0.7, 0.25], 34, 11, 0.28); FX.burst(v.x, v.y + 1, v.z, [0.3, 0.3, 0.32], 18, 6, 0.36);
     if (v.y < 1) FX.mark(v.x, 0.016, v.z, 4, 0.02, 4, [0.12, 0.11, 0.11], 25);
     A.play('boom', clamp(1.2 - dist / 70, 0, 1));
     if (ear.alive) G.shake = Math.max(G.shake || 0, clamp(1.2 - dist / 30, 0, 1));
+  }
+  function explode(v, att, wid) {
+    const G = TR.G, N = TR.Net, c = v.driver;
+    wreck(v);
     if (c) {
       leave(c, v, true);
-      if (att && att !== c && TR.foe(att, c)) Combat.damage(c, 85, att, false, wid || 'v_wreck');
+      const hit = () => Combat.damage(c, 85, att, false, wid || 'v_wreck');
+      if (att && att !== c && TR.foe(att, c)) { if (N.live) N.force(hit); else hit(); }
       else c.hp = Math.max(1, c.hp - 60);
       c.lastHitT = G.time;
     }
+    if (N.live) N.ev(['vx', v.id, att ? att.id : -1, n2(v.x), n2(v.y), n2(v.z)]);
   }
 
   // ---------- shooting ----------
@@ -232,7 +284,8 @@
     if (!T.bomb || v.cd3 > 0 || v.y < BOMB_MIN_Y || v.bombs < 1) return;
     v.cd3 = 1 / T.bomb; v.bombs -= 1;
     const p = world(v, 0, T.jet ? 0.75 : 0.15, 0.2);
-    TR.Nades.list.push({ wid: g.wid, owner: c, veh: v, dmg: g.dmg, radius: g.blast, life: 9, kind: 'bomb', x: p[0], y: p[1], z: p[2], vx: v.vx, vy: v.vy - 2, vz: v.vz });
+    const n = { wid: g.wid, owner: c, veh: v, vid: v.id, dmg: g.dmg, radius: g.blast, life: 9, kind: 'bomb', x: p[0], y: p[1], z: p[2], vx: v.vx, vy: v.vy - 2, vz: v.vz };
+    if (!TR.Net.live || TR.Net.nade(n)) TR.Nades.list.push(n);   // (online, the others are told about it)
     if (c === G.player) {
       A.play('magin', 0.7);
       if (G.time - (v.whT || -9) > 0.9) { v.whT = G.time; A.tone(1500, 520, 1.1, 'sine', 0.05); }   // the whistle of a falling bomb
@@ -289,7 +342,12 @@
     if (g.blast) {
       // a shell or a rocket: it flies, and explodes on whatever it meets
       const push = Math.max(0, v.vx * dx + v.vy * dy + v.vz * dz), sp = g.speed + push;
-      TR.Nades.list.push({ wid: g.wid, owner: c, veh: v, dmg: g.dmg, radius: g.blast, life: g.homing ? 5.5 : 4.5, col: kind === 'cannon' ? [1, 0.8, 0.4] : null, kind: 'rocket', msl: !!g.homing, home: lock && lock.alive ? lock : null, turn: human ? 2.3 : 0.8, x: ox, y: oy, z: oz, vx: dx * sp, vy: dy * sp, vz: dz * sp });
+      const home = lock && lock.alive ? lock : null;
+      const n = { wid: g.wid, owner: c, veh: v, vid: v.id, dmg: g.dmg, radius: g.blast, life: g.homing ? 5.5 : 4.5, kind: 'rocket', msl: g.homing ? 1 : 0, home, turn: human ? 2.3 : 0.8, x: ox, y: oy, z: oz, vx: dx * sp, vy: dy * sp, vz: dz * sp };
+      if (kind === 'cannon') n.col = [1, 0.8, 0.4];
+      if (home) n.hid = home.id;
+      if (!TR.Net.live || TR.Net.nade(n)) TR.Nades.list.push(n);
+      if (TR.Net.live) TR.Net.ev(['vf', v.id, slot, n2(ox), n2(oy), n2(oz)]);
       FX.burst(ox, oy, oz, [1, 0.8, 0.4], 5, 4, 0.14);
       return;
     }
@@ -307,6 +365,7 @@
     if (prop) { t = TR.Phys.hitT; victim = null; hv = null; const pw = g.dmg * 0.22; TR.Phys.hit(prop, dx * pw, dy * pw + pw * 0.12, dz * pw, g.dmg, c); }
     const hx = ox + dx * t, hy = oy + dy * t, hz = oz + dz * t;
     FX.tracer(ox, oy, oz, hx, hy, hz, [1, 0.9, 0.55]);
+    if (TR.Net.live) TR.Net.ev(['vf', v.id, slot, n2(ox), n2(oy), n2(oz), n2(hx), n2(hy), n2(hz)]);
     if (victim) { Combat.damage(victim, g.dmg * (head ? 1.5 : 1), c, head, g.wid); FX.burst(hx, hy, hz, TR.TEAM_COL[victim.team], 3, 2.5, 0.09); }
     else if (hv) { hurt(hv, g.dmg, c, g.wid); FX.burst(hx, hy, hz, [1, 0.85, 0.4], 3, 4, 0.07); }
     else if (t < g.range) FX.burst(hx, hy, hz, [0.95, 0.9, 0.7], 2, 2, 0.07);
@@ -524,7 +583,63 @@
     },
     // a new round: everything back on its own spot, whole again
     reset() { for (const v of this.list) reset(v); if (TR.G) TR.G.vehNear = null; },
-    enter, leave, hurt,
+    enter, leave, hurt, mine, state,
+    // ---- online: what the other computers tell us ----
+    // where a vehicle is right now (ignored for the ones worked out here)
+    netState(s) {
+      if (!Array.isArray(s)) return false;
+      const v = this.list[s[0]];
+      if (!v || !v.alive || mine(v)) return false;
+      for (let i = 1; i <= 11; i++) if (typeof s[i] !== 'number' || !isFinite(s[i])) return false;
+      const b = v.nb || (v.nb = []);
+      b.push({ t: tnow(), x: clamp(s[1], -World.hx, World.hx), y: clamp(s[2], 0, CEILING + 5), z: clamp(s[3], -World.hz, World.hz), yaw: s[4], pit: clamp(s[5], -1.6, 1.6), roll: clamp(s[6], -1.6, 1.6) });
+      if (b.length > 4) b.shift();
+      if (s[7] > 0) v.hp = Math.min(v.T.hp, s[7]);
+      v.aimYaw = s[8]; v.aimPit = clamp(s[9], -1, 1); v.spd = clamp(s[10], -200, 200); v.air = !!(s[11] & 1); v.onGround = !!(s[11] & 2);
+      return true;
+    },
+    // (host) what to send: the vehicles in use or just moved every time, all of them once a second
+    states() {
+      const out = [], full = (this.sendN = (this.sendN || 0) + 1) % 20 === 0;
+      for (const v of this.list) {
+        if (!v.alive) continue;
+        const s = mine(v) ? state(v) : v.raw;
+        if (!s) continue;
+        const sig = s.join();
+        if (!full && !v.driver && sig === v.sig) continue;
+        v.sig = sig; out.push(s);
+      }
+      return out;
+    },
+    netLeave(c, v, m) {
+      c.veh = null;
+      if (v.driver !== c) return;
+      const f = (i, lo, hi) => (typeof m[i] === 'number' && isFinite(m[i]) ? clamp(m[i], lo, hi) : 0);
+      v.driver = null; v.nb = null; v.raw = null;
+      v.x = f(3, -World.hx, World.hx); v.y = f(4, 0, CEILING + 5); v.z = f(5, -World.hz, World.hz); v.yaw = f(6, -1e4, 1e4); v.pit = f(7, -1.6, 1.6);
+      v.vx = f(8, -150, 150); v.vy = f(9, -150, 150); v.vz = f(10, -150, 150); v.spd = f(11, -150, 150); v.air = !!m[12]; v.dy = v.y;
+      const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = q.bomb = false; v.lock = null;
+    },
+    netWreck(v, m) {
+      if (!v.alive) return;
+      const f = (i, lo, hi) => (typeof m[i] === 'number' && isFinite(m[i]) ? clamp(m[i], lo, hi) : 0);
+      if (v.driver) { v.driver.veh = null; v.driver = null; }
+      v.x = f(3, -World.hx, World.hx); v.y = f(4, 0, CEILING + 5); v.z = f(5, -World.hz, World.hz); v.dy = v.y; v.nb = null; v.raw = null;
+      wreck(v);
+    },
+    netReset(v) { reset(v); FX.beam(v.x, v.z, [1, 1, 1], 0.6); },
+    // a hit somebody else made on a vehicle; false = it is not worked out here
+    netHit(v, amt, att, wid) { if (!mine(v)) return false; hurt(v, amt, att, wid, true); return true; },
+    // somebody else's vehicle fired: the sound, the flash and the line of the shot
+    netFire(v, m) {
+      const T = v.T, g = GUNS[m[2] ? T.gun2 : T.gun], ear = TR.G.player;
+      if (!g) return;
+      const f = (i) => (typeof m[i] === 'number' && isFinite(m[i]) ? m[i] : 0), ox = f(3), oy = f(4), oz = f(5);
+      A.play(g.snd, clamp(1 - Math.hypot(ox - ear.x, oz - ear.z) / 90, 0, 1) * 0.5);
+      if (v.driver) v.driver.fireT = 0.06;
+      if (g.blast || m.length < 9) FX.burst(ox, oy, oz, [1, 0.8, 0.4], 5, 4, 0.14);
+      else FX.tracer(ox, oy, oz, f(6), f(7), f(8), [1, 0.9, 0.55]);
+    },
     sightOf(v) { return bombSight(v) ? sight.slice() : null; },
     ray: rayVeh,
     // is this point inside a vehicle (other than "skip")?
@@ -571,7 +686,7 @@
     },
 
     update(dt) {
-      const G = TR.G, p = G.player, list = this.list;
+      const G = TR.G, N = TR.Net, p = G.player, list = this.list;
       if (!list.length) return;
       for (const v of list) {
         if (!v.alive) {
@@ -579,27 +694,31 @@
           v.wreckT -= dt; v.deadT -= dt;
           if (v.y > 0) { v.vy -= 21 * dt; v.y = Math.max(0, v.y + v.vy * dt); v.x += v.vx * dt * 0.5; v.z += v.vz * dt * 0.5; v.dy = v.y; }
           if (v.wreckT > 0 && Math.random() < dt * 7) FX.puff(v.x + (Math.random() - 0.5), v.y + 1.4, v.z + (Math.random() - 0.5), 0, 2.2, 0, 1.3, 0.5, [0.16, 0.16, 0.17], 0, 0.9);
-          if (v.deadT <= 0) { reset(v); FX.beam(v.x, v.z, [1, 1, 1], 0.6); }
+          if (v.deadT <= 0 && (!N.live || N.isHost)) { reset(v); FX.beam(v.x, v.z, [1, 1, 1], 0.6); if (N.live) N.ev(['vr', v.id]); }   // (online, the host says when)
           continue;
         }
         v.cd -= dt; v.cd2 -= dt; v.cd3 -= dt;
         const T = v.T;
         if (T.bomb) { v.bombs = Math.min(T.bombMax, v.bombs + dt / T.bombFill); v.msl = Math.min(T.mslMax, v.msl + dt / MSL_FILL); }
-        if (T.jet) flyJet(v, dt); else if (T.air) flyHeli(v, dt); else driveGround(v, dt);
+        const own = mine(v);
+        if (!own) puppetMove(v, dt);
+        else if (T.jet) flyJet(v, dt); else if (T.air) flyHeli(v, dt); else driveGround(v, dt);
         if (!v.alive) continue;   // (it crashed just now)
         const c = v.driver;
         if (c) {
           c.x = v.x; c.y = v.y + 0.25; c.z = v.z; c.vx = v.vx; c.vy = 0; c.vz = v.vz; c.onGround = true; c.walkAmt = 0;
-          if (!c.isPlayer || TR.debug.auto) { c.yaw = v.aimYaw; c.pitch = v.aimPit; }
-          if (v.in.fire) fire(v, c, 0);
-          if (v.in.fire2) fire(v, c, 1);
-          if (v.in.bomb) dropBomb(v, c);
+          if (own) {
+            if (!c.isPlayer || TR.debug.auto) { c.yaw = v.aimYaw; c.pitch = v.aimPit; }
+            if (v.in.fire) fire(v, c, 0);
+            if (v.in.fire2) fire(v, c, 1);
+            if (v.in.bomb) dropBomb(v, c);
+          }
           v.idleT = 0;
-        } else {
+        } else if (own) {
           // left somewhere for a long time with nobody around: it is brought back to its spot
           const away = Math.hypot(v.x - v.home.x, v.z - v.home.z) > 8 || v.y > 1;
           v.idleT = away ? v.idleT + dt : 0;
-          if (v.idleT > 50 && !G.chars.some((e) => e.alive && Math.hypot(e.x - v.x, e.z - v.z) < 45)) { reset(v); FX.beam(v.x, v.z, [1, 1, 1], 0.6); continue; }
+          if (v.idleT > 50 && !G.chars.some((e) => e.alive && Math.hypot(e.x - v.x, e.z - v.z) < 45)) { reset(v); FX.beam(v.x, v.z, [1, 1, 1], 0.6); if (N.live) N.ev(['vr', v.id]); continue; }
         }
         // people on foot: a fast vehicle runs its driver's rivals over, a slow one just shoves them aside
         const low = v.y < 2.5 || !T.air;
@@ -648,7 +767,12 @@
           const d = Math.hypot(v.x - p.x, v.z - p.z) - v.radius;
           if (d < bd) { bd = d; G.vehNear = v; }
         }
-        if (G.vehNear && I.just.KeyF) { enter(p, G.vehNear); G.vehNear = null; }
+        if (G.vehNear && I.just.KeyF) {
+          // online you ask the host first, so two players never end up in the same seat
+          if (N.live && !N.isHost) { if (Math.abs(G.time - (G.vehAskT === undefined ? -9 : G.vehAskT)) > 0.5) { G.vehAskT = G.time; N.ev(['ve', p.id, G.vehNear.id]); } }
+          else enter(p, G.vehNear);
+          G.vehNear = null;
+        }
       }
       // bots: one with nobody to fight takes a free vehicle that is close by
       this.scanT -= dt;
