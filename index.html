@@ -268,6 +268,15 @@ body.touch #podBar{bottom:2%;padding:6px 18px} body.touch #podBar b{font-size:20
 .ttl{font-size:11px;font-weight:700;opacity:.8;margin-left:6px;white-space:nowrap}
 #tStrike{display:none;width:calc(var(--t)*60px);height:calc(var(--t)*60px);right:calc(var(--t)*206px + env(safe-area-inset-right));bottom:calc(var(--t)*92px);background:rgba(255,90,77,.6);font-size:calc(var(--t)*11px)}
 body.touch.strikeOn #tStrike{display:flex}
+#tHook{width:calc(var(--t)*50px);height:calc(var(--t)*50px);right:calc(var(--t)*190px + env(safe-area-inset-right));bottom:calc(var(--t)*166px);font-size:calc(var(--t)*10px)}
+body.vehOn #tHook{display:none}
+.bphead{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:13px} .bphead b{font-size:20px;color:var(--gold);letter-spacing:1px;white-space:nowrap} .bphead span{opacity:.75;white-space:nowrap}
+.bpgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.bpt{position:relative;background:rgba(255,255,255,.07);border:2px solid transparent;border-radius:10px;padding:5px 4px 6px;min-height:58px;opacity:.6}
+.bpt b{display:block;font-size:11px;opacity:.6;letter-spacing:1px} .bpt span{display:block;font-size:12px;font-weight:800;line-height:1.25}
+.bpt.big{background:rgba(255,210,63,.12)} .bpt.big span{color:var(--gold)}
+.bpt.got{opacity:1;border-color:rgba(75,227,122,.55)} .bpt.next{opacity:1;border-color:var(--gold)}
+.bpt em{position:absolute;right:5px;top:2px;font-style:normal;font-weight:900;color:#4be37a;font-size:13px}
 #profile .panel{text-align:center;width:860px;max-height:96vh;overflow:auto;padding:16px 24px}
 #profile h1.big{margin:0 0 8px;font-size:40px}
 #pfTabs{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
@@ -282,7 +291,7 @@ body.touch.strikeOn #tStrike{display:flex}
 .ttile b{display:block;font-size:15px} .ttile span{display:block;font-size:11px;opacity:.7;min-height:28px} .ttile em{display:block;font-style:normal;font-size:11px;font-weight:900;color:#4be37a}
 .ttile.locked{opacity:.6;cursor:default} .ttile.locked em{color:#fff;opacity:.8} .ttile i{display:block;height:5px;background:rgba(0,0,0,.4);border-radius:3px;margin-top:3px;overflow:hidden} .ttile u{display:block;height:100%;background:var(--gold)}
 .ttile.on{border-color:var(--gold);background:rgba(255,210,63,.16)}
-@media (max-height:620px){#profile .panel{padding:8px 16px;width:900px} #profile h1.big{display:none} #pfTabs{margin-bottom:6px} #pfTabs button{padding:6px 18px} .pfme{margin-bottom:6px} .stc{padding:4px 4px} .stc b{font-size:16px} .stc span{font-size:11px} .ttile span{min-height:0;font-size:10px} .tgrid{grid-template-columns:repeat(5,1fr);gap:5px} .ttile{padding:4px 4px} .ttile b{font-size:13px} .pfhint{display:none} #profile .row{margin-top:8px} #profile .btn.small{font-size:15px;padding:7px 16px}}
+@media (max-height:620px){#profile .panel{padding:8px 16px;width:900px} #profile h1.big{display:none} #pfTabs{margin-bottom:6px} #pfTabs button{padding:6px 18px} .pfme{margin-bottom:6px} .stc{padding:4px 4px} .stc b{font-size:16px} .stc span{font-size:11px} .ttile span{min-height:0;font-size:10px} .tgrid{grid-template-columns:repeat(7,1fr);gap:4px} .bpgrid{grid-template-columns:repeat(10,1fr);gap:4px} .bpt{min-height:0;padding:3px 2px 4px} .bpt span{font-size:10px} .bphead{margin-bottom:5px} .bphead b{font-size:16px} .ttile{padding:4px 4px} .ttile b{font-size:13px} .pfhint{display:none} #profile .row{margin-top:8px} #profile .btn.small{font-size:15px;padding:7px 16px}}
 #daily .panel{text-align:center;width:640px;max-height:96vh;overflow:auto} #daily h2{margin:14px 0 8px} #daily h2 i{font-size:13px;opacity:.6;font-style:normal;font-weight:600;margin-left:8px}
 #dayRow{display:flex;gap:7px;justify-content:center;margin-top:10px}
 .day{flex:1;background:#1c2440;border-radius:12px;padding:8px 2px 6px;border:2px solid transparent} .day small{display:block;font-size:10px;opacity:.6;font-weight:800} .day b{display:block;font-size:15px;margin:2px 0} .day i{display:block;font-style:normal;font-size:10px;font-weight:900;height:13px}
@@ -455,6 +464,7 @@ body.touch .opt{padding:12px 8px}
     <button class="tb" id="tSlide" data-k="KeyC">SLIDE</button>
     <button class="tb" id="tDrive" data-k="KeyF">DRIVE</button>
     <button class="tb" id="tStrike" data-k="KeyQ">STRIKE</button>
+    <button class="tb" id="tHook" data-k="KeyX">HOOK</button>
     <div id="tSlots"></div>
     <div id="tTop"><button class="tb s" id="tView" data-k="KeyV">VIEW</button><button class="tb s" id="tGuns">WEAPONS</button><button class="tb s" id="tPause">PAUSE</button><button class="tb s" id="tEmote" data-k="KeyB">EMOTE</button><button class="tb s" id="tScore" data-k="Tab">SCORES</button><button class="tb s" id="tChat">CHAT</button></div>
   </div>
@@ -619,7 +629,7 @@ body.touch .opt{padding:12px 8px}
 <div id="profile" class="screen hidden">
   <div class="panel">
     <h1 class="big">PROFILE</h1>
-    <div id="pfTabs"><button data-t="stats">STATS</button><button data-t="titles">TITLES</button></div>
+    <div id="pfTabs"><button data-t="stats">STATS</button><button data-t="titles">TITLES</button><button data-t="pass">BATTLE PASS</button></div>
     <div id="pfBody"></div>
     <div class="row"><button class="btn small" id="pfDone">DONE</button></div>
   </div>
@@ -645,14 +655,14 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900005"></script>
-<script src="js/render.js?v=1798900005"></script>
-<script src="js/maps.js?v=1798900005"></script>
-<script src="js/entities.js?v=1798900005"></script>
-<script src="js/net.js?v=1798900005"></script>
-<script src="js/prog.js?v=1798900005"></script>
-<script src="js/veh.js?v=1798900005"></script>
-<script src="js/more.js?v=1798900005"></script>
-<script src="js/game.js?v=1798900005"></script>
+<script src="js/core.js?v=1798900012"></script>
+<script src="js/render.js?v=1798900012"></script>
+<script src="js/maps.js?v=1798900012"></script>
+<script src="js/entities.js?v=1798900012"></script>
+<script src="js/net.js?v=1798900012"></script>
+<script src="js/prog.js?v=1798900012"></script>
+<script src="js/veh.js?v=1798900012"></script>
+<script src="js/more.js?v=1798900012"></script>
+<script src="js/game.js?v=1798900012"></script>
 </body>
 </html>

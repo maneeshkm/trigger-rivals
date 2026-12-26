@@ -13,7 +13,8 @@
   const SPECIAL = [
     { id: 'ffa', name: 'FFA', n: [1, 11], tip: 'Huge maps with vehicles', rule: 'ffa' },
     { id: 'gun', name: 'Gun Game', n: [1, 7], tip: 'New gun every knockout', rule: 'gun' },
-    { id: 'waves', name: 'Zombies', n: [3, 0], tip: 'Survive the waves', rule: 'waves' }
+    { id: 'waves', name: 'Zombies', n: [3, 0], tip: 'Survive the waves', rule: 'waves' },
+    { id: 'koth', name: 'King of the Hill', n: [1, 7], tip: 'Hold the middle to score', rule: 'koth' }
   ];
   const ONLINE_MODES = MODES.concat(SPECIAL[0]), ROOM_MAX = 10;   // what a room of friends can play (Free-for-all has the vehicles)
   const ALL_MODES = MODES.concat(SPECIAL), modeName = (m) => (m.rule === 'ffa' ? 'Free-for-all' : m.name || m.id);
@@ -96,7 +97,7 @@
     }
     return ok.length ? TR.pick(ok) : best;
   }
-  const byScore = (a, b) => (G.rule === 'gun' ? (b.rung || 0) - (a.rung || 0) : 0) || b.kills - a.kills || a.deaths - b.deaths;
+  const byScore = (a, b) => (G.rule === 'gun' ? (b.rung || 0) - (a.rung || 0) : G.rule === 'koth' ? (b.hill || 0) - (a.hill || 0) : 0) || b.kills - a.kills || a.deaths - b.deaths;
   const ranked = () => G.chars.filter((c) => !c.zombie).sort(byScore);
   const place = (n) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
   function giveGun(c) {
@@ -111,7 +112,7 @@
     G.phase = 'roundEnd'; G.phaseT = 4; G.matchOver = true;
     const me = w === G.player, pos = ranked().indexOf(G.player) + 1, pay = me ? 5000 : pos <= 3 ? 2000 : 1000;
     S().money = (S().money || 0) + pay; G.earned += pay; TR.save.store();
-    G.result = { won: me, mvp: -1, title: me ? 'VICTORY' : place(pos) + ' PLACE', score: '<b>' + esc(w.name) + '</b> ' + (me && w.name === 'You' ? 'win ' : 'wins ') + (G.rule === 'gun' ? 'Gun Game' : 'Free-for-all') + (why ? ' <small>(' + why + ')</small>' : '') };
+    G.result = { won: me, mvp: -1, title: me ? 'VICTORY' : place(pos) + ' PLACE', score: '<b>' + esc(w.name) + '</b> ' + (me && w.name === 'You' ? 'win ' : 'wins ') + modeName(G.mode) + (why ? ' <small>(' + why + ')</small>' : '') };
     toast(me ? 'YOU WIN' : w.name + ' WINS', (me ? '' : 'You came ' + place(pos) + '.  ') + '+' + cash(pay), 4);
     A.play(me ? 'win' : 'lose');
   }
@@ -385,6 +386,12 @@
   }
   function modeStep(dt) {
     if (G.rule === 'waves') { waveStep(dt); return; }
+    if (G.rule === 'koth') {
+      TR.More.hillStep(dt);
+      const best = ranked()[0];
+      if ((best.hill || 0) >= TR.More.HILL_GOAL) finish(best, 'first to ' + TR.More.HILL_GOAL + ' points'); else if (G.roundT <= 0) finish(best, 'time up');
+      return;
+    }
     const top = ranked()[0];
     if (G.rule === 'ffa' && top.kills >= FFA_GOAL) finish(top, 'first to ' + FFA_GOAL + ' knockouts');
     else if (G.roundT <= 0) finish(top, 'time up');
@@ -398,6 +405,15 @@
       setText($('roundLbl'), 'ZOMBIE WAVES'); setText($('timer'), String(G.wave || 1));
       setText(mine, 'Team alive: ' + team0Alive() + ' / ' + mates.length); setText(theirs, G.waveBreak > 0 ? 'Next wave in ' + Math.ceil(G.waveBreak) : 'Zombies left: ' + left);
       mine.className = ''; theirs.className = '';
+      return;
+    }
+    if (G.rule === 'koth') {
+      const h = TR.More.hill, own = h && h.own;
+      setText($('topL'), 'YOU ' + (me.hill || 0)); setText($('topR'), 'TOP ' + (top.hill || 0));
+      setText($('roundLbl'), 'KING OF THE HILL  -  FIRST TO ' + TR.More.HILL_GOAL); setText($('timer'), clock);
+      setText(mine, 'You: ' + place(pos) + '  -  ' + (me.hill || 0) + ' points');
+      setText(theirs, own === me ? 'You hold the hill' : own ? own.name + ' holds the hill' : h && h.n > 1 ? 'Contested: nobody scores' : 'The hill is free');
+      mine.className = own === me ? 'good' : ''; theirs.className = own && own !== me ? 'warn' : own === me ? 'good' : '';
       return;
     }
     const gun = G.rule === 'gun', val = (c) => (gun ? (c.rung || 0) + 1 : c.kills);
@@ -428,7 +444,13 @@
     setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 5500);
   }
 
-  G.ui = { toast, notice, feed, nameHtml };   // for the progress code (levels, missions, call-outs)
+  // a free skin (the battle pass gives two): returns what you got, or '' when you already own them all
+  function skinGift() {
+    const r = rollSkin(); if (!r) return '';
+    const k = TR.SKINS[r.id]; S().owned = S().owned || {}; S().owned['s_' + r.id] = true; (S().wskins = S().wskins || {})[k.wep] = r.id;
+    return RARITY[r.tier].name + ' skin: ' + k.name;
+  }
+  G.ui = { toast, notice, feed, nameHtml, skinGift };   // for the progress code (levels, missions, call-outs)
 
   // ---------- chat ----------
   // A chat box like the ones in online games: press Y (or tap CHAT), type, press Enter.
@@ -640,7 +662,7 @@
   const ownsEmote = (id) => !PRICES['e_' + id] || !!(S().owned && S().owned['e_' + id]);
   const cash = (n) => '$' + Math.floor(n).toLocaleString('en-US');
   const ownsSkin = (id) => !!(S().owned && S().owned['s_' + id]);
-  const ownsVp = (id) => !!TR.VPAINTS[id] && (!TR.VPAINTS[id].price || !!(S().owned && S().owned['v_' + id]));
+  const ownsVp = (id) => !!TR.VPAINTS[id] && ((!TR.VPAINTS[id].price && !TR.VPAINTS[id].pass) || !!(S().owned && S().owned['v_' + id]));
   // the skins that are switched on, by weapon: { sniper: 'jungle' }
   function mySkins() {
     const o = {}, w = S().wskins || {};
@@ -698,7 +720,7 @@
     const def = mode.rule === 'ffa' ? (o ? TR.pick(TR.BIGMAPS) : bigDef()) : o ? o.def : TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);
     World.load(def); FX.clear();
     G.chars = []; G.earned = 0;
-    G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
+    G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun' || G.rule === 'koth'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
     if (G.rule !== 'ko') findSpots();
     endPodium(); placePows(); TR.More.reset();
     let id = 0;
@@ -716,6 +738,7 @@
     });
     G.nextId = id;
     if (G.rule === 'gun') for (const c of G.chars) { c.rung = 0; giveGun(c); }
+    if (G.rule === 'koth') TR.More.hillSetup();
     G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
     TR.Prog.matchStart();
     $('feed').innerHTML = '';
@@ -860,7 +883,7 @@
     show('dead', false); show('elim', false);
     G.specI = 0; show('specBar', false);
     const goal = G.mode.id === '1v7' && G.player.team === 0 ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
-    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
+    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : G.rule === 'koth' ? 'Stand alone in the gold ring in the middle to score a point every second. First to ' + TR.More.HILL_GOAL + ' wins' : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
     else toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + (Net.live ? 'You are on the ' + (G.player.team ? 'RED' : 'BLUE') + ' team.  ' : '') + goal, Net.live && G.round === 1 ? 6 : 3.5);
     if (Net.live) Net.roundStart();
     if (G.round === 1) { chat.queue.length = 0; chat.quiet = 0; $('chatLog').textContent = ''; }
@@ -905,10 +928,11 @@
   }
 
   function scoreTable() {
-    let h = '<table class="sb"><tr><th>PLAYER</th><th>KNOCKOUTS</th><th>KNOCKED OUT</th><th>DAMAGE</th></tr>';
+    const koth = G.rule === 'koth';
+    let h = '<table class="sb"><tr><th>PLAYER</th>' + (koth ? '<th>HILL POINTS</th>' : '') + '<th>KNOCKOUTS</th><th>KNOCKED OUT</th><th>DAMAGE</th></tr>';
     for (let t = 0; t < (G.ffa ? 1 : 2); t++) {
       (G.ffa ? ranked() : G.chars.filter((c) => c.team === t && !c.zombie).sort((a, b) => b.kills - a.kills)).forEach((c) => {
-        h += '<tr class="' + (c.team ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c === G.player ? TR.Prog.badge(TR.Prog.level()) : c.lv ? TR.Prog.badge(c.lv) : '') + (c.isPlayer || c.human ? '' : ' <small style="opacity:.5">BOT</small>') + TR.More.titleHtml(c) + '</td><td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
+        h += '<tr class="' + (c.team ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c === G.player ? TR.Prog.badge(TR.Prog.level()) : c.lv ? TR.Prog.badge(c.lv) : '') + (c.isPlayer || c.human ? '' : ' <small style="opacity:.5">BOT</small>') + TR.More.titleHtml(c) + '</td>' + (koth ? '<td>' + (c.hill || 0) + '</td>' : '') + '<td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
       });
     }
     return h + '</table>';
@@ -1033,7 +1057,7 @@
     if (c.veh) { TR.Veh.ride(c, dt); return; }   // at the wheel: the vehicle moves you
     if (c.npc) npcStep(c, dt);
     else if (c.isPlayer && (!TR.debug.auto || G.phase === 'hub' || G.phase === 'range')) TR.Player.update(c, dt); else Bots.update(c, dt);
-    World.move(c, dt); TR.More.chute(c, dt);
+    TR.More.hook(c, dt); World.move(c, dt); TR.More.chute(c, dt);
     const sp = Math.hypot(c.vx, c.vz);
     c.walkPhase += sp * dt * 2.1;
     c.walkAmt += (Math.min(1, sp / 5) - c.walkAmt) * Math.min(1, 10 * dt);
@@ -1824,9 +1848,10 @@
   function vpTile(box, id) {
     const d = TR.VPAINTS[id], mine = ownsVp(id), b = document.createElement('button');
     b.className = 'tile' + ((S().vp || '') === id ? ' on' : '') + (mine ? '' : ' locked');
-    b.innerHTML = '<span class="sw" style="background:' + d.css + '"></span><b>' + esc(d.name) + '</b>' + (mine ? '' : '<i class="price">' + cash(d.price) + '</i>');
+    b.innerHTML = '<span class="sw" style="background:' + d.css + '"></span><b>' + esc(d.name) + '</b>' + (mine ? '' : '<i class="price">' + (d.pass ? 'PASS LV ' + d.pass : cash(d.price)) + '</i>');
     b.onclick = () => {
       A.init();
+      if (!mine && d.pass) { A.play('empty'); loMsg(d.name + ' paint comes from battle pass level ' + d.pass + '. Open PROFILE in the lobby to see your pass.', true); return; }
       if (!mine) {
         const need = d.price - (S().money || 0);
         if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more for ' + d.name + ' paint. ' + EARN, true); return; }
@@ -1928,7 +1953,14 @@
     const row = (name, you) => '<div class="pl' + (you ? ' you' : '') + '">' + esc(name) + (you ? '' : '<i>BOT</i>') + '</div>';
     $('rosterB').innerHTML = row('You', true) + G.roster.blue.map((n) => row(n)).join('');
     $('rosterR').innerHTML = G.roster.red.map((n) => row(n)).join('');
-    $('rules').innerHTML = 'Team knockout: when you are knocked out you stay out until the round ends, and so does everyone else. Knock out the whole rival team to win the round. The first team to win ' + WIN_ROUNDS + ' rounds wins the match.'
+    const special = {
+      ffa: 'Free-for-all: everyone is your rival on a very big map with vehicles, anti-air guns and supply crates. You come back after a knockout. The first to ' + FFA_GOAL + ' knockouts wins.',
+      gun: 'Gun Game: every knockout gives you the next gun, and you come back after a knockout. The first to get a knockout with every gun wins.',
+      waves: 'Zombies: you and two team mates hold out against waves of zombies. Anyone knocked out comes back when the wave is cleared. See how far you get.',
+      koth: 'King of the Hill: everyone is your rival, and you come back after a knockout. Stand alone in the gold ring in the middle of the map to score a point every second. The first to ' + TR.More.HILL_GOAL + ' points wins.'
+    }[G.mode.rule];
+    if (special) $('rules').innerHTML = '<b style="color:var(--gold)">' + special + '</b>' + (G.mode.rule === 'gun' ? '' : ' You choose your weapons in the game when the match starts, and M opens the loadout and shop again.') + ' Every knockout pays money.';
+    else $('rules').innerHTML = 'Team knockout: when you are knocked out you stay out until the round ends, and so does everyone else. Knock out the whole rival team to win the round. The first team to win ' + WIN_ROUNDS + ' rounds wins the match.'
       + ' PLAY on the main menu picks a random mode and map for you. You win ' + cash(WIN_MONEY) + ' for every round you win. You choose your weapons in the game when the match starts, and M opens the loadout and shop again.' + (G.mode.id === '1v7' ? ' <b style="color:var(--gold)">1v7: you fight alone with 300,000 health and extra damage.</b>' : '');
     const w = S().botWins, open = pvpOpen(), pvp = $('btnPvp');
     pvp.className = 'btn ' + (open ? 'pvp' : 'locked');
@@ -2224,7 +2256,7 @@
     ['reload', 'Reload', 'KeyR'], ['emote', 'Emote', 'KeyB'], ['weapons', 'Weapons', 'KeyM'], ['chat', 'Chat', 'KeyY'], ['mic', 'Voice mic', 'KeyN'], ['pause', 'Pause', 'KeyP'], ['use', 'Get in / out of a vehicle', 'KeyF']];
   G.K = (a) => K(a);
   // keys the game needs for other things
-  const NO_BIND = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyT', 'KeyK', 'KeyG', 'KeyJ', 'KeyQ', 'KeyO', 'KeyL', 'KeyV', 'Slash', 'MetaLeft', 'MetaRight', 'ContextMenu'];
+  const NO_BIND = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyT', 'KeyK', 'KeyG', 'KeyJ', 'KeyQ', 'KeyX', 'KeyO', 'KeyL', 'KeyV', 'Slash', 'MetaLeft', 'MetaRight', 'ContextMenu'];
   const KEY_NAMES = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
     Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Backslash: '\\', CapsLock: 'Caps' };
   const keyOf = (a) => (S().keys && S().keys[a]) || BINDS.find((b) => b[0] === a)[2];
@@ -2232,7 +2264,7 @@
   const K = (a) => keyName(keyOf(a));
   const moveKeys = () => { const l = ['fwd', 'left', 'back', 'right'].map(K); return l.every((x) => x.length === 1) ? l.join('') : l.join(' '); };
   function keyHelp() {
-    return [moveKeys() + ' move', 'Mouse look', K('aim') + ' aim or blade move', 'Click shoot', K('reload') + ' reload', '1-4 swap weapon', K('jump') + ' jump', K('slide') + ' slide',
+    return [moveKeys() + ' move', 'Mouse look', K('aim') + ' aim or blade move', 'Click shoot', K('reload') + ' reload', '1-4 swap weapon', K('jump') + ' jump', K('slide') + ' slide', 'X hook',
       K('sprint') + ' sprint', K('use') + ' vehicle', K('emote') + ' emote', K('weapons') + ' weapons', K('chat') + ' chat', K('pause') + ' pause'].join(' \u00b7 ');
   }
   // Turn the chosen keys into the table the keyboard reader uses, and show them in the hints.

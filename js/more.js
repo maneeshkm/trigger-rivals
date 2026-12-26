@@ -1,4 +1,5 @@
-// Trigger Rivals - more things: lifetime stats, titles, parachutes, killstreak rewards and supply crates
+// Trigger Rivals - more things: lifetime stats, titles, parachutes, killstreak rewards, supply crates,
+// the grappling hook, King of the Hill and the battle pass
 (function () {
   'use strict';
   const TR = window.TR, M = TR.M, R = TR.R, World = TR.World, FX = TR.FX, A = TR.audio, I = TR.input;
@@ -9,7 +10,7 @@
   const n2 = (x) => Math.round(x * 100) / 100;
 
   // ---------- lifetime stats ----------
-  const ST0 = ['ko', 'out', 'heads', 'wins', 'games', 'dmg', 'best', 'air', 'bomb', 'vehx', 'melee', 'crates', 'strikes'];
+  const ST0 = ['ko', 'out', 'heads', 'wins', 'games', 'dmg', 'best', 'air', 'bomb', 'vehx', 'melee', 'crates', 'strikes', 'flak', 'hillw'];
   function st() {
     const s = S();
     if (!s.st || typeof s.st !== 'object') s.st = {};
@@ -17,7 +18,7 @@
     if (!s.st.wk || typeof s.st.wk !== 'object') s.st.wk = {};
     return s.st;
   }
-  const val = (k) => (k === 'zwave' ? S().bestWave || 0 : k === 'level' ? TR.Prog.level() : st()[k] || 0);
+  const val = (k) => (k === 'zwave' ? S().bestWave || 0 : k === 'level' ? TR.Prog.level() : k === 'pass' ? bp().got : st()[k] || 0);
 
   // ---------- titles: a badge and a few words next to your name, earned by playing ----------
   const TITLES = {
@@ -35,8 +36,51 @@
     champ: { name: 'Champion', icon: '\u{1F3C6}', how: 'Win 10 matches', need: ['wins', 10] },
     vet: { name: 'Veteran', icon: '\u{1F396}\uFE0F', how: 'Play 50 matches', need: ['games', 50] },
     slayer: { name: 'Zombie Slayer', icon: '\u{1F9DF}', how: 'Reach wave 10 in Zombies', need: ['zwave', 10] },
-    pro: { name: 'Pro', icon: '\u2B50', how: 'Reach level 20', need: ['level', 20] }
+    pro: { name: 'Pro', icon: '\u2B50', how: 'Reach level 20', need: ['level', 20] },
+    guard: { name: 'Sky Guard', icon: '\u{1F6E1}\uFE0F', how: 'Shoot down 5 aircraft with an anti-air gun', need: ['flak', 5] },
+    king: { name: 'Hill King', icon: '\u{1F3F0}', how: 'Win 3 matches of King of the Hill', need: ['hillw', 3] },
+    trail: { name: 'Trailblazer', icon: '\u{1F9ED}', how: 'Reach battle pass level 5', need: ['pass', 5] },
+    elite: { name: 'Elite', icon: '\u{1F48E}', how: 'Reach battle pass level 20', need: ['pass', 20] },
+    master: { name: 'Pass Master', icon: '\u{1F451}', how: 'Finish the battle pass (level 30)', need: ['pass', 30] }
   };
+
+  // ---------- the battle pass: 30 levels, each one gives its reward the moment you reach it ----------
+  const PASS_STEP = 400, PASS_MAX = 30;
+  const PASS_CASH = [0, 1000, 1500, 2000, 2500, 2000, 3000, 3000, 3500, 4000, 0, 4000, 4500, 5000, 5000, 0, 5500, 6000, 6000, 6500, 0, 7000, 7000, 7500, 8000, 0, 8000, 9000, 9000, 10000, 25000];
+  const PASS_ITEM = {
+    5: { title: 'trail' }, 10: { own: 'v_neon', name: 'Neon vehicle paint' }, 15: { skin: 1 },
+    20: { own: 'v_lava', name: 'Lava vehicle paint', title: 'elite' }, 25: { skin: 1 }, 30: { own: 'v_galaxy', name: 'Galaxy vehicle paint', title: 'master' }
+  };
+  function bp() {
+    const s = S();
+    if (!s.bp || typeof s.bp !== 'object') s.bp = {};
+    if (!(s.bp.xp >= 0)) s.bp.xp = 0;
+    if (!(s.bp.got >= 0)) s.bp.got = 0;
+    s.bp.got = Math.min(PASS_MAX, Math.floor(s.bp.got));
+    return s.bp;
+  }
+  const passLevel = () => Math.min(PASS_MAX, Math.floor(bp().xp / PASS_STEP));
+  // what a level gives, as a list of short lines
+  function passLines(lv) {
+    const out = [], it = PASS_ITEM[lv];
+    if (it && it.own) out.push(it.name);
+    if (it && it.skin) out.push('Mystery skin');
+    if (it && it.title) out.push('Title: ' + TITLES[it.title].name);
+    if (PASS_CASH[lv]) out.push('$' + num(PASS_CASH[lv]));
+    return out;
+  }
+  function passGrant(lv) {
+    const s = S(), it = PASS_ITEM[lv], G = TR.G, got = [];
+    if (it && it.own) { s.owned = s.owned || {}; s.owned[it.own] = true; got.push(it.name); }
+    if (it && it.skin) { const t = G && G.ui && G.ui.skinGift ? G.ui.skinGift() : ''; if (t) got.push(t); else { s.money = (s.money || 0) + 6000; got.push('$6,000'); } }
+    if (it && it.title) got.push('Title: ' + TITLES[it.title].name);
+    if (PASS_CASH[lv]) { s.money = (s.money || 0) + PASS_CASH[lv]; if (G) G.earned = (G.earned || 0) + PASS_CASH[lv]; got.push('+$' + num(PASS_CASH[lv])); }
+    TR.Prog.callout('BATTLE PASS LEVEL ' + lv, got.join('  \u00b7  '), 'lvl', 'level');
+  }
+
+  // ---------- the grappling hook and King of the Hill ----------
+  const HOOK_RANGE = 44, HOOK_SPEED = 27, HOOK_CD = 5, ROPE = [0.16, 0.16, 0.18];
+  const HILL_GOAL = 60, HILL_R = 5.5;
   const hasTitle = (id) => { const t = TITLES[id]; return !!t && (!t.need || val(t.need[0]) >= t.need[1]); };
   const BOT_TITLES = Object.keys(TITLES).filter((k) => k);
 
@@ -63,7 +107,7 @@
 
   const More = TR.More = {
     TITLES, st, hasTitle, val, groundY,
-    crates: [], strikes: [], nid: 0, crateT: 30,
+    crates: [], strikes: [], nid: 0, crateT: 30, hill: null, HILL_GOAL,
 
     bump(k, n) { const t = st(); t[k] = (t[k] || 0) + (n === undefined ? 1 : n); },
     titleOf(c) { const t = c && c.loadout && TITLES[c.loadout.title]; return t && t.name ? t : null; },
@@ -75,20 +119,20 @@
     // a new match, the lobby or the range: nothing is left over from the last one
     reset() {
       const G = TR.G;
-      this.crates.length = 0; this.strikes.length = 0; this.crateT = 30; G.strike = 0;
-      for (const c of G.chars || []) { c.chute = 0; c.radarT = 0; c.crateOld = null; }
+      this.crates.length = 0; this.strikes.length = 0; this.crateT = 30; G.strike = 0; this.hill = null;
+      for (const c of G.chars || []) { c.chute = 0; c.radarT = 0; c.crateOld = null; c.hook = null; c.hookFx = null; c.hookCd = 0; c.vault = 0; }
     },
     roundStart() {
       const G = TR.G;
       this.strikes.length = 0;
-      for (const c of G.chars) { c.chute = 0; if (c.crateOld) { c.loadout = c.crateOld; c.crateOld = null; c.equip(); } }
+      for (const c of G.chars) { c.chute = 0; c.hook = null; c.hookFx = null; c.hookCd = 0; if (c.crateOld) { c.loadout = c.crateOld; c.crateOld = null; c.equip(); } }
     },
 
     // ---- stats ----
     kill(att, v, head, wid) {
       const G = TR.G, p = G.player;
       if (v.crateOld) { v.loadout = v.crateOld; v.crateOld = null; }
-      v.chute = 0;
+      v.chute = 0; v.hook = null;
       if (!G.inMatch || G.phase !== 'live' || v.dummy) return;
       const t = st();
       if (v === p) t.out++;
@@ -101,7 +145,7 @@
       t.best = Math.max(t.best, att.streak || 0);
     },
     damage(amt) { const G = TR.G; if (G.inMatch && G.phase === 'live' && amt > 0) st().dmg += amt; },
-    matchEnd(won) { const t = st(); t.games++; if (won) t.wins++; TR.save.store(); },
+    matchEnd(won) { const t = st(); t.games++; if (won) { t.wins++; if (TR.G.rule === 'koth') t.hillw++; } TR.save.store(); },
 
     // ---- killstreak rewards: 3 = radar scan, 5 = air strike, 7 = supply drop. Returns the line shown to the player. ----
     streak(att, v) {
@@ -228,9 +272,97 @@
     },
     // where a bot would like to walk: to a crate that has landed close by
     lure(c) {
+      const h = this.hill;
+      if (h && TR.G.rule === 'koth') { const a = c.id * 2.4, r = 1.2 + (c.id % 3) * 1.1; return { x: h.x + Math.cos(a) * r, z: h.z + Math.sin(a) * r }; }   // everybody wants the hill
       let best = null, bd = 70;
       for (const k of this.crates) { const d = Math.hypot(k.x - c.x, k.z - c.z); if (d < bd && k.gy < 1.5) { bd = d; best = k; } }
       return best;
+    },
+
+    // ---- the battle pass ----
+    passXp(n) {
+      const b = bp();
+      if (!(n > 0)) return;
+      b.xp += n;
+      while (b.got < passLevel()) { b.got++; passGrant(b.got); }
+    },
+
+    // ---- grappling hook: X shoots a line at what you look at and pulls you to it ----
+    hookStart(c) {
+      const G = TR.G;
+      if (c.hook || c.veh || !c.alive) return;
+      if ((c.hookCd || 0) > G.time) { A.play('empty'); return; }
+      const cp = Math.cos(c.pitch), dx = -Math.sin(c.yaw) * cp, dy = Math.sin(c.pitch), dz = -Math.cos(c.yaw) * cp, ox = c.x, oy = c.y + 1.55, oz = c.z;
+      let t = World.ray(ox, oy, oz, dx, dy, dz, HOOK_RANGE);
+      if (dy < -0.02) t = Math.min(t, oy / -dy);   // (the ground counts too)
+      if (t >= HOOK_RANGE - 0.05 || t < 2.5) {
+        A.play('empty'); c.hookCd = G.time + 0.4;
+        if (t >= HOOK_RANGE - 0.05) G.ui.notice('NOTHING TO HOOK', 'Aim at a wall or a roof up to ' + HOOK_RANGE + ' m away');
+        return;
+      }
+      const hl = Math.hypot(dx, dz) || 1;
+      c.hook = { x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, t: 0, len: t, stuck: 0, ux: dx / hl, uz: dz / hl };
+      c.vault = 0;
+      c.chute = 0; A.play('slide', 0.9);
+      FX.burst(c.hook.x, c.hook.y, c.hook.z, [0.9, 0.9, 0.95], 5, 3, 0.08);
+      if (TR.Net.live) TR.Net.ev(['mx', 'hk', c.id, n2(c.hook.x), n2(c.hook.y), n2(c.hook.z)]);
+    },
+    // every step, just before a player moves
+    hook(c, dt) {
+      const G = TR.G, me = c === G.player && !TR.debug.auto;
+      if (me && I.just.KeyX && (G.phase === 'live' || G.phase === 'range' || G.phase === 'hub')) { I.just.KeyX = false; this.hookStart(c); }
+      const h = c.hook;
+      if (!h) {
+        // just let go next to a roof: keep going forward for a moment so you land on it
+        if (c.vault > 0) { c.vault -= dt; if (c.onGround && c.vault < 0.4) c.vault = 0; else { c.vx = c.vux * 5.5; c.vz = c.vuz * 5.5; } }
+        return;
+      }
+      h.t += dt;
+      const dx = h.x - c.x, dy = h.y - (c.y + 1.3), dz = h.z - c.z, d = Math.hypot(dx, dy, dz);
+      if (h.px !== undefined) h.stuck = Math.hypot(c.x - h.px, c.y - h.py, c.z - h.pz) < HOOK_SPEED * dt * 0.2 ? h.stuck + dt : 0;
+      h.px = c.x; h.py = c.y; h.pz = c.z;
+      if (d < 1.7 || h.t > 0.5 + h.len / HOOK_SPEED * 1.5 || (me && I.just.Space) || (h.t > 0.3 && h.stuck > 0.22)) {
+        // let go, with a hop so you clear the edge of the roof
+        c.hook = null; c.hookCd = G.time + HOOK_CD;
+        let vy = 8.5;
+        if (d < 1.7) {
+          // is the top of this wall just above the hook? Then jump exactly high enough to get onto it
+          const qx = h.x + h.ux * 0.8, qz = h.z + h.uz * 0.8, t = World.ray(qx, h.y + 3.2, qz, 0, -1, 0, 3.4), top = h.y + 3.2 - t;
+          if (t > 0.05 && t < 3.35 && top > c.y && !World.overlap(qx, top + 0.05, qz, 0.35, 1.7)) { vy = Math.min(13, Math.sqrt(42 * (top + 0.5 - c.y))); c.vault = 0.55; c.vux = h.ux; c.vuz = h.uz; }
+        }
+        c.vy = vy; c.vx *= 0.4; c.vz *= 0.4;
+        return;
+      }
+      const k = Math.min(1, h.t / 0.15) * HOOK_SPEED / d;
+      c.vx = dx * k; c.vy = dy * k; c.vz = dz * k; c.onGround = false; c.chute = 0;
+    },
+
+    // ---- King of the Hill: stand alone in the ring in the middle to score a point every second ----
+    hillSetup() {
+      const G = TR.G;
+      let bx = 0, bz = 0, done = false;
+      for (let r = 0; r <= 16 && !done; r += 1.5) {
+        for (let i = 0, n = r ? 12 : 1; i < n; i++) {
+          const x = Math.cos(i / n * 6.283) * r, z = Math.sin(i / n * 6.283) * r;
+          if (groundY(x, z) < 0.3 && !World.overlap(x, 0.05, z, 2.2, 1.8)) { bx = x; bz = z; done = true; break; }
+        }
+      }
+      this.hill = { x: bx, z: bz, r: HILL_R, own: null, n: 0 };
+      for (const c of G.chars) { c.hill = 0; c.hillT = 0; }
+    },
+    hillStep(dt) {
+      const G = TR.G, h = this.hill, p = G.player;
+      if (!h || G.phase !== 'live') return;
+      let own = null, n = 0;
+      for (const c of G.chars) if (c.alive && !c.veh && c.y < 3.2 && Math.hypot(c.x - h.x, c.z - h.z) < h.r) { n++; own = c; }
+      if (n !== 1) own = null;
+      if (own !== h.own) {
+        if (own === p) { G.ui.notice('YOU HOLD THE HILL', 'Stay in the ring: one point every second'); A.play('level', 0.6); }
+        else if (h.own === p && p.alive) G.ui.notice(n > 1 ? 'CONTESTED' : 'YOU LEFT THE HILL', n > 1 ? 'Nobody scores while a rival is in the ring' : 'Get back in the ring to score');
+        h.own = own;
+      }
+      h.n = n;
+      if (own) { own.hillT = (own.hillT || 0) + dt; while (own.hillT >= 1) { own.hillT -= 1; own.hill = (own.hill || 0) + 1; if (own === p) A.play('beep', 0.3); } }
     },
 
     // ---- parachute: it opens by itself when you fall a long way; slide lets go of it ----
@@ -269,6 +401,23 @@
         const col = TR.colOf(c), open = Math.min(1, c.chute * 4);
         canopy(c.x, c.y + 1.45, c.z, c.yaw, 0.55 + 0.45 * open, col, [0.95, 0.95, 0.95]);
       }
+      for (const c of G.chars) {
+        const h = c.hook || (c.hookFx && c.hookFx.until > t ? c.hookFx : null);
+        if (!h || !c.alive) continue;
+        const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw);
+        seg(c.x - sy * 0.35 + cy * 0.28, c.y + 1.18, c.z - cy * 0.35 - sy * 0.28, h.x, h.y, h.z, 0.045, ROPE);
+        M.trs(m1, h.x, h.y, h.z, t * 3, t * 2, 0.2, 0.2, 0.2); R.box(m1, 0.85, 0.87, 0.9, 0.3);
+      }
+      const hl = this.hill;
+      if (hl && G.rule === 'koth' && G.inMatch) {
+        const own = hl.own, col = own ? TR.colOf(own) : hl.n > 1 ? [1, 0.25, 0.2] : GOLD, pulse = hl.n > 1 ? 0.6 + 0.4 * Math.sin(t * 12) : 1;
+        for (let i = 0; i < 20; i++) {
+          const a = i / 20 * 6.283 + t * 0.35;
+          M.trs(m1, hl.x + Math.cos(a) * hl.r, 0.1, hl.z + Math.sin(a) * hl.r, 0, -a, 0.22, 0.16, 1.25); R.box(m1, col[0] * pulse, col[1] * pulse, col[2] * pulse, 1);
+        }
+        M.trs(m1, hl.x, 0.04, hl.z, 0, t * 0.35, hl.r * 1.3, 0.04, hl.r * 1.3); R.glow(m1, col[0], col[1], col[2], 0.1);
+        M.trs(m1, hl.x, 20, hl.z, 0, 0, 0.3, 40, 0.3); R.glow(m1, col[0], col[1], col[2], 0.22 + 0.06 * Math.sin(t * 4));
+      }
       for (const k of this.crates) {
         const sway = k.landed ? 0 : Math.sin(t * 1.7 + k.id) * 0.12;
         M.trs(m1, k.x, k.y + 0.55, k.z, sway, k.id, 1.25, 1.1, 1.25); R.box(m1, WOOD[0], WOOD[1], WOOD[2], 0);
@@ -299,6 +448,7 @@
       const live = G.inMatch && G.phase === 'live' && p.alive;
       if (live && p.radarT > G.time) out.push('RADAR ' + Math.ceil(p.radarT - G.time) + 's');
       if (live && G.strike > 0) out.push('AIR STRIKE READY' + (G.strike > 1 ? ' x' + G.strike : '') + (I.touch ? '' : '  [Q]'));
+      if (G.phase !== 'hub' && p.alive && !p.hook && p.hookCd > G.time + 0.45) out.push('HOOK ' + Math.ceil(p.hookCd - G.time) + 's');
       if (live && p.crateOld && p.wep) out.push('CRATE WEAPON: ' + p.weapons[0].def.name.toUpperCase());
       const s = out.join('   \u00b7   ');
       if (el._v !== s) { el._v = s; el.textContent = s; }
@@ -306,7 +456,8 @@
     },
     // crates and air strikes on the small map
     mini(g, X, Z) {
-      const t = TR.G.time;
+      const t = TR.G.time, hl = this.hill;
+      if (hl && TR.G.rule === 'koth') { g.strokeStyle = hl.own ? (hl.own === TR.G.player ? '#4be37a' : '#ff5a4d') : '#ffd23f'; g.lineWidth = 2; g.beginPath(); g.arc(X(hl.x), Z(hl.z), 7, 0, 6.3); g.stroke(); }
       for (const k of this.crates) { g.fillStyle = '#ffd23f'; g.fillRect(X(k.x) - 3.5, Z(k.z) - 3.5, 7, 7); g.strokeStyle = '#1a1300'; g.lineWidth = 1; g.strokeRect(X(k.x) - 3.5, Z(k.z) - 3.5, 7, 7); }
       for (const s of this.strikes) { if (s.t < -0.9) continue; g.strokeStyle = Math.sin(t * 14) > 0 ? '#ff4d3d' : '#ffd23f'; g.lineWidth = 2; g.beginPath(); g.arc(X(s.x), Z(s.z), 6, 0, 6.3); g.stroke(); }
     },
@@ -325,6 +476,12 @@
         if (!q || !c || !c.puppet || (from && from.cid !== c.id)) return false;
         this.take(q, c, true); return true;
       }
+      if (k === 'hk') {
+        const c = ch(m[2]);
+        if (!c || !c.puppet || (from && from.cid !== c.id)) return false;
+        c.hookFx = { x: f(3, -World.hx, World.hx), y: f(4, 0, 140), z: f(5, -World.hz, World.hz), until: G.time + 1.1 };
+        return true;
+      }
       if (k === 'as') {
         const c = ch(m[2]);
         if (!c || !c.puppet || (from && from.cid !== c.id)) return false;
@@ -338,6 +495,18 @@
     render() {
       const t = st(), body = $('pfBody');
       document.querySelectorAll('#pfTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === this.tab));
+      if (this.tab === 'pass') {
+        const b = bp(), lv = b.got, into = lv >= PASS_MAX ? PASS_STEP : b.xp - lv * PASS_STEP;
+        let h = '<div class="bphead"><b>LEVEL ' + lv + ' / ' + PASS_MAX + '</b><div class="xpbar"><i style="width:' + Math.round(100 * Math.min(1, into / PASS_STEP)) + '%"></i></div><span>' +
+          (lv >= PASS_MAX ? 'PASS COMPLETE' : num(into) + ' / ' + PASS_STEP + ' XP to level ' + (lv + 1)) + '</span></div>' +
+          '<div class="pfhint">Free for everyone. Knockouts, rounds, wins and missions all give pass XP, and every level hands you its reward straight away.</div><div class="bpgrid">';
+        for (let i = 1; i <= PASS_MAX; i++) {
+          const big = !!PASS_ITEM[i];
+          h += '<div class="bpt' + (i <= lv ? ' got' : i === lv + 1 ? ' next' : '') + (big ? ' big' : '') + '"><b>' + i + '</b><span>' + passLines(i).map(esc).join('<br>') + '</span>' + (i <= lv ? '<em>\u2713</em>' : '') + '</div>';
+        }
+        body.innerHTML = h + '</div>';
+        return;
+      }
       if (this.tab === 'titles') {
         const cur = this.myTitle();
         let h = '<div class="pfhint">A title is shown next to your name in matches and on the scoreboard. Click one you have earned to wear it.</div><div class="tgrid">';

@@ -549,6 +549,7 @@
       for (const z of [-58, -68]) { S(-166, z, 8, 4.4, 3.6, white); D(-166, z, 8.2, 1, 3.7, [0.85, 0.3, 0.25], 0); D(-166, z, 1, 1, 0.6, grey, 3.6); }
       hold(-166, -63, 12, 18);
       park('jeep', -154, 30, Math.PI / 2);
+      park('flak', -171, 0, Math.PI / 2);   // an anti-air gun guards the runway
       D(-173, -20, 0.2, 0.2, 5, dark, 0); D(-172.2, -20, 1.6, 0.5, 0.5, [1, 0.5, 0.15], 4.4);   // windsock
     }
 
@@ -573,6 +574,7 @@
       D(cx + 19, cz - 17, 11, 11, 0.09, dark); D(cx + 19, cz - 17, 9.6, 9.6, 0.12, [0.32, 0.33, 0.36]);
       for (const q of [-1, 1]) D(cx + 19 + q * 1.6, cz - 17, 0.6, 4.6, 0.14, white); D(cx + 19, cz - 17, 3.2, 0.6, 0.14, white);
       park('heli', cx + 19, cz - 17, 0); park('tank', cx + 20, cz + 14, Math.PI / 2); park('jeep', cx + 6, cz + 2, Math.PI / 2);
+      park('flak', cx - 23, cz - 5, 0);
       // radar, flag and ammo crates
       S(cx - 4, cz + 2, 3, 3, 2.2, [0.36, 0.42, 0.3]); D(cx - 4, cz + 2, 0.4, 0.4, 2, grey, 2.2); D(cx - 4, cz + 2, 3.6, 0.5, 2.4, [0.8, 0.82, 0.85], 4.0); D(cx - 4, cz + 2.4, 2.6, 0.3, 1.6, [0.7, 0.72, 0.75], 4.4);
       D(cx - 28, cz + 2, 0.2, 0.2, 8, dark, 0); D(cx - 26.9, cz + 2, 2.0, 0.08, 1.2, T.flag, 6.6, 0.2);

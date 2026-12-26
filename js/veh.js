@@ -10,10 +10,13 @@
     jeep: { name: 'Army Jeep', hp: 550, r: 1.45, h: 1.9, max: 21, acc: 14, rev: 8, turn: 1.9, cam: 7.2, camY: 3.1, gun: 'mg', tip: 'A machine gun on the back', help: 'drive' },
     tank: { name: 'Tank', hp: 1500, r: 2.0, h: 2.3, max: 11, acc: 8, rev: 6, turn: 1.25, cam: 10, camY: 4.3, gun: 'cannon', gun2: 'mg', tip: 'Slow, tough, with a big cannon', help: 'drive' },
     heli: { name: 'Helicopter', hp: 650, r: 1.9, h: 2.8, max: 23, cam: 11, camY: 3.6, gun: 'mg', gun2: 'missile', bomb: 1.6, bombMax: 6, bombFill: 2.4, mslMax: 4, air: true, tip: 'Fly anywhere. Gun, bombs and missiles', help: 'heli' },
+    flak: { name: 'Anti-Air Gun', hp: 700, r: 1.5, h: 2.2, max: 0, acc: 1, rev: 0, turn: 0, cam: 7.5, camY: 4.1, gun: 'flak', fixed: true, tip: 'Sit in it to shoot jets and helicopters out of the sky', help: 'drive' },
     jet: { name: 'Jet', hp: 480, r: 2.1, h: 1.9, max: 64, cam: 13, camY: 3.4, gun: 'mg', gun2: 'missile', bomb: 3.5, bombMax: 8, bombFill: 2, mslMax: 4, air: true, jet: true, tip: 'The fastest thing in the sky. Bombs and missiles', help: 'jet' }
   };
   const GUNS = {
     mg: { name: 'machine gun', rate: 9, dmg: 15, range: 240, spread: 0.014, wid: 'v_mg', snd: 'rifle' },
+    // the anti-air gun: fast, reaches a long way, and hits anything that flies twice as hard
+    flak: { name: 'anti-air gun', rate: 4.5, dmg: 26, range: 460, spread: 0.008, wid: 'v_flak', snd: 'thump', air: 2.2 },
     cannon: { name: 'cannon', rate: 0.5, dmg: 170, blast: 6.5, speed: 75, wid: 'v_cannon', snd: 'thump' },
     rocket: { name: 'rockets', rate: 1.3, dmg: 120, blast: 5.5, speed: 62, wid: 'v_rocket', snd: 'rocket' },
     // a missile follows the rival it is locked on to; a bomb just falls
@@ -21,10 +24,10 @@
     bomb: { name: 'bombs', dmg: 180, blast: 8, wid: 'v_bomb' }
   };
   // what the knockout feed says when a vehicle did it
-  TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_missile: 'MISSILE', v_bomb: 'BOMB', v_ram: 'RUN OVER', v_wreck: 'WRECK', airstrike: 'AIR STRIKE' };
+  TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_missile: 'MISSILE', v_bomb: 'BOMB', v_ram: 'RUN OVER', v_wreck: 'WRECK', airstrike: 'AIR STRIKE', v_flak: 'ANTI-AIR GUN' };
   const MAX_BOT_RIDERS = 5, CEILING = 125, TAKEOFF = 26, JET_SLOW = 32, JET_CRUISE = 46, BOMB_G = 24, BOMB_MIN_Y = 2.5, MSL_FILL = 4;
   // where your eyes are in the cockpit view (x right, y up, z back, nose towards -z)
-  const EYES = { buggy: [0, 1.66, -0.05], jeep: [-0.45, 2.02, -0.25], tank: [0, 2.85, 0.2], heli: [0, 1.8, -1.45], jet: [0, 2.05, -1.85] };
+  const EYES = { buggy: [0, 1.66, -0.05], jeep: [-0.45, 2.02, -0.25], tank: [0, 2.85, 0.2], heli: [0, 1.8, -1.45], jet: [0, 2.05, -1.85], flak: [0, 2.3, 0] };
 
   // ---------- how they look: lists of boxes [x, y, z, width, height, length, colour, glow], nose towards -z ----------
   const K = [0.12, 0.12, 0.14], GY = [0.46, 0.48, 0.52], LAMP = [1, 0.95, 0.7], GLASS = [0.45, 0.75, 0.95], WHITE = [0.93, 0.93, 0.9], SKIN = [0.96, 0.8, 0.64];
@@ -56,6 +59,18 @@
       md.tp = [0, 1.25, 0.95]; md.turret = [[0, 0.5, 0, 0.14, 1.0, 0.14, K, 0]];
       md.bp = [0, 1.08, 0]; md.barrel = [[0, 0, -0.2, 0.2, 0.22, 0.8, K, 0], [0, 0.02, -0.98, 0.08, 0.08, 0.8, GY, 0], [0.2, -0.02, 0, 0.2, 0.24, 0.3, dk(P, 0.8), 0], [0, 0, 0.3, 0.4, 0.06, 0.06, K, 0], [0, 0.1, -0.52, 0.7, 0.5, 0.05, P, 0]];
       md.crew = [-0.45, 1.25, -0.05];
+    } else if (type === 'flak') {
+      // a gun on a round base: the top turns and the two barrels tip up to the sky
+      B.push([0, 0.16, 0, 2.7, 0.32, 2.7, dk(P, 0.75), 0], [0, 0.44, 0, 1.9, 0.26, 1.9, P, 0], [0, 0.6, 0, 1.3, 0.1, 1.3, K, 0]);
+      two(B, 1.5, 0.1, 1.5, 0.6, 0.2, 0.6, K); two(B, 1.5, 0.1, -1.5, 0.6, 0.2, 0.6, K);
+      two(B, 1.2, 0.36, 0, 0.14, 0.14, 3.0, GY); B.push([0, 0.36, 1.2, 3.0, 0.14, 0.14, GY, 0], [0, 0.36, -1.2, 3.0, 0.14, 0.14, GY, 0]);
+      md.tp = [0, 0.65, 0];
+      md.turret = [[0, 0.3, 0.1, 1.2, 0.6, 1.5, P, 0], [0, 0.34, 1.05, 0.7, 0.5, 0.5, K, 0], [0, 0.84, 1.3, 0.7, 0.6, 0.1, K, 0]];
+      two(md.turret, 0.72, 0.85, -0.25, 0.1, 1.3, 1.1, dk(P, 0.85)); two(md.turret, 0.72, 1.56, -0.25, 0.14, 0.12, 1.14, accent);
+      md.bp = [0, 0.95, -0.1];
+      md.barrel = [[0, 0, 0, 1.1, 0.5, 0.9, dk(P, 0.7), 0], [0, 0.34, -0.2, 0.3, 0.2, 0.06, GY, 0], [0, 0.34, -0.2, 0.2, 0.12, 0.08, [0.4, 1, 0.6], 1]];
+      two(md.barrel, 0.3, 0, -1.6, 0.16, 0.16, 2.6, K); two(md.barrel, 0.3, 0, -2.95, 0.24, 0.24, 0.34, GY); two(md.barrel, 0.3, 0, -0.9, 0.24, 0.24, 0.5, GY);
+      md.crew = [0, 0.3, 1.0]; md.crewT = true;
     } else if (type === 'tank') {
       two(B, 1.35, 0.5, 0, 0.7, 1.0, 5.2, K); two(B, 1.35, 1.03, 0, 0.78, 0.07, 5.3, P);
       for (let z = -2; z <= 2; z++) two(B, 1.72, 0.45, z * 1.05, 0.05, 0.62, 0.62, GY);
@@ -205,7 +220,7 @@
     if (c && c.bot && att) { c.bot.alert = att; c.bot.alertT = 2.5; }
     if (c === G.player) { if (att) G.onPlayerHurt(att); else { G.shake = Math.max(G.shake || 0, 0.4); A.play('hurt'); } }
     if (att === G.player) { G.onPlayerHit(false); if (!told) G.onDamage(v, amt, false); }   // (the damage number over the vehicle)
-    if (v.hp <= 0 && (att || v.lastAtt) === G.player) TR.More.bump('vehx');
+    if (v.hp <= 0 && (att || v.lastAtt) === G.player) { TR.More.bump('vehx'); if (wid === 'v_flak' && v.T.air) TR.More.bump('flak'); }
     if (v.hp <= 0) explode(v, att || v.lastAtt, wid);
   }
   // what everybody sees and hears when a vehicle blows up
@@ -265,7 +280,7 @@
     if (!v.aimP) v.aimP = [0, 0, 0];
     v.aimP[0] = px; v.aimP[1] = py; v.aimP[2] = pz;
     const dx = px - v.x, dy = py - (v.y + v.T.h), dz = pz - v.z;
-    v.aimYaw = Math.atan2(-dx, -dz); v.aimPit = clamp(Math.atan2(dy, Math.hypot(dx, dz) || 1), -0.3, 0.75);
+    v.aimYaw = Math.atan2(-dx, -dz); v.aimPit = clamp(Math.atan2(dy, Math.hypot(dx, dz) || 1), -0.3, v.T.fixed ? 1.45 : 0.75);
   }
   // The rival a missile would follow: the one closest to the line (ox,oy,oz) -> (dx,dy,dz), in plain sight and not too far.
   function findLock(v, c, ox, oy, oz, dx, dy, dz) {
@@ -313,6 +328,7 @@
   const mz = [0, 0, 0];
   function muzzle(v, kind, dx, dy, dz) {
     if (v.type === 'jeep') { const p = world(v, 0, 2.33, 0.95); mz[0] = p[0] + dx * 1.4; mz[1] = p[1] + dy * 1.4; mz[2] = p[2] + dz * 1.4; }
+    else if (v.type === 'flak') { const p = world(v, 0, 1.6, 0), k = 2.6; mz[0] = p[0] + dx * k; mz[1] = p[1] + dy * k; mz[2] = p[2] + dz * k; }
     else if (v.type === 'tank') { const k = kind === 'cannon' ? 4.4 : 2.2, p = world(v, kind === 'cannon' ? 0 : 0.9, 1.85, -0.1); mz[0] = p[0] + dx * k; mz[1] = p[1] + dy * k; mz[2] = p[2] + dz * k; }
     else if (v.type === 'heli') { const p = kind === 'mg' ? world(v, 0, 0.56, -2.6) : world(v, 1.08 * (v.side = -v.side), 0.95, -1.4); mz[0] = p[0]; mz[1] = p[1]; mz[2] = p[2]; }
     else { const p = kind === 'mg' ? world(v, 0.5, 1.1, -4.4) : world(v, 2.2 * (v.side = -v.side), 0.9, -0.8); mz[0] = p[0]; mz[1] = p[1]; mz[2] = p[2]; }
@@ -369,7 +385,8 @@
     FX.tracer(ox, oy, oz, hx, hy, hz, [1, 0.9, 0.55]);
     if (TR.Net.live) TR.Net.ev(['vf', v.id, slot, n2(ox), n2(oy), n2(oz), n2(hx), n2(hy), n2(hz)]);
     if (victim) { Combat.damage(victim, g.dmg * (head ? 1.5 : 1), c, head, g.wid); FX.burst(hx, hy, hz, TR.TEAM_COL[victim.team], 3, 2.5, 0.09); }
-    else if (hv) { hurt(hv, g.dmg, c, g.wid); FX.burst(hx, hy, hz, [1, 0.85, 0.4], 3, 4, 0.07); }
+    else if (hv) { hurt(hv, g.dmg * (g.air && hv.T.air ? g.air : 1), c, g.wid); FX.burst(hx, hy, hz, [1, 0.85, 0.4], 3, 4, 0.07); }
+    if (g.air) FX.burst(hx, hy, hz, [0.3, 0.3, 0.33], 5, 3.5, 0.3);   // (a dark puff where each shell bursts)
     else if (t < g.range) FX.burst(hx, hy, hz, [0.95, 0.9, 0.7], 2, 2, 0.07);
   }
 
@@ -579,6 +596,10 @@
     flames: { name: 'Flames', price: 12000, css: 'linear-gradient(90deg,#ffe14d,#ff7a1a,#c4161c,#2a0a0a)', e: 0.22, f: (p) => { const t = clamp((p[2] + 2.6) / 5.2, 0, 1); return t < 0.33 ? mixc([1, 0.9, 0.3], [1, 0.5, 0.1], t * 3) : t < 0.66 ? mixc([1, 0.5, 0.1], [0.78, 0.09, 0.1], (t - 0.33) * 3) : mixc([0.78, 0.09, 0.1], [0.16, 0.04, 0.04], (t - 0.66) * 3); } },
     chrome: { name: 'Chrome', price: 14000, css: 'linear-gradient(135deg,#f4f6fa,#8e97a8,#f4f6fa)', e: 0.12, f: (p, i) => (i % 2 ? [0.9, 0.92, 0.95] : [0.72, 0.75, 0.8]) },
     gold: { name: 'Gold', price: 15000, css: 'linear-gradient(135deg,#fff1a8,#ffc21a,#b97a00)', e: 0.2, f: (p, i) => (i % 3 === 1 ? [0.85, 0.6, 0.12] : [1, 0.8, 0.22]) },
+    // (these three come from the battle pass)
+    neon: { name: 'Neon', pass: 10, css: 'linear-gradient(135deg,#0c0c14 40%,#19ffa0 40% 60%,#0c0c14 60%)', e: 0.3, f: (p, i) => (i % 3 === 0 ? [0.1, 1, 0.62] : [0.07, 0.07, 0.11]) },
+    lava: { name: 'Lava', pass: 20, css: 'linear-gradient(135deg,#1a0b08,#ff5a1a,#ffd23f,#1a0b08)', e: 0.3, f: (p, i) => { const k = 0.5 + 0.5 * Math.sin(p[2] * 2.3 + p[0] * 1.7 + i + TR.G.time * 1.5); return k > 0.62 ? mixc([1, 0.35, 0.05], [1, 0.85, 0.3], (k - 0.62) / 0.38) : [0.13, 0.07, 0.06]; } },
+    galaxy: { name: 'Galaxy', pass: 30, css: 'linear-gradient(135deg,#0b0b2a,#5a2bd6,#ff5fd2,#19d3ff)', e: 0.3, f: (p, i) => (i % 5 === 2 ? [1, 1, 1] : mixc([0.1, 0.08, 0.32], hue((0.62 + 0.25 * Math.sin(p[2] * 0.9 + TR.G.time * 0.6)) % 1), 0.6)) },
     rainbow: { name: 'Rainbow', price: 20000, css: 'linear-gradient(90deg,#ff5a4d,#ffd23f,#4be37a,#3d8bff,#b06bff)', e: 0.25, f: (p) => hue((p[2] * 0.13 + TR.G.time * 0.25 + 100) % 1) }
   };
   function parts(mat, list, k, pt) {
@@ -809,7 +830,7 @@
           if (riding >= MAX_BOT_RIDERS || (c.bot.vehCd || 0) > G.time || c.bot.target) continue;
           let best = null, bd = 38;
           for (const v of list) {
-            if (!v.alive || v.driver || list.length && G.chars.some((e) => e !== c && e.bot && e.bot.veh === v)) continue;
+            if (!v.alive || v.driver || v.T.fixed || list.length && G.chars.some((e) => e !== c && e.bot && e.bot.veh === v)) continue;
             const d = Math.hypot(v.x - c.x, v.z - c.z);
             if (d < bd) { bd = d; best = v; }
           }
@@ -869,9 +890,9 @@
         if (wreck) continue;
         const c = v.driver;
         if (c && md.crew && !pit) {
-          const tc = TR.colOf ? TR.colOf(c) : TR.TEAM_COL[c.team], q = md.crew;
-          boxAt(base, q[0], q[1] + 0.36, q[2], 0.5, 0.62, 0.3, tc); boxAt(base, q[0], q[1] + 0.86, q[2] - 0.02, 0.32, 0.32, 0.32, SKIN);
-          boxAt(base, q[0] - 0.2, q[1] + 0.42, q[2] - 0.34, 0.12, 0.12, 0.5, tc); boxAt(base, q[0] + 0.2, q[1] + 0.42, q[2] - 0.34, 0.12, 0.12, 0.5, tc);
+          const tc = TR.colOf ? TR.colOf(c) : TR.TEAM_COL[c.team], q = md.crew, cm = md.crewT ? g1 : base;
+          boxAt(cm, q[0], q[1] + 0.36, q[2], 0.5, 0.62, 0.3, tc); boxAt(cm, q[0], q[1] + 0.86, q[2] - 0.02, 0.32, 0.32, 0.32, SKIN);
+          boxAt(cm, q[0] - 0.2, q[1] + 0.42, q[2] - 0.34, 0.12, 0.12, 0.5, tc); boxAt(cm, q[0] + 0.2, q[1] + 0.42, q[2] - 0.34, 0.12, 0.12, 0.5, tc);
         }
         if (md.flame && c) {
           const len = 0.5 + clamp((v.spd - 10) / 54, 0, 1) * 1.8 + Math.random() * 0.25;
@@ -909,7 +930,7 @@
       const tipTxt = near ? (touch ? 'Tap DRIVE' : key) + '|' + near.T.name + '|' + near.T.tip : '';
       if (tipTxt !== this.tipTxt) {
         this.tipTxt = tipTxt; tip.classList.toggle('hidden', !near);
-        if (near) tip.innerHTML = '<kbd>' + (touch ? 'DRIVE' : key) + '</kbd> ' + (near.T.air ? 'Fly the ' : 'Drive the ') + near.T.name + '<span>' + near.T.tip + '</span>';
+        if (near) tip.innerHTML = '<kbd>' + (touch ? 'DRIVE' : key) + '</kbd> ' + (near.T.fixed ? 'Use the ' : near.T.air ? 'Fly the ' : 'Drive the ') + near.T.name + '<span>' + near.T.tip + '</span>';
       }
       document.body.classList.toggle('vehOn', !!(near || v));
       $('hud').classList.toggle('driving', !!v); $('hud').classList.toggle('flying', !!(v && v.T.bomb));
@@ -934,9 +955,9 @@
       const T = v.T, hp = Math.max(0, Math.ceil(v.hp)), f = clamp(v.hp / T.hp, 0, 1);
       const kE = G.K ? G.K('aim') : 'E', kR = G.K ? G.K('reload') : 'R', kC = G.K ? G.K('slide') : 'C';
       const g1n = T.gun ? 'Click ' + GUNS[T.gun].name : '', g2n = T.bomb ? kE + ' drop bombs \u00b7 ' + kR + ' missile' : T.gun2 ? kE + ' ' + GUNS[T.gun2].name : '';
-      const move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.bomb ? ' \u00b7 BOMB drop bombs \u00b7 MISSILE missile' : T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 VIEW cockpit \u00b7 EXIT get out'
-        : (T.jet ? 'W faster \u00b7 S slower \u00b7 Mouse steers \u00b7 it lifts off by itself' : T.air ? 'WASD fly \u00b7 Space up \u00b7 Shift down \u00b7 Mouse turns' : 'WASD drive \u00b7 Mouse aims') + (g1n ? ' \u00b7 ' + g1n : '') + (g2n ? ' \u00b7 ' + g2n : '') + ' \u00b7 ' + kC + ' cockpit view \u00b7 ' + key + ' get out';
-      const info = (T.jet ? Math.round(v.spd * 9) + ' km/h \u00b7 ' + Math.round(v.y) + ' m up' : T.air ? Math.round(v.y) + ' m up' : Math.round(Math.abs(v.spd) * 3.6) + ' km/h')
+      const move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : T.fixed ? 'Look to aim' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.bomb ? ' \u00b7 BOMB drop bombs \u00b7 MISSILE missile' : T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 VIEW cockpit \u00b7 EXIT get out'
+        : (T.jet ? 'W faster \u00b7 S slower \u00b7 Mouse steers \u00b7 it lifts off by itself' : T.air ? 'WASD fly \u00b7 Space up \u00b7 Shift down \u00b7 Mouse turns' : T.fixed ? 'Mouse aims \u00b7 it does not move' : 'WASD drive \u00b7 Mouse aims') + (g1n ? ' \u00b7 ' + g1n : '') + (g2n ? ' \u00b7 ' + g2n : '') + ' \u00b7 ' + kC + ' cockpit view \u00b7 ' + key + ' get out';
+      const info = (T.jet ? Math.round(v.spd * 9) + ' km/h \u00b7 ' + Math.round(v.y) + ' m up' : T.air ? Math.round(v.y) + ' m up' : T.fixed ? 'Double damage to anything that flies' : Math.round(Math.abs(v.spd) * 3.6) + ' km/h')
         + (v.lock && v.lock.alive ? ' \u00b7 MISSILE LOCKED ON' : T.bomb && v.y < BOMB_MIN_Y ? ' \u00b7 take off to drop bombs' : '');
       const ammo = T.bomb ? 'BOMBS ' + Math.floor(v.bombs) + '/' + T.bombMax + ' \u00b7 MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '';
       const txt = T.name + '|' + hp + '|' + info + '|' + move + '|' + ammo;

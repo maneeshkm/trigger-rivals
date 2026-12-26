@@ -68,6 +68,7 @@
     const s = S(), before = levelOf(s.xp).lv;
     s.xp = (s.xp || 0) + n; dirty = true;
     if (TR.G) TR.G.xpEarned = (TR.G.xpEarned || 0) + n;
+    TR.More.passXp(n);   // (the battle pass fills up with the same XP)
     const after = levelOf(s.xp).lv;
     for (let lv = before + 1; lv <= after; lv++) {
       const gift = 2000 + lv * 500, rk = rankOf(lv), up = rankOf(lv - 1).name !== rk.name;
