@@ -451,6 +451,139 @@
   TR.GUNS.axe_magma = skinOf('axe', reskin(TR.GUNS.axe.boxes, (c, i) => (i === 0 ? [0.2, 0.16, 0.14] : i === 2 || i === 5 ? STN : i === 3 ? [HOT, 0.7] : i === 4 ? [YEL, 1] : c)).concat(
     both([[0.011, 0.04, -0.33, 0.002, 0.11, 0.016, HOT, 1], [0.011, 0.02, -0.33, 0.002, 0.016, 0.08, HOT, 1], [0.011, 0.07, -0.31, 0.002, 0.014, 0.05, YEL, 1], [0.014, -0.05, -0.33, 0.002, 0.03, 0.014, HOT, 1]]),
     [[0, -0.02, -0.2, 0.034, 0.034, 0.03, HOT, 0.6]]));
+  // ---- lots more skins. mk() recolours a weapon by colour (pal) or by part number (idx) and adds new parts.
+  // The first "move" new parts travel with the magazine, pump or drum when the weapon reloads. ----
+  const PAL = (...a) => { const m = new Map(); for (let i = 0; i < a.length; i += 2) m.set(a[i], a[i + 1]); return m; };
+  const mk = (wep, pal, idx, extra, move) => {
+    const base = TR.GUNS[wep], g = skinOf(wep, reskin(base.boxes, (c, i) => (idx && idx[i]) || (pal && pal.get(c)) || c).concat(extra || []));
+    if (move && base.rl) g.rl = Object.assign({}, base.rl, { i: base.rl.i.concat(Array.from({ length: move }, (_, k) => base.boxes.length + k)) });
+    return g;
+  };
+  const rings = (zs, y, w, h, len, col, glow) => zs.map((z) => [0, y, z, w, h, len, col, glow]);                                   // bands around a part
+  const sideDots = (x, pts, s, col, glow) => both(pts.map((p) => [x, p[0], p[1], 0.004, s, s, col, glow]));                          // flat spots on both sides
+  const sideStar = (x, y, z, s, col, glow) => both([[x, y, z, 0.004, s, s * 0.32, col, glow], [x, y, z, 0.004, s * 0.32, s, col, glow], [x, y, z, 0.004, s * 0.6, s * 0.6, col, glow]]);
+  const PINK = [1, 0.55, 0.78], PURP = [0.5, 0.25, 0.8], DPUR = [0.2, 0.1, 0.36], LIME = [0.55, 0.95, 0.25], GRN = [0.25, 0.7, 0.3], DGRN = [0.1, 0.4, 0.18], ORG = [1, 0.55, 0.12], SAND = [0.82, 0.7, 0.48],
+    BRN = [0.42, 0.26, 0.14], BONE = [0.92, 0.89, 0.8], NAVY = [0.1, 0.14, 0.32], SKY = [0.45, 0.75, 1], BRASS = [0.78, 0.6, 0.25], COPPER = [0.75, 0.42, 0.22], LILAC = [0.8, 0.6, 1], SHARK = [0.35, 0.5, 0.62],
+    SHARKD = [0.28, 0.4, 0.52], NIGHT = [0.12, 0.08, 0.26], MINT = [0.3, 0.85, 0.4], CARD = [0.95, 0.8, 0.3], CAC = [0.25, 0.6, 0.3], CRUST = [0.82, 0.58, 0.28], FUR = [0.5, 0.32, 0.18], GEM = [0.6, 0.95, 1], AQUA = [0.4, 0.85, 1];
+  // --- primaries ---
+  TR.GUNS.rifle_arctic = mk('rifle', PAL(OL, WHT, OD, [0.75, 0.85, 0.95], TN, ICB), { 7: [0.8, 0.86, 0.94], 12: SV }, both([
+    [0.037, 0.02, 0.3, 0.004, 0.05, 0.1, ICB], [0.037, -0.02, 0.1, 0.004, 0.04, 0.12, [0.7, 0.8, 0.92]], [0.031, 0.01, -0.2, 0.004, 0.04, 0.1, ICB]]).concat([[0, 0.015, -0.637, 0.044, 0.044, 0.012, ORG]]));
+  TR.GUNS.rifle_soaker = mk('rifle', null, { 0: MINT, 1: MINT, 2: ORG, 3: [SKY, 0.3], 4: ORG, 5: ORG, 6: ORG, 7: YEL, 8: ORG, 9: CRED, 10: ORG, 11: YEL, 12: [SKY, 0.4], 13: YEL, 14: YEL, 15: WHT },
+    [[0, 0.155, -0.02, 0.03, 0.022, 0.03, ORG], [0, 0.125, -0.3, 0.03, 0.03, 0.02, WHT]]);
+  TR.GUNS.shotgun_pumpkin = mk('shotgun', null, { 0: ORG, 1: DGRN, 2: [0.25, 0.5, 0.2], 3: ORG, 4: [0.75, 0.35, 0.05], 5: [0.75, 0.35, 0.05], 6: [0.75, 0.35, 0.05], 7: DGRN, 9: BRN, 10: BRN, 11: BRN },
+    both([[0.034, 0.02, -0.1, 0.004, 0.022, 0.03, YEL, 1], [0.034, 0.02, 0.0, 0.004, 0.022, 0.03, YEL, 1], [0.034, -0.022, -0.05, 0.004, 0.016, 0.12, YEL, 1], [0.034, -0.008, -0.085, 0.004, 0.014, 0.02, YEL, 1], [0.034, -0.008, -0.015, 0.004, 0.014, 0.02, YEL, 1]]).concat(
+      [[0, 0.065, -0.02, 0.025, 0.04, 0.03, DGRN], [0, 0.085, -0.005, 0.02, 0.012, 0.05, GRN]]));
+  TR.GUNS.shotgun_shark = mk('shotgun', null, { 0: SHARK, 1: SHARK, 2: WHT, 3: SHARKD, 4: NAVY, 5: NAVY, 6: NAVY, 7: SHARK, 9: SHARKD, 10: SHARKD, 11: SHARKD },
+    [[0, 0.08, -0.3, 0.012, 0.06, 0.1, SHARK], [0, 0.12, -0.27, 0.012, 0.03, 0.05, SHARK], [0, 0.004, -0.722, 0.03, 0.04, 0.008, CRED], [0, -0.11, 0.36, 0.012, 0.1, 0.05, SHARK]].concat(
+      both([[0.022, 0.036, -0.62, 0.004, 0.02, 0.02, BK], [0.016, -0.03, -0.722, 0.012, 0.022, 0.012, WHT], [0.016, 0.04, -0.722, 0.012, 0.022, 0.012, WHT]])));
+  TR.GUNS.sniper_royal = mk('sniper', PAL(GM, WHT, GY, GOLD), { 5: [0.8, 0.82, 0.88], 6: GOLD, 7: WHT, 8: GOLD, 9: GOLD, 14: GOLDD, 15: [0.45, 0.14, 0.55], 18: [0.45, 0.14, 0.55] },
+    both([[0.036, 0.0, -0.08, 0.004, 0.012, 0.4, GOLD, 0.3], [0.03, -0.005, 0.27, 0.004, 0.012, 0.2, GOLD, 0.3]]).concat([[0, 0.19, -0.07, 0.02, 0.022, 0.02, CRED, 0.8]]));
+  TR.GUNS.sniper_cotton = mk('sniper', PAL(GM, PINK, GY, SKY), { 5: WHT, 6: PINK, 7: SKY, 8: PINK, 9: PINK, 14: SKY, 15: WHT, 18: WHT, 19: WHT, 20: WHT, 21: WHT, 22: WHT },
+    both([[0.036, 0.0, -0.2, 0.004, 0.1, 0.03, SKY], [0.036, 0.0, -0.05, 0.004, 0.1, 0.03, WHT], [0.036, 0, 0.08, 0.004, 0.1, 0.03, SKY]]));
+  TR.GUNS.smg_ladybug = mk('smg', null, { 0: CRED },
+    sideDots(0.034, [[0.02, -0.17], [-0.015, -0.09], [0.02, -0.01], [-0.015, 0.06]], 0.028, BK).concat(both([[0.015, 0.07, -0.21, 0.008, 0.05, 0.008, BK]]), [[0, 0.046, -0.06, 0.008, 0.004, 0.34, BK]]));
+  TR.GUNS.smg_circuit = mk('smg', null, { 0: [0.05, 0.25, 0.15], 2: [0.1, 0.35, 0.2] },
+    both([[0.034, 0.02, -0.06, 0.004, 0.008, 0.28, LIME, 1], [0.034, -0.015, -0.1, 0.004, 0.008, 0.16, LIME, 1], [0.034, 0.002, -0.185, 0.004, 0.044, 0.008, LIME, 1], [0.034, -0.02, 0.05, 0.004, 0.02, 0.02, GOLD, 0.6], [0.034, 0.02, 0.09, 0.004, 0.02, 0.02, GOLD, 0.6]]).concat(
+      [[0, 0.01, -0.385, 0.026, 0.026, 0.01, LIME, 1]]));
+  TR.GUNS.burst_thunder = mk('burst', null, { 0: NAVY, 1: [0.06, 0.08, 0.2], 3: YEL, 5: NAVY, 8: [YEL, 1] },
+    both([[0.027, 0.01, 0.2, 0.004, 0.012, 0.06, YEL, 1], [0.027, -0.01, 0.23, 0.004, 0.03, 0.012, YEL, 1], [0.027, -0.03, 0.26, 0.004, 0.012, 0.06, YEL, 1]]).concat([[0, 0.01, -0.635, 0.03, 0.03, 0.012, YEL, 1]]));
+  TR.GUNS.lmg_melon = mk('lmg', null, { 0: GRN, 2: DGRN, 3: [0.95, 0.25, 0.3], 4: BK, 7: DGRN },
+    [[0, -0.056, -0.1, 0.126, 0.02, 0.146, [0.85, 0.95, 0.8]]].concat(both([[0.062, -0.12, -0.13, 0.004, 0.022, 0.012, BK], [0.062, -0.15, -0.08, 0.004, 0.022, 0.012, BK]]), rings([-0.2, -0.08, 0.04, 0.16], 0, 0.084, 0.124, 0.03, DGRN)), 5);
+  TR.GUNS.rpg_carrot = mk('rpg', null, { 0: ORG, 1: [0.9, 0.42, 0.06], 2: GRN, 3: [0.9, 0.42, 0.06], 4: ORG, 5: ORG, 6: [0.9, 0.42, 0.06], 7: GRN, 8: GRN },
+    [[0, 0.07, 0.4, 0.03, 0.12, 0.03, GRN], [0.035, 0.05, 0.41, 0.025, 0.09, 0.025, LIME], [-0.035, 0.055, 0.4, 0.025, 0.1, 0.025, DGRN]].concat(rings([-0.42, -0.3, -0.12], 0.02, 0.074, 0.074, 0.012, [0.8, 0.36, 0.04])));
+  TR.GUNS.launcher_gumball = mk('launcher', null, { 0: CRED, 1: GOLD, 2: [[0.85, 0.95, 1], 0.2], 3: CRED, 4: CRED, 5: WHT, 7: WHT },
+    both([[0.077, 0.037, -0.08, 0.004, 0.03, 0.03, YEL], [0.077, 0.037, -0.01, 0.004, 0.03, 0.03, BLU], [0.077, -0.052, -0.07, 0.004, 0.03, 0.03, LIME], [0.077, -0.052, 0.0, 0.004, 0.03, 0.03, PINK]]).concat([[0, 0.055, 0.1, 0.04, 0.012, 0.05, GOLD]]), 8);
+  TR.GUNS.heavyrifle_pirate = mk('heavyrifle', null, { 0: [0.2, 0.14, 0.1], 1: [0.35, 0.2, 0.1], 3: GOLD, 5: GOLDD, 6: GOLDD, 8: [0.35, 0.2, 0.1], 9: GOLD },
+    rings([-0.32, -0.48], 0.005, 0.056, 0.069, 0.016, GOLD).concat(rings([0.2], -0.01, 0.054, 0.084, 0.03, CRED),
+      both([[0.0335, 0.012, -0.08, 0.004, 0.04, 0.045, BONE], [0.0335, -0.016, -0.08, 0.004, 0.02, 0.028, BONE], [0.0355, 0.016, -0.092, 0.002, 0.012, 0.012, BK], [0.0355, 0.016, -0.068, 0.002, 0.012, 0.012, BK]])));
+  TR.GUNS.carbine_hazard = mk('carbine', null, { 0: YEL, 1: BK, 3: YEL, 9: BK },
+    rings([-0.2, -0.11, -0.02, 0.07], 0, 0.065, 0.092, 0.03, BK).concat(rings([-0.29, -0.36], 0, 0.059, 0.069, 0.025, YEL), [[0, 0.112, -0.1, 0.02, 0.016, 0.03, ORG, 1]]));
+  TR.GUNS.minigun_rainbow = mk('minigun', null, { 0: CRED, 1: YEL, 2: MINT, 3: SKY, 4: WHT, 5: WHT, 6: WHT, 7: PURP, 11: PINK, 12: [YEL, 0.4], 14: WHT }, sideStar(0.062, 0.0, -0.02, 0.07, WHT, 0.4));
+  TR.GUNS.dbarrel_bones = mk('dbarrel', null, { 0: BONE, 1: BONE, 2: [0.7, 0.66, 0.58], 3: [0.25, 0.22, 0.2], 4: [0.3, 0.25, 0.22], 5: [0.2, 0.18, 0.17], 6: [0.2, 0.18, 0.17], 7: [0.2, 0.18, 0.17] },
+    both([[0.022, 0.02, -0.69, 0.05, 0.05, 0.03, BONE], [0.022, 0.02, -0.5, 0.046, 0.046, 0.025, BONE], [0.022, 0.02, -0.12, 0.05, 0.05, 0.03, BONE]]));
+  TR.GUNS.autoshot_slime = mk('autoshot', null, { 0: [0.12, 0.14, 0.12], 2: [LIME, 0.5], 4: [[0.45, 1, 0.3], 0.6], 5: [0.2, 0.5, 0.15], 9: [LIME, 1] },
+    both([[0.037, 0.03, -0.12, 0.004, 0.05, 0.03, LIME, 0.6], [0.037, 0.02, -0.02, 0.004, 0.07, 0.03, LIME, 0.6], [0.037, 0.035, 0.07, 0.004, 0.04, 0.03, LIME, 0.6]]).concat(
+      [[0, 0.057, -0.04, 0.072, 0.006, 0.3, LIME, 0.6], [0, 0.0, -0.75, 0.02, 0.03, 0.02, LIME, 0.8]]));
+  TR.GUNS.dmr_blossom = mk('dmr', PAL(TN, [0.3, 0.18, 0.14]), { 4: [1, 0.75, 0.85], 5: WHT, 6: WHT, 10: PINK, 13: PINK },
+    sideDots(0.034, [[0.02, -0.2], [-0.02, -0.1], [0.015, 0.0], [-0.01, 0.1]], 0.022, PINK, 0.3).concat(sideDots(0.027, [[0.0, 0.22], [-0.02, 0.32]], 0.022, PINK, 0.3),
+      sideDots(0.036, [[0.02, -0.2], [-0.02, -0.1], [0.015, 0.0], [-0.01, 0.1]], 0.008, WHT, 0.6), [[0, 0.015, -0.905, 0.05, 0.05, 0.012, PINK, 0.4]]));
+  TR.GUNS.heavysniper_space = mk('heavysniper', null, { 0: DPUR, 1: NIGHT, 3: [VI, 0.6], 4: NIGHT, 5: [VI, 0.5], 10: [VI, 0.4], 12: DPUR },
+    sideDots(0.042, [[0.03, -0.25], [-0.02, -0.18], [0.01, -0.05], [0.035, 0.05], [-0.03, 0.1]], 0.012, WHT, 1).concat(sideDots(0.032, [[0.01, 0.22], [-0.02, 0.33], [0.025, 0.38]], 0.012, WHT, 1),
+      [[0, 0.135, -0.08, 0.1, 0.008, 0.05, GOLD, 0.6], [0, 0.02, -0.86, 0.04, 0.008, 0.5, VI, 0.8]]));
+  TR.GUNS.crossbow_heart = mk('crossbow', null, { 0: WHT, 1: PINK, 2: PINK, 3: CRED, 4: CRED, 5: [GOLD, 0.5], 6: [GOLD, 0.4], 7: CRED, 8: PINK, 9: WHT, 10: GOLD },
+    [[-0.016, 0.04, -0.565, 0.026, 0.03, 0.03, CRED], [0.016, 0.04, -0.565, 0.026, 0.03, 0.03, CRED], [0, 0.04, -0.612, 0.014, 0.03, 0.02, CRED]].concat(
+      both([[0.027, -0.02, 0.33, 0.004, 0.03, 0.03, CRED], [0.055, 0.02, 0.12, 0.06, 0.006, 0.08, WHT, 0.3]])), 3);
+  TR.GUNS.laser_prism = mk('laser', null, { 0: WHT, 2: [[1, 0.3, 0.6], 0.9], 4: [WHT, 1], 5: [LILAC, 0.7], 6: [WHT, 0.2], 8: WHT },
+    both([CRED, ORG, YEL, LIME, SKY, PURP].map((c, k) => [0.039, 0.035 - k * 0.014, -0.1, 0.004, 0.012, 0.36, c, 0.8])));
+  TR.GUNS.minirockets_crayon = mk('minirockets', null, { 0: CRED, 1: YEL, 2: MINT, 3: BLU, 4: [CRED, 0.3], 5: [YEL, 0.3], 6: [MINT, 0.3], 7: [BLU, 0.3], 8: CARD, 10: CARD },
+    [[0, 0.01, -0.02, 0.166, 0.166, 0.12, CARD], [0, 0.01, -0.02, 0.169, 0.05, 0.124, GRN]]);
+  TR.GUNS.tommy_pinstripe = mk('tommy', PAL(WD, [0.13, 0.14, 0.22]), { 0: [0.1, 0.1, 0.14], 2: GOLD, 3: GOLD, 4: GOLD, 5: GOLD, 6: GOLD, 7: GOLDD },
+    both([[0.027, 0.01, 0.3, 0.003, 0.004, 0.24, WHT], [0.027, -0.02, 0.3, 0.003, 0.004, 0.24, WHT], [0.027, -0.05, 0.3, 0.003, 0.004, 0.24, WHT], [0.034, 0.02, -0.06, 0.003, 0.004, 0.34, WHT], [0.034, -0.02, -0.06, 0.003, 0.004, 0.34, WHT]]).concat(
+      [[0, 0.052, 0.08, 0.022, 0.016, 0.022, CRED]]));
+  TR.GUNS.scout_desert = mk('scout', PAL(OL, SAND), { 4: [0.5, 0.4, 0.25], 10: BRN, 12: BRN, 13: BRN },
+    both([[0.03, 0.0, -0.18, 0.004, 0.08, 0.03, BRN], [0.03, 0, -0.06, 0.004, 0.08, 0.03, BRN], [0.03, 0, 0.06, 0.004, 0.08, 0.03, BRN], [0.025, 0.012, -0.36, 0.004, 0.05, 0.03, BRN], [0.014, 0.135, 0.05, 0.014, 0.03, 0.02, ORG]]));
+  TR.GUNS.flamer_sauce = mk('flamer', null, { 0: [0.2, 0.2, 0.22], 2: CRED, 3: [HOT, 1], 4: CRED, 5: WHT, 6: GRN },
+    both([[0.06, -0.13, -0.11, 0.004, 0.02, 0.06, CRED], [0.06, -0.125, -0.07, 0.004, 0.012, 0.02, GRN]]).concat(both([[0.032, -0.02, -0.26, 0.004, 0.03, 0.05, HOT, 0.8], [0.032, -0.01, -0.21, 0.004, 0.05, 0.03, YEL, 0.8]])), 4);
+  TR.GUNS.railgun_solar = mk('railgun', null, { 0: WHT, 1: GOLD, 2: GOLD, 3: [HOT, 1], 4: SV, 5: SV, 6: SV, 7: [YEL, 0.8], 11: WHT },
+    sideStar(0.0395, 0, -0.05, 0.07, HOT, 0.8).concat([[0, 0.01, -0.94, 0.04, 0.05, 0.012, YEL, 1]]));
+  TR.GUNS.bouncer_beach = mk('bouncer', null, { 0: WHT, 1: [CRED, 0.2], 2: [BLU, 0.2], 3: YEL, 4: WHT, 5: CRED },
+    [[0, 0.02, -0.2, 0.114, 0.114, 0.06, YEL], [0, 0.02, -0.4, 0.114, 0.114, 0.06, MINT], [0, 0.02, -0.48, 0.114, 0.114, 0.05, ORG]]);
+  TR.GUNS.plasma_jelly = mk('plasma', null, { 0: [0.45, 0.2, 0.6], 1: [[1, 0.5, 0.8], 0.5], 2: [[1, 0.6, 0.9], 1], 3: PURP, 4: [[0.6, 0.8, 1], 0.8], 6: PURP },
+    [[-0.03, -0.1, -0.34, 0.012, 0.1, 0.012, PINK, 0.6], [0.03, -0.09, -0.3, 0.012, 0.08, 0.012, PINK, 0.6], [0, -0.11, -0.39, 0.012, 0.12, 0.012, LILAC, 0.6], [0.03, -0.085, -0.4, 0.012, 0.07, 0.012, PINK, 0.6]].concat(
+      both([[0.051, 0.012, -0.36, 0.004, 0.022, 0.022, BK]])));
+  TR.GUNS.bow_sun = mk('bow', null, { 0: GOLDD, 1: GOLD, 2: GOLD, 3: GOLD, 4: GOLD, 5: GOLD, 6: GOLD, 7: [HOT, 1], 8: [HOT, 1], 9: [YEL, 1], 10: WHT, 11: [HOT, 1], 12: CRED },
+    [[0, 0, -0.032, 0.05, 0.07, 0.012, YEL, 1], [0, 0.058, -0.032, 0.014, 0.03, 0.012, HOT, 1], [0, -0.058, -0.032, 0.014, 0.03, 0.012, HOT, 1], [0, 0.19, 0.0, 0.034, 0.02, 0.044, CRED, 0.5], [0, -0.19, 0.0, 0.034, 0.02, 0.044, CRED, 0.5]]);
+  TR.GUNS.bow_vine = mk('bow', null, { 0: BRN, 1: GRN, 2: GRN, 3: GRN, 4: GRN, 5: GRN, 6: GRN, 7: [PINK, 0.5], 8: [PINK, 0.5], 9: [0.8, 0.9, 0.6], 10: BRN, 11: LIME, 12: PINK },
+    [[0.025, 0.16, 0.01, 0.03, 0.02, 0.03, LIME], [-0.025, 0.27, 0.06, 0.03, 0.02, 0.03, LIME], [0.025, -0.16, 0.01, 0.03, 0.02, 0.03, LIME], [-0.025, -0.27, 0.06, 0.03, 0.02, 0.03, LIME], [0, 0.415, 0.14, 0.05, 0.02, 0.05, WHT], [0, -0.415, 0.14, 0.05, 0.02, 0.05, WHT]]);
+  // --- secondaries ---
+  TR.GUNS.pistol_water = mk('pistol', null, { 0: [[0.3, 0.8, 1], 0.3], 1: WHT, 2: WHT, 3: ORG, 4: MINT, 5: YEL, 6: ORG, 7: ORG, 8: ORG, 9: ORG, 10: CRED, 11: ORG, 12: ORG },
+    [[0, 0.057, -0.08, 0.02, 0.018, 0.03, ORG], [0, 0.02, -0.262, 0.02, 0.02, 0.03, ORG]].concat(both([[0.024, 0.028, -0.16, 0.003, 0.012, 0.012, WHT, 0.6], [0.024, 0.012, -0.07, 0.003, 0.01, 0.01, WHT, 0.6]])));
+  TR.GUNS.pistol_midnight = mk('pistol', null, { 0: DPUR, 3: NIGHT, 4: DPUR, 5: [0.3, 0.2, 0.55], 10: [YEL, 1] },
+    sideDots(0.024, [[0.035, -0.2], [0.012, -0.13], [0.035, -0.05], [0.012, 0.03]], 0.01, YEL, 1).concat(both([[0.027, -0.11, 0.035, 0.004, 0.04, 0.03, YEL, 0.8]])));
+  TR.GUNS.revolver_cactus = mk('revolver', null, { 0: CAC, 1: [0.18, 0.45, 0.22], 2: CAC, 3: [0.75, 0.45, 0.25], 4: DGRN, 5: [PINK, 0.6] },
+    sideDots(0.02, [[0.032, -0.28], [0.01, -0.2], [0.032, -0.12]], 0.008, WHT).concat([[0, 0.062, -0.3, 0.03, 0.02, 0.03, PINK, 0.5], [0, 0.075, -0.16, 0.022, 0.06, 0.022, CAC], [0, 0.11, -0.16, 0.014, 0.014, 0.014, PINK, 0.5]]));
+  TR.GUNS.uzi_robot = mk('uzi', null, { 0: SV, 2: [0.5, 0.52, 0.58], 3: [0.3, 0.32, 0.36], 4: [CRED, 1] },
+    both([[0.032, 0.015, -0.12, 0.004, 0.025, 0.025, CY, 1], [0.032, 0.015, -0.04, 0.004, 0.025, 0.025, CY, 1], [0.032, -0.022, -0.08, 0.004, 0.01, 0.1, BK], [0.032, 0.03, 0.04, 0.004, 0.012, 0.012, GOLD], [0.032, -0.03, 0.04, 0.004, 0.012, 0.012, GOLD]]).concat(
+      [[0, 0.09, 0.03, 0.008, 0.05, 0.008, GM], [0, 0.122, 0.03, 0.02, 0.02, 0.02, CRED, 1]]));
+  TR.GUNS.handcannon_royal = mk('handcannon', null, { 0: [0.42, 0.16, 0.62], 1: GOLD, 2: [0.15, 0.08, 0.22], 3: GOLDD, 4: GOLDD, 7: GOLD, 8: GOLD },
+    rings([-0.05, -0.25], 0.02, 0.058, 0.073, 0.016, GOLD).concat([[0, 0.063, -0.12, 0.03, 0.012, 0.06, GOLD], [0, 0.076, -0.145, 0.01, 0.016, 0.01, GOLD], [0, 0.078, -0.12, 0.01, 0.02, 0.01, GOLD], [0, 0.076, -0.095, 0.01, 0.016, 0.01, GOLD]],
+      both([[0.029, 0.02, -0.15, 0.004, 0.024, 0.024, CRED, 0.8]])));
+  TR.GUNS.dualies_fireice = mk('dualies', null, { 0: CRED, 1: [HOT, 0.6], 2: [HOT, 0.6], 3: [0.5, 0.1, 0.08], 5: [HOT, 0.4], 10: [YEL, 1], 13: [0.3, 0.6, 1], 14: [WHT, 0.6], 15: [WHT, 0.6], 16: ICD, 18: [ICB, 0.4], 23: [CY, 1] },
+    [[0, 0.062, -0.1, 0.01, 0.03, 0.06, HOT, 0.9], [0, 0.07, -0.14, 0.01, 0.045, 0.03, YEL, 0.9], [-0.42, 0.062, -0.1, 0.01, 0.03, 0.06, WHT, 0.7], [-0.42, 0.07, -0.14, 0.01, 0.045, 0.03, ICB, 0.7]]);
+  TR.GUNS.flare_party = mk('flare', null, { 0: [0.55, 0.3, 0.9], 1: GOLD, 2: [0.3, 0.15, 0.5], 3: PINK },
+    sideDots(0.037, [[0.04, -0.18], [0.0, -0.06]], 0.014, YEL, 0.5).concat(sideDots(0.037, [[0.005, -0.14], [0.04, -0.02]], 0.014, CY, 0.5), [[0, 0.02, -0.262, 0.05, 0.05, 0.012, WHT, 0.4]]), 8);
+  TR.GUNS.sawedoff_steam = mk('sawedoff', PAL(WD, [0.3, 0.2, 0.12]), { 0: COPPER, 1: COPPER, 2: BRASS },
+    both([[0.02, 0.02, -0.33, 0.042, 0.042, 0.02, BRASS], [0.02, 0.02, -0.14, 0.042, 0.042, 0.02, BRASS]]).concat(
+      [[0, 0.055, -0.2, 0.04, 0.03, 0.04, BRASS], [0, 0.072, -0.2, 0.03, 0.004, 0.03, WHT, 0.3], [0, 0.075, -0.2, 0.004, 0.004, 0.024, CRED], [0.046, 0.0, -0.15, 0.012, 0.012, 0.2, COPPER]]));
+  TR.GUNS.zapper_alien = mk('zapper', null, { 0: MINT, 1: PURP, 2: [LILAC, 1], 3: [LILAC, 0.7], 4: [0.25, 0.1, 0.4], 5: [LILAC, 0.6], 7: PURP },
+    both([[0.027, 0.035, -0.15, 0.004, 0.022, 0.04, BK], [0.014, 0.105, -0.02, 0.006, 0.05, 0.006, MINT], [0.014, 0.135, -0.02, 0.016, 0.016, 0.016, LILAC, 1]]));
+  const SHARD = (x, y) => [[x, y + 0.035, -0.1, 0.012, 0.03, 0.08, [0.9, 0.7, 1], 0.9], [x, y - 0.032, -0.14, 0.012, 0.025, 0.06, [0.9, 0.7, 1], 0.9]];
+  TR.GUNS.daggers_crystal = skinOf('daggers', reskin(TR.GUNS.daggers.boxes, (c, i) => (i % 5 === 0 ? DPUR : i % 5 === 2 || i % 5 === 3 ? [[0.75, 0.5, 1], 0.9] : [VI, 0.5])).concat(SHARD(0, -0.01), SHARD(-0.2, -0.03)));
+  // --- melee and the war horn ---
+  const RBF = (x) => [[x, -0.02, -0.203, 0.104, 0.03, 0.012, CY, 1], [x, -0.02, -0.075, 0.115, 0.115, 0.02, GM], [x, 0.032, -0.14, 0.06, 0.006, 0.06, CY, 0.8]];
+  TR.GUNS.fists_robot = skinOf('fists', reskin(TR.GUNS.fists.boxes, (c, i) => (i === 0 || i === 2 ? SV : GM)).concat(RBF(0), RBF(-0.46)));
+  const PAW = (x) => [[x, -0.02, -0.15, 0.13, 0.12, 0.14, FUR], [x - 0.04, 0.0, -0.235, 0.02, 0.025, 0.04, BONE], [x, 0.0, -0.235, 0.02, 0.025, 0.04, BONE], [x + 0.04, 0.0, -0.235, 0.02, 0.025, 0.04, BONE], [x, 0.042, -0.14, 0.06, 0.006, 0.05, [0.95, 0.6, 0.65]]];
+  TR.GUNS.fists_bear = skinOf('fists', reskin(TR.GUNS.fists.boxes, () => FUR).concat(PAW(0), PAW(-0.46)));
+  TR.GUNS.balisong_rainbow = skinOf('balisong', reskin(TR.GUNS.balisong.boxes, (c, i) => (i >= 1 && i <= 6 ? [[CRED, ORG, YEL, LIME, SKY, PURP][i - 1], 0.5] : i >= 7 && i <= 11 ? [WHT, 0.8]
+    : i === 14 || i === 15 ? [0.12, 0.1, 0.2] : i >= 17 && i <= 24 ? [[CRED, YEL, LIME, SKY][(i - 17) % 4], 0.8] : i >= 25 ? GOLD : c)));
+  TR.GUNS.bat_glow = mk('bat', null, { 0: WHT, 1: [LIME, 1], 2: [LIME, 1], 3: [0.1, 0.1, 0.12], 4: WHT }, [[0, -0.02, -0.5, 0.04, 0.04, 0.02, WHT]]);
+  TR.GUNS.bat_bread = mk('bat', null, { 0: CRUST, 1: CRUST, 2: CRUST, 3: [0.95, 0.95, 0.9], 4: [0.74, 0.5, 0.22] },
+    [-0.08, -0.18, -0.28, -0.38].map((z) => [0, 0.006, z, 0.04, 0.006, 0.03, [0.97, 0.86, 0.62]]).concat([[0, -0.02, -0.5, 0.045, 0.045, 0.03, [0.74, 0.5, 0.22]]]));
+  TR.GUNS.katana_moon = mk('katana', null, { 0: NAVY, 1: [WHT, 0.4], 2: [WHT, 0.4], 3: [0.75, 0.8, 0.95], 4: [[0.75, 0.88, 1], 0.8], 5: [[0.75, 0.88, 1], 0.8] },
+    [[0, -0.012, -0.4, 0.012, 0.01, 0.7, WHT, 1], [0, 0.036, -0.02, 0.02, 0.022, 0.016, YEL, 0.9]]);
+  TR.GUNS.katana_venom = mk('katana', null, { 0: [0.25, 0.1, 0.4], 1: [LIME, 0.5], 2: [LIME, 0.5], 3: [0.3, 0.12, 0.45], 4: [[0.3, 0.9, 0.25], 0.8], 5: [[0.3, 0.9, 0.25], 0.8] },
+    [-0.2, -0.4, -0.6].map((z) => [0, -0.042, z, 0.008, 0.03, 0.02, LIME, 0.9]).concat([[0, 0.008, -0.4, 0.012, 0.006, 0.7, [0.1, 0.3, 0.1]]]));
+  TR.GUNS.hammer_thunder = mk('hammer', null, { 0: [0.35, 0.22, 0.12], 1: BRN, 2: SV, 3: [0.6, 0.64, 0.72], 4: [0.8, 0.84, 0.92], 5: [0.8, 0.84, 0.92], 6: [CY, 1] },
+    both([[0.062, 0.05, -0.46, 0.004, 0.012, 0.05, CY, 1], [0.062, 0.035, -0.44, 0.004, 0.03, 0.012, CY, 1], [0.062, 0.02, -0.42, 0.004, 0.012, 0.05, CY, 1]]).concat([[0, 0.106, -0.44, 0.03, 0.012, 0.03, CY, 1]]));
+  TR.GUNS.spear_trident = mk('spear', null, { 0: [0.1, 0.5, 0.55], 1: GOLD, 2: GOLD, 3: [GOLD, 0.3], 4: [GOLD, 0.3], 5: [GOLD, 0.3], 6: SKY },
+    [[0, 0.06, -0.93, 0.012, 0.02, 0.2, GOLD, 0.3], [0, -0.08, -0.93, 0.012, 0.02, 0.2, GOLD, 0.3], [0, -0.01, -0.83, 0.012, 0.16, 0.02, GOLD, 0.3], [0, 0.06, -1.04, 0.012, 0.012, 0.03, GOLD, 0.3], [0, -0.08, -1.04, 0.012, 0.012, 0.03, GOLD, 0.3]]);
+  TR.GUNS.axe_crystal = mk('axe', null, { 0: [0.85, 0.87, 0.95], 1: [0.3, 0.5, 0.8], 2: [AQUA, 0.6], 3: [GEM, 0.8], 4: [WHT, 1], 5: [AQUA, 0.6] },
+    [[0, 0.1, -0.24, 0.012, 0.05, 0.03, GEM, 0.8], [0, 0.09, -0.42, 0.012, 0.04, 0.03, GEM, 0.8], [0, -0.09, -0.33, 0.016, 0.04, 0.03, GEM, 0.8]]);
+  TR.GUNS.chainsaw_gator = mk('chainsaw', null, { 0: GRN, 1: [0.75, 0.85, 0.6], 2: WHT, 3: WHT, 4: WHT, 9: YEL, 10: DGRN },
+    both([[0.035, 0.085, -0.1, 0.03, 0.03, 0.03, GRN], [0.035, 0.09, -0.117, 0.02, 0.016, 0.004, YEL, 0.8]]).concat(
+      [-0.2, -0.3, -0.4, -0.5, -0.6].map((z) => [0, 0.058, z, 0.02, 0.014, 0.02, WHT]), [-0.25, -0.35, -0.45, -0.55].map((z) => [0, -0.058, z, 0.02, 0.014, 0.02, WHT])));
+  TR.GUNS.warhorn_unicorn = mk('warhorn', null, { 0: PINK, 1: WHT, 2: [1, 0.85, 0.92], 3: WHT, 4: [1, 0.85, 0.92], 5: WHT, 6: [GOLD, 0.5], 7: [PINK, 0.5], 8: [SKY, 0.5] },
+    [[0.07, 0.2, -0.3, 0.012, 0.012, 0.012, YEL, 1], [-0.075, 0.1, -0.22, 0.01, 0.01, 0.01, WHT, 1], [0, 0.23, -0.33, 0.012, 0.012, 0.012, PINK, 1]]);
   TR.SKINS = {
     jungle: { wep: 'sniper', model: 'sniper_jungle', name: 'Jungle Longshot', tip: 'A green sniper with camo patches' },
     firework: { wep: 'rpg', model: 'rpg_firework', name: 'Firework Launcher', tip: 'A striped party tube for the rocket launcher' },
@@ -465,7 +598,60 @@
     mallet: { wep: 'hammer', model: 'hammer_toy', name: 'Toy Mallet', tip: 'A big red and yellow toy hammer' },
     gloves: { wep: 'fists', model: 'fists_gloves', name: 'Boxing Gloves', tip: 'Big red gloves for your bare hands' },
     frost: { wep: 'bow', model: 'bow_frost', name: 'Frost Bow', tip: 'An ice bow with a glowing string' },
-    magma: { wep: 'axe', model: 'axe_magma', name: 'Magma Axe', tip: 'A stone axe with glowing cracks' }
+    magma: { wep: 'axe', model: 'axe_magma', name: 'Magma Axe', tip: 'A stone axe with glowing cracks' },
+    // r is how rare a skin is: c common, r rare, e epic, l legendary. It sets the price in the shop.
+    arctic: { wep: 'rifle', model: 'rifle_arctic', name: 'Snow Fox', r: 'r', tip: 'A white winter rifle with ice-blue patches' },
+    soaker: { wep: 'rifle', model: 'rifle_soaker', name: 'Super Splasher', r: 'e', tip: 'A bright toy water blaster with a tank on top' },
+    pumpkin: { wep: 'shotgun', model: 'shotgun_pumpkin', name: 'Pumpkin Popper', r: 'e', tip: 'An orange pumpkin with a glowing face' },
+    shark: { wep: 'shotgun', model: 'shotgun_shark', name: 'Shark Bite', r: 'l', tip: 'A shark with a fin, teeth and a tail' },
+    royal: { wep: 'sniper', model: 'sniper_royal', name: 'Royal Longshot', r: 'l', tip: 'White and gold with a red jewel' },
+    cotton: { wep: 'sniper', model: 'sniper_cotton', name: 'Cotton Candy', r: 'r', tip: 'Pink and sky-blue stripes' },
+    ladybug: { wep: 'smg', model: 'smg_ladybug', name: 'Ladybug', r: 'r', tip: 'Red with black spots and feelers' },
+    circuit: { wep: 'smg', model: 'smg_circuit', name: 'Circuit Breaker', r: 'e', tip: 'A green board with glowing lines' },
+    thunder: { wep: 'burst', model: 'burst_thunder', name: 'Thunderbolt', r: 'e', tip: 'Dark blue with glowing lightning' },
+    melon: { wep: 'lmg', model: 'lmg_melon', name: 'Melon Muncher', r: 'r', tip: 'A striped watermelon with a red ammo box' },
+    carrot: { wep: 'rpg', model: 'rpg_carrot', name: 'Carrot Cannon', r: 'e', tip: 'A giant carrot with leaves at the back' },
+    gumball: { wep: 'launcher', model: 'launcher_gumball', name: 'Gumball Machine', r: 'e', tip: 'A red launcher with a drum of gumballs' },
+    pirate: { wep: 'heavyrifle', model: 'heavyrifle_pirate', name: "Captain's Rifle", r: 'e', tip: 'Dark wood, gold bands and a pirate badge' },
+    hazard: { wep: 'carbine', model: 'carbine_hazard', name: 'Caution Tape', r: 'c', tip: 'Yellow and black stripes with a warning light' },
+    rainbow: { wep: 'minigun', model: 'minigun_rainbow', name: 'Rainbow Spinner', r: 'l', tip: 'Every barrel is a different colour' },
+    bones: { wep: 'dbarrel', model: 'dbarrel_bones', name: 'Old Bones', r: 'r', tip: 'Two bone barrels on a dark stock' },
+    slime: { wep: 'autoshot', model: 'autoshot_slime', name: 'Slime Blaster', r: 'e', tip: 'Dripping with glowing green goo' },
+    blossom: { wep: 'dmr', model: 'dmr_blossom', name: 'Cherry Blossom', r: 'r', tip: 'Dark wood covered in pink flowers' },
+    space: { wep: 'heavysniper', model: 'heavysniper_space', name: 'Deep Space', r: 'l', tip: 'A purple night sky with stars and a ringed scope' },
+    heart: { wep: 'crossbow', model: 'crossbow_heart', name: 'Heartstring', r: 'e', tip: 'Pink and white, with a heart on the bolt' },
+    prism: { wep: 'laser', model: 'laser_prism', name: 'Prism Beam', r: 'l', tip: 'A white laser with glowing rainbow lines' },
+    crayon: { wep: 'minirockets', model: 'minirockets_crayon', name: 'Crayon Box', r: 'r', tip: 'Four rockets in four crayon colours' },
+    pinstripe: { wep: 'tommy', model: 'tommy_pinstripe', name: 'Pinstripe', r: 'e', tip: 'A striped suit and a gold drum' },
+    desert: { wep: 'scout', model: 'scout_desert', name: 'Desert Fox', r: 'c', tip: 'Sand colour with brown stripes and little ears' },
+    sauce: { wep: 'flamer', model: 'flamer_sauce', name: 'Hot Sauce', r: 'r', tip: 'A bottle of hot sauce for a fuel tank' },
+    solar: { wep: 'railgun', model: 'railgun_solar', name: 'Solar Rail', r: 'l', tip: 'Gold rails around a glowing sun core' },
+    beach: { wep: 'bouncer', model: 'bouncer_beach', name: 'Beach Ball', r: 'c', tip: 'White with bright beach-ball bands' },
+    jelly: { wep: 'plasma', model: 'plasma_jelly', name: 'Jellyfish', r: 'e', tip: 'A glowing pink jellyfish with tentacles' },
+    sun: { wep: 'bow', model: 'bow_sun', name: 'Sun Bow', r: 'l', tip: 'A golden bow with a glowing string' },
+    vine: { wep: 'bow', model: 'bow_vine', name: 'Vine Bow', r: 'r', tip: 'Green vines, leaves and flowers' },
+    water: { wep: 'pistol', model: 'pistol_water', name: 'Water Pistol', r: 'c', tip: 'A see-through blue squirt gun' },
+    midnight: { wep: 'pistol', model: 'pistol_midnight', name: 'Midnight Star', r: 'r', tip: 'Dark purple with glowing stars and a moon' },
+    cactus: { wep: 'revolver', model: 'revolver_cactus', name: 'Cactus Jack', r: 'r', tip: 'A prickly green cactus in a pot' },
+    robot: { wep: 'uzi', model: 'uzi_robot', name: 'Robo Buddy', r: 'r', tip: 'A silver robot with glowing eyes' },
+    king: { wep: 'handcannon', model: 'handcannon_royal', name: "King's Cannon", r: 'l', tip: 'Purple and gold with a crown on top' },
+    fireice: { wep: 'dualies', model: 'dualies_fireice', name: 'Fire and Ice', r: 'l', tip: 'One hot pistol and one frozen pistol' },
+    party: { wep: 'flare', model: 'flare_party', name: 'Party Popper', r: 'c', tip: 'Purple with confetti dots' },
+    steam: { wep: 'sawedoff', model: 'sawedoff_steam', name: 'Steam Pipe', r: 'e', tip: 'Copper pipes, brass rings and a dial' },
+    alien: { wep: 'zapper', model: 'zapper_alien', name: 'Alien Zapper', r: 'r', tip: 'A green alien with big eyes and feelers' },
+    crystal: { wep: 'daggers', model: 'daggers_crystal', name: 'Crystal Shards', r: 'e', tip: 'Glowing purple crystal blades' },
+    robofist: { wep: 'fists', model: 'fists_robot', name: 'Robo Fists', r: 'e', tip: 'Steel hands with glowing knuckles' },
+    bear: { wep: 'fists', model: 'fists_bear', name: 'Bear Paws', r: 'r', tip: 'Furry paws with claws' },
+    butterfly: { wep: 'balisong', model: 'balisong_rainbow', name: 'Rainbow Butterfly', r: 'l', tip: 'A rainbow blade and glowing handles' },
+    glow: { wep: 'bat', model: 'bat_glow', name: 'Glow Stick', r: 'r', tip: 'A bright green glowing stick' },
+    bread: { wep: 'bat', model: 'bat_bread', name: 'Baguette', r: 'c', tip: 'A long loaf of crusty bread' },
+    moon: { wep: 'katana', model: 'katana_moon', name: 'Moonlight', r: 'e', tip: 'A pale blue glowing blade' },
+    venom: { wep: 'katana', model: 'katana_venom', name: 'Venom Fang', r: 'e', tip: 'A green blade that drips' },
+    storm: { wep: 'hammer', model: 'hammer_thunder', name: 'Thunder Hammer', r: 'e', tip: 'A steel head with glowing lightning' },
+    trident: { wep: 'spear', model: 'spear_trident', name: 'Sea Trident', r: 'l', tip: 'A golden fork with three points' },
+    gem: { wep: 'axe', model: 'axe_crystal', name: 'Crystal Axe', r: 'e', tip: 'A glowing blue crystal blade' },
+    gator: { wep: 'chainsaw', model: 'chainsaw_gator', name: 'Gator Saw', r: 'r', tip: 'A green gator with eyes and teeth' },
+    unicorn: { wep: 'warhorn', model: 'warhorn_unicorn', name: 'Unicorn Horn', r: 'l', tip: 'White and pink with sparkles' }
   };
   // the model a character shows for a weapon: its skin if one is on, else the weapon's own
   TR.gunOf = (c, wid) => { const k = c && c.loadout && c.loadout.skins && TR.SKINS[c.loadout.skins[wid]]; return TR.GUNS[k && k.wep === wid ? k.model : wid]; };

@@ -299,6 +299,7 @@
   }
   G.onKill = function (att, v, head, wid, how) {
     TR.Prog.kill(att, v, head, wid, how);
+    const kfx = att && att !== v && att.loadout && KOFX[att.loadout.ko]; if (kfx) kfx.play(v.x, v.y, v.z);
     if (att === G.player && v !== att && !v.dummy && G.phase === 'live') { const pay = v.zombie ? ZOMBIE_MONEY : KO_MONEY; S().money = (S().money || 0) + pay; G.earned += pay; }
     if (G.ffa) v.respawnT = 3;
     if (G.rule === 'gun' && att !== v && G.phase === 'live') { att.rung = (att.rung || 0) + 1; if (att.rung >= LADDER.length) { att.rung = LADDER.length - 1; finish(att, 'a knockout with every gun'); } else giveGun(att); }
@@ -362,6 +363,28 @@
     impact: 6000, sticky: 7000, satchel: 9000, dynamite: 8000, cluster: 10000, molotov: 7000, mine: 8000, flash: 6000, smoke: 5000, freeze: 8000, vortex: 11000, warhorn: 9000, e_cheer: 2000, e_spin: 4000, e_dance: 6000,
     s_jungle: 10000, s_firework: 12000, s_stars: 9000, s_neon: 10000, s_dragon: 12000, s_blaster: 8000, s_bee: 9000, s_sheriff: 10000, s_ember: 12000, s_candy: 7000, s_mallet: 9000, s_gloves: 6000, s_frost: 11000, s_magma: 10000 }, WIN_MONEY = 2000, KO_MONEY = 1000, ZOMBIE_MONEY = 100, ACE_MONEY = 10000, SOLO_HP = 300000;
   // Every weapon is bought with the money you win. The starter kit (assault rifle, pistol, fists, grenade) is free.
+  // How rare a skin is. A new skin's price comes from its rarity, and the Mystery Case picks by the same odds.
+  const RARITY = { c: { name: 'Common', price: 5000, col: '#c3cbdc', odds: 50 }, r: { name: 'Rare', price: 8000, col: '#58a6ff', odds: 30 }, e: { name: 'Epic', price: 11000, col: '#c77dff', odds: 15 }, l: { name: 'Legendary', price: 15000, col: '#ffc531', odds: 5 } }, CASE_PRICE = 6000;
+  for (const id in TR.SKINS) { const k = TR.SKINS[id], key = 's_' + id; if (!k.r) k.r = PRICES[key] >= 12000 ? 'l' : PRICES[key] >= 10000 ? 'e' : PRICES[key] >= 8000 ? 'r' : 'c'; if (!PRICES[key]) PRICES[key] = RARITY[k.r].price; }
+  // Knockout effects: what pops out of a rival when you knock them out. play(x, y, z) gets the spot at their feet.
+  const KO_COLS = [[1, 0.3, 0.3], [1, 0.85, 0.25], [0.35, 0.9, 0.45], [0.35, 0.65, 1], [0.85, 0.5, 1]];
+  const ring = (n, fn) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + Math.random() * 0.3; fn(Math.cos(a), Math.sin(a), i); } };
+  const KOFX = {
+    confetti: { name: 'Confetti', icon: '\u{1F389}', price: 4000, tip: 'a pop of colourful confetti', play(x, y, z) { for (const c of KO_COLS) FX.burst(x, y + 1.2, z, c, 7, 6, 0.1); } },
+    coins: { name: 'Coin Splash', icon: '\u{1FA99}', price: 4000, tip: 'a splash of gold coins', play(x, y, z) { FX.burst(x, y + 1, z, [1, 0.8, 0.2], 26, 6.5, 0.09); } },
+    bubbles: { name: 'Bubbles', icon: '\u{1FAE7}', price: 5000, tip: 'bubbles float up', play(x, y, z) { ring(12, (cx, cz) => FX.puff(x + cx * 0.4, y + 0.4 + Math.random(), z + cz * 0.4, cx * 0.5, 1.2 + Math.random() * 1.4, cz * 0.5, 1.6, 0.12 + Math.random() * 0.12, [0.7, 0.9, 1], 0.5, 0.4)); } },
+    snow: { name: 'Snow Puff', icon: '\u2744\uFE0F', price: 5000, tip: 'a cold puff of snow', play(x, y, z) { FX.burst(x, y + 1, z, [0.75, 0.9, 1], 14, 4, 0.08); ring(9, (cx, cz) => FX.puff(x, y + 0.9, z, cx * 2, 0.6 + Math.random(), cz * 2, 1.1, 0.3, [0.96, 0.98, 1], 0.25, 0.9)); } },
+    hearts: { name: 'Heart Pop', icon: '\u{1F496}', price: 6000, tip: 'pink hearts float up', play(x, y, z) { ring(10, (cx, cz) => FX.puff(x + cx * 0.3, y + 1, z + cz * 0.3, cx * 1.2, 1.6 + Math.random() * 1.6, cz * 1.2, 1.3, 0.17, [1, 0.4, 0.65], 0.9, -0.3)); } },
+    stars: { name: 'Star Shower', icon: '\u2B50', price: 6000, tip: 'glowing stars shoot up', play(x, y, z) { ring(16, (cx, cz) => FX.puff(x, y + 1, z, cx * 2.6, 2 + Math.random() * 4, cz * 2.6, 1, 0.14, [1, 0.9, 0.3], 1, -0.5)); } },
+    slime: { name: 'Slime Splat', icon: '\u{1F7E2}', price: 7000, tip: 'a splat of green slime', play(x, y, z) { FX.burst(x, y + 1, z, [0.4, 0.95, 0.3], 22, 5, 0.13); FX.mark(x, y + 0.02, z, 1.5, 0.02, 1.5, [0.35, 0.85, 0.25], 8); } },
+    fire: { name: 'Fire Burst', icon: '\u{1F525}', price: 8000, tip: 'a burst of flames', play(x, y, z) { ring(14, (cx, cz, i) => FX.puff(x + cx * 0.3, y + 0.3, z + cz * 0.3, cx * 1.4, 2.2 + Math.random() * 2, cz * 1.4, 0.8, 0.3, i % 2 ? [1, 0.5, 0.12] : [1, 0.85, 0.3], 0.9, 0.5)); } },
+    ghost: { name: 'Boo!', icon: '\u{1F47B}', price: 8000, tip: 'a friendly ghost floats away', play(x, y, z) { FX.puff(x, y + 1.1, z, 0, 1.5, 0, 2.2, 0.75, [0.95, 0.97, 1], 0.6, 0.15); FX.puff(x, y + 0.55, z, 0, 1.5, 0, 2.2, 0.5, [0.95, 0.97, 1], 0.6, 0.1); ring(6, (cx, cz) => FX.puff(x + cx * 0.3, y + 0.3, z + cz * 0.3, cx * 0.4, 1.3, cz * 0.4, 1.8, 0.2, [0.9, 0.93, 1], 0.5, 0)); } },
+    lightning: { name: 'Lightning', icon: '\u26A1', price: 10000, tip: 'a bolt of lightning strikes', play(x, y, z) { FX.beam(x, z, [1, 0.95, 0.5], 0.45); FX.burst(x, y + 0.4, z, [1, 0.95, 0.4], 20, 7, 0.08); ring(8, (cx, cz) => FX.puff(x, y + 0.3, z, cx * 3.5, 0.4, cz * 3.5, 0.5, 0.22, [0.7, 0.9, 1], 1, -0.6)); } },
+    rainbow: { name: 'Rainbow Ring', icon: '\u{1F308}', price: 10000, tip: 'a rainbow ring spreads out', play(x, y, z) { ring(30, (cx, cz, i) => FX.puff(x, y + 1, z, cx * 4, 0.5, cz * 4, 1, 0.2, KO_COLS[i % 5], 1, -0.4)); } },
+    fireworks: { name: 'Fireworks', icon: '\u{1F386}', price: 12000, tip: 'fireworks go off overhead', play(x, y, z) { for (let k = 0; k < 3; k++) { const c = KO_COLS[(Math.random() * 5) | 0], ox = (Math.random() - 0.5) * 3, oz = (Math.random() - 0.5) * 3, h = 3.2 + k * 0.9; ring(14, (cx, cz) => FX.puff(x + ox, y + h, z + oz, cx * 3, (Math.random() - 0.3) * 3, cz * 3, 1 + k * 0.15, 0.17, c, 1, -0.5)); FX.puff(x + ox * 0.5, y + 1, z + oz * 0.5, ox * 0.5, h * 1.6, oz * 0.5, 0.5, 0.1, [1, 0.9, 0.6], 1, 0); } } }
+  };
+  for (const id in KOFX) PRICES['k_' + id] = KOFX[id].price;
+  const ownsKo = (id) => !!(S().owned && S().owned['k_' + id]);
   const ALL_FREE = false;
   const owns = (id) => ALL_FREE || !PRICES[id] || !!(S().owned && S().owned[id]);
   // Emotes always cost money, also while the weapons are free for testing. Wave has no price: everyone starts with it.
@@ -386,7 +409,8 @@
     if (!TR.EMOTES[S().emote] || !ownsEmote(S().emote)) S().emote = 'wave';
     if (!FINISHES[S().skin] || !ownsLook('skin', S().skin)) S().skin = '';
     if (!OUTFITS[S().fit] || OUTFITS[S().fit].hidden || !ownsLook('fit', S().fit)) S().fit = '';
-    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit, skins: mySkins() };
+    if (!KOFX[S().ko] || !ownsKo(S().ko)) S().ko = '';
+    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit, skins: mySkins(), ko: S().ko };
   }
   // one skin for every weapon that has one, picked at random, so bots show the skins too
   function botSkins() { const o = {}; for (const id in TR.SKINS) { const w = TR.SKINS[id].wep; if (!o[w] || Math.random() < 0.5) o[w] = id; } return o; }
@@ -395,7 +419,7 @@
     const lv = level || S().diff, util = lv === 'l3' ? TR.pick(['grenade', 'grenade', 'impact', 'molotov', 'flash']) : 'grenade';   // the better bots throw these
     // some bots dress up and carry a coloured weapon, so a match has some variety
     const fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden), fins = Object.keys(FINISHES).filter((k) => k);
-    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.4 ? botSkins() : {} };
+    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.4 ? botSkins() : {}, ko: Math.random() < 0.3 ? TR.pick(Object.keys(KOFX)) : '' };
   }
 
   // A loadout that came from another computer: only real weapons, each in its own slot.
@@ -403,7 +427,7 @@
     const g = lo && Array.isArray(lo.guns) ? lo.guns : [], perk = lo && TR.PERKS[lo.perk] ? lo.perk : 'armor';
     const guns = [PRIMARIES.includes(g[0]) ? g[0] : PRIMARIES[0], SECONDARIES.includes(g[1]) ? g[1] : SECONDARIES[0]];
     if (g.length > 2) guns.push(MELEES.includes(g[2]) ? g[2] : MELEES[0], UTILS.includes(g[3]) ? g[3] : UTILS[0]);
-    return { guns, perk, skin: lo && FINISHES[lo.skin] ? lo.skin : '', fit: lo && OUTFITS[lo.fit] && !OUTFITS[lo.fit].hidden ? lo.fit : '', skins: cleanSkins(lo && lo.skins) };
+    return { guns, perk, skin: lo && FINISHES[lo.skin] ? lo.skin : '', fit: lo && OUTFITS[lo.fit] && !OUTFITS[lo.fit].hidden ? lo.fit : '', skins: cleanSkins(lo && lo.skins), ko: lo && KOFX[lo.ko] ? lo.ko : '' };
   }
   const pvpOpen = () => ALL_FREE || S().botWins >= PVP_WINS;   // online play opens after 3 wins against bots (open for everyone in test mode)
 
@@ -1403,7 +1427,7 @@
   function skinTile(box, id) {
     const k = TR.SKINS[id], mine = ownsSkin(id), on = mine && (S().wskins || {})[k.wep] === id, b = document.createElement('button'), price = PRICES['s_' + id];
     b.className = 'tile' + (on ? ' on' : '') + (mine ? '' : ' locked');
-    b.innerHTML = '<img alt="" src="' + (ICONS[k.model] || (ICONS[k.model] = TR.gunIcon(k.model, 96, 48))) + '"><b>' + esc(k.name) + '</b><small>for the ' + esc(TR.WEAPONS[k.wep].kind) + '</small>' + (mine ? '' : '<i class="price">' + cash(price) + '</i>');
+    b.innerHTML = '<img alt="" src="' + (ICONS[k.model] || (ICONS[k.model] = TR.gunIcon(k.model, 96, 48))) + '"><b>' + esc(k.name) + '</b><small>for the ' + esc(TR.WEAPONS[k.wep].kind) + '</small><em class="rar" style="background:' + RARITY[k.r].col + '">' + RARITY[k.r].name + '</em>' + (mine ? '' : '<i class="price">' + cash(price) + '</i>');
     b.onclick = () => {
       A.init();
       if (!mine) {
@@ -1416,6 +1440,47 @@
       TR.save.store();
       loMsg(on ? k.name + ' is off. Your ' + TR.WEAPONS[k.wep].kind + ' looks normal again.' : k.name + ' is on: ' + k.tip + '.' + (owns(k.wep) ? '' : ' You still need to buy the ' + TR.WEAPONS[k.wep].kind + ' itself.'));
       const p = G.player; if (p && G.inMatch) { p.loadout.skins = mySkins(); if (Net.live) Net.setLoadout(myLoadout()); }
+      renderLoadout(true);
+    };
+    box.appendChild(b);
+  }
+  // The Mystery Case: pay once, get a random skin you do not own yet. Rarer skins come up less often.
+  function caseTile(box) {
+    const left = Object.keys(TR.SKINS).filter((id) => !ownsSkin(id)), b = document.createElement('button');
+    b.className = 'tile case' + (left.length ? '' : ' locked');
+    b.innerHTML = '<span class="emo">\u{1F381}</span><b>Mystery Case</b><small>' + (left.length ? 'a random new skin' : 'you own every skin') + '</small>' + (left.length ? '<i class="price">' + cash(CASE_PRICE) + '</i>' : '');
+    b.onclick = () => {
+      A.init();
+      if (!left.length) { A.play('ui'); loMsg('You already own every skin. What a collection!'); return; }
+      const need = CASE_PRICE - (S().money || 0);
+      if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more to open a Mystery Case. ' + EARN, true); return; }
+      const tiers = Object.keys(RARITY).filter((r) => left.some((id) => TR.SKINS[id].r === r));
+      let roll = Math.random() * tiers.reduce((n, r) => n + RARITY[r].odds, 0), tier = tiers[tiers.length - 1];
+      for (const r of tiers) { roll -= RARITY[r].odds; if (roll < 0) { tier = r; break; } }
+      const id = TR.pick(left.filter((x) => TR.SKINS[x].r === tier)), k = TR.SKINS[id];
+      S().money -= CASE_PRICE; S().owned = S().owned || {}; S().owned['s_' + id] = true; (S().wskins = S().wskins || {})[k.wep] = id; TR.save.store();
+      A.play(tier === 'l' || tier === 'e' ? 'level' : 'buy');
+      loMsg('The case opens... ' + RARITY[tier].name.toUpperCase() + '! You got ' + k.name + ' for the ' + TR.WEAPONS[k.wep].kind + ', and it is on.' + (owns(k.wep) ? '' : ' You still need to buy the ' + TR.WEAPONS[k.wep].kind + ' itself.'));
+      const p = G.player; if (p && G.inMatch) { p.loadout.skins = mySkins(); if (Net.live) Net.setLoadout(myLoadout()); }
+      renderLoadout(true);
+    };
+    box.appendChild(b);
+  }
+  // A knockout effect in the shop. Click to buy it, click again to take it off.
+  function koTile(box, id) {
+    const d = KOFX[id], mine = ownsKo(id), on = mine && S().ko === id, b = document.createElement('button');
+    b.className = 'tile' + (on ? ' on' : '') + (mine ? '' : ' locked');
+    b.innerHTML = '<span class="emo">' + d.icon + '</span><b>' + esc(d.name) + '</b>' + (mine ? '' : '<i class="price">' + cash(d.price) + '</i>');
+    b.onclick = () => {
+      A.init();
+      if (!mine) {
+        const need = d.price - (S().money || 0);
+        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more for the ' + d.name + ' knockout effect. ' + EARN, true); return; }
+        S().money -= d.price; S().owned = S().owned || {}; S().owned['k_' + id] = true; A.play('buy');
+      } else A.play('ui');
+      S().ko = on ? '' : id; TR.save.store();
+      loMsg(on ? d.name + ' is off.' : d.name + ' is on: ' + d.tip + ' when you knock out a rival.');
+      const p = G.player; if (p && G.inMatch) { p.loadout.ko = S().ko; if (Net.live) Net.setLoadout(myLoadout()); }
       renderLoadout(true);
     };
     box.appendChild(b);
@@ -1440,7 +1505,8 @@
     };
     box.appendChild(b);
   }
-  function loTab(style) { show('loTabA', !style); show('loTabB', !!style); $('loTabW').classList.toggle('on', !style); $('loTabS').classList.toggle('on', !!style); }
+  // the shop's three tabs: weapons (falsy), skins ('k') and style (anything else)
+  function loTab(t) { const k = t === 'k', st = !!t && !k; show('loTabA', !t); show('loTabC', k); show('loTabB', st); $('loTabW').classList.toggle('on', !t); $('loTabK').classList.toggle('on', k); $('loTabS').classList.toggle('on', st); }
   function loMsg(text, warn) { const el = $('loTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); }
   // The loadout picker and shop. It opens over the game when a match starts, with the L key, or from the pause screen.
   function renderLoadout(keepMsg) {
@@ -1456,7 +1522,12 @@
     const eb = $('loEmote'); eb.innerHTML = '';
     for (const id in TR.EMOTES) emoteTile(eb, id);
     const sb = $('loSkin'), fb = $('loFit'), kb = $('loWSkin'); sb.innerHTML = ''; fb.innerHTML = ''; kb.innerHTML = '';
-    for (const id in TR.SKINS) skinTile(kb, id);
+    const order = PRIMARIES.concat(SECONDARIES, MELEES, UTILS), rank = (id) => order.indexOf(TR.SKINS[id].wep) * 10 + 'crel'.indexOf(TR.SKINS[id].r), top = kb.scrollTop;
+    caseTile(kb);
+    for (const id of Object.keys(TR.SKINS).sort((a, b) => rank(a) - rank(b))) skinTile(kb, id);
+    kb.scrollTop = top;
+    const xb = $('loKo'); xb.innerHTML = '';
+    for (const id in KOFX) koTile(xb, id);
     for (const id in FINISHES) lookTile(sb, 'skin', id);
     for (const id in OUTFITS) if (!OUTFITS[id].hidden) lookTile(fb, 'fit', id);
     show('loCodeRow', !ALL_FREE);
@@ -1750,7 +1821,7 @@
     $('roomMic').onclick = mic; $('pauseMic').onclick = mic; $('roomHear').onclick = hear; $('pauseHear').onclick = hear;
     $('voiceBtn').addEventListener('mousedown', (e) => e.stopPropagation());   // a click on it must not fire your gun
     $('voiceBtn').onclick = () => { $('voiceBtn').blur(); mic(); };
-    $('loTabW').onclick = () => { A.init(); A.play('ui'); loTab(false); }; $('loTabS').onclick = () => { A.init(); A.play('ui'); loTab(true); };
+    $('loTabW').onclick = () => { A.init(); A.play('ui'); loTab(false); }; $('loTabS').onclick = () => { A.init(); A.play('ui'); loTab(true); }; $('loTabK').onclick = () => { A.init(); A.play('ui'); loTab('k'); };
     window.addEventListener('pagehide', () => { if (Net.state !== 'off') Net.leave(); });
   }
 
