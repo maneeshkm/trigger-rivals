@@ -14,7 +14,10 @@
     { id: 'ffa', name: 'FFA', n: [1, 11], tip: 'Huge maps with vehicles', rule: 'ffa' },
     { id: 'gun', name: 'Gun Game', n: [1, 7], tip: 'New gun every knockout', rule: 'gun' },
     { id: 'waves', name: 'Zombies', n: [3, 0], tip: 'Survive the waves', rule: 'waves' },
-    { id: 'koth', name: 'King of the Hill', n: [1, 7], tip: 'Hold the middle to score', rule: 'koth' }
+    { id: 'koth', name: 'King of the Hill', n: [1, 7], tip: 'Hold the middle to score', rule: 'koth' },
+    { id: 'br', name: 'Battle Royale', n: [1, 11], tip: 'Last one standing wins', rule: 'br' },
+    { id: 'boss', name: 'Boss Fight', n: [4, 0], tip: 'Beat the giant robot', rule: 'boss' },
+    { id: 'hide', name: 'Hide and Seek', n: [4, 2], tip: 'Hide as a crate', rule: 'hide' }
   ];
   const ONLINE_MODES = MODES.concat(SPECIAL[0]), ROOM_MAX = 10;   // what a room of friends can play (Free-for-all has the vehicles)
   const ALL_MODES = MODES.concat(SPECIAL), modeName = (m) => (m.rule === 'ffa' ? 'Free-for-all' : m.name || m.id);
@@ -97,7 +100,7 @@
     }
     return ok.length ? TR.pick(ok) : best;
   }
-  const byScore = (a, b) => (G.rule === 'gun' ? (b.rung || 0) - (a.rung || 0) : G.rule === 'koth' ? (b.hill || 0) - (a.hill || 0) : 0) || b.kills - a.kills || a.deaths - b.deaths;
+  const byScore = (a, b) => (G.rule === 'br' ? (b.alive ? 1 : 0) - (a.alive ? 1 : 0) || (b.outT || 0) - (a.outT || 0) : G.rule === 'gun' ? (b.rung || 0) - (a.rung || 0) : G.rule === 'koth' ? (b.hill || 0) - (a.hill || 0) : 0) || b.kills - a.kills || a.deaths - b.deaths;
   const ranked = () => G.chars.filter((c) => !c.zombie).sort(byScore);
   const place = (n) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
   function giveGun(c) {
@@ -122,6 +125,8 @@
   const POD_Y = 90, POD_H = [1.5, 1.0, 0.65], POD_X = [0, 1.9, -1.9], POD_COL = [[1, 0.8, 0.2], [0.78, 0.8, 0.86], [0.82, 0.5, 0.25]], POD_TIME = 7, POD_EMO = ['cheer', 'wave', 'dance'];
   function startPodium() {
     const wt = G.wins[0] > G.wins[1] ? 0 : 1, p = G.player;
+    if (G.rule === 'boss' && wt === 1) return false;   // (the robot does not take a bow)
+    TR.Modes.podium();
     const list = (G.ffa ? ranked() : G.rule === 'waves' ? G.chars.filter((c) => c.team === 0 && !c.zombie).sort(byScore) : G.chars.filter((c) => c.team === wt).sort((a, b) => b.kills - a.kills || b.dmgDealt - a.dmgDealt)).slice(0, 3);
     if (!list.length) return false;
     list.forEach((c, i) => {
@@ -145,7 +150,7 @@
   }
   function endPodium() {
     if (G.podium) for (const c of G.podium.list) c.emote = null;
-    G.podium = null; G.podiumDone = false; $('hud').classList.remove('podium'); show('podBar', false);
+    G.podium = null; G.podiumDone = false; G.potmDone = false; $('hud').classList.remove('podium'); show('podBar', false);
   }
   function drawPodium() {
     const P = G.podium, t = P.t;
@@ -392,13 +397,29 @@
       if ((best.hill || 0) >= TR.More.HILL_GOAL) finish(best, 'first to ' + TR.More.HILL_GOAL + ' points'); else if (G.roundT <= 0) finish(best, 'time up');
       return;
     }
+    if (G.rule === 'br' || G.rule === 'boss' || G.rule === 'hide') {
+      const r = TR.Modes.step(dt);
+      if (r) endSpecial(r);
+      else if (G.rule === 'br') { const up = G.chars.filter((c) => c.alive); if (up.length <= 1) finish(up[0] || ranked()[0], 'last one standing'); else if (G.roundT <= 0) finish(ranked()[0], 'time up'); }
+      return;
+    }
     const top = ranked()[0];
     if (G.rule === 'ffa' && top.kills >= FFA_GOAL) finish(top, 'first to ' + FFA_GOAL + ' knockouts');
     else if (G.roundT <= 0) finish(top, 'time up');
   }
+  // Boss Fight and Hide and Seek end here: r says who won and what the result screen shows.
+  function endSpecial(r) {
+    if (G.phase !== 'live') return;
+    G.phase = 'roundEnd'; G.phaseT = 4; G.matchOver = true; G.wins = r.team ? [0, 1] : [1, 0];
+    S().money = (S().money || 0) + r.pay; G.earned += r.pay; TR.save.store();
+    G.result = { won: r.won, mvp: r.team, title: r.title, score: r.score };
+    toast(r.head, r.sub + '  +' + cash(r.pay), 4); A.play(r.won ? 'win' : 'lose');
+  }
   function modeHud() {
     const me = G.player, list = ranked(), top = list[0], pos = list.indexOf(me) + 1, t = Math.max(0, Math.ceil(G.roundT)), clock = ((t / 60) | 0) + ':' + String(t % 60).padStart(2, '0');
     const mine = $('koMine'), theirs = $('koEnemy');
+    const mh = TR.Modes.hud(clock);   // battle royale, boss fight, hide and seek
+    if (mh) { setText($('topL'), mh.l); setText($('topR'), mh.r); setText($('roundLbl'), mh.lbl); setText($('timer'), mh.t); setText(mine, mh.mine); setText(theirs, mh.theirs); mine.className = mh.mc; theirs.className = mh.tc; return; }
     if (G.rule === 'waves') {
       const left = zombiesAlive() + (G.waveQ ? G.waveQ.length : 0), mates = G.chars.filter((c) => c.team === 0);
       setText($('topL'), 'WAVE'); setText($('topR'), 'BEST ' + (S().bestWave || 0));
@@ -450,7 +471,7 @@
     const k = TR.SKINS[r.id]; S().owned = S().owned || {}; S().owned['s_' + r.id] = true; (S().wskins = S().wskins || {})[k.wep] = r.id;
     return RARITY[r.tier].name + ' skin: ' + k.name;
   }
-  G.ui = { toast, notice, feed, nameHtml, skinGift };   // for the progress code (levels, missions, call-outs)
+  G.ui = { toast, notice, feed, nameHtml, skinGift, joinRoom: (code) => joinRoom(code) };   // for the progress code (levels, missions, call-outs)
 
   // ---------- chat ----------
   // A chat box like the ones in online games: press Y (or tap CHAT), type, press Enter.
@@ -539,10 +560,11 @@
     return '<img class="fi" alt="" title="' + TR.WEAPONS[wid].name + '" src="' + (feedIcons[wid] || (feedIcons[wid] = TR.gunIcon(wid, 132, 44, true))) + '">';
   }
   G.onKill = function (att, v, head, wid, how) {
-    TR.Prog.kill(att, v, head, wid, how); TR.More.kill(att, v, head, wid);
+    TR.Prog.kill(att, v, head, wid, how); TR.More.kill(att, v, head, wid); TR.Modes.kill(att, v, head, wid, how);
     const kfx = att && att !== v && att.loadout && KOFX[att.loadout.ko]; if (kfx) kfx.play(v.x, v.y, v.z);
     if (att === G.player && v !== att && !v.dummy && G.phase === 'live') { const pay = v.zombie ? ZOMBIE_MONEY : KO_MONEY; S().money = (S().money || 0) + pay; G.earned += pay; }
-    if (G.ffa) v.respawnT = 3;
+    if (G.ffa && G.rule !== 'br') v.respawnT = 3;
+    if (G.rule === 'br' && v === G.player && G.phase === 'live') { const n = G.chars.filter((c) => c.alive).length + 1; if (n > 1) toast('YOU CAME ' + place(n).toUpperCase(), 'Out of ' + G.chars.length + '. You can watch the rest' + (I.touch ? '.' : ', or press L to go back to the lobby.'), 5); }
     if (G.rule === 'gun' && att !== v && G.phase === 'live') { att.rung = (att.rung || 0) + 1; if (att.rung >= LADDER.length) { att.rung = LADDER.length - 1; finish(att, 'a knockout with every gun'); } else giveGun(att); }
     const mark = how === 'backstab' ? '<i class="fm">BACKSTAB</i>' : how === 'reflect' ? '<i class="fm">REFLECT</i>' : head ? '<i class="fm">HEADSHOT</i>' : '';
     const mine = att === G.player || v === G.player;
@@ -558,7 +580,7 @@
     if (att === G.player && !v.dummy && Math.random() < 0.35) botSay(v, 'niceShot', 0.8 + Math.random());
     else if (v === G.player && Math.random() < 0.45) botSay(att, 'gotYou', 0.6 + Math.random());
     if (G.phase === 'range' && G.rangeStat) G.rangeStat.kills++;
-    if (v === G.player) { $('deadTxt').textContent = 'by ' + att.name; }
+    if (v === G.player) { $('deadTxt').textContent = 'by ' + (v.outBy || att.name); }
   };
   G.onPlayerHurt = function (att) {
     const p = G.player;
@@ -717,10 +739,16 @@
     G.quick = !!o;
     if (o) makeRoster(o.mode); else if (!G.roster) makeRoster();
     const mode = G.mode, diff = TR.DIFFS[S().diff] || TR.DIFFS.l3;
-    const def = mode.rule === 'ffa' ? (o ? TR.pick(TR.BIGMAPS) : bigDef()) : o ? o.def : TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);
+    if (mode.rule === 'hide') {
+      // hide and seek: you take turns, one match you hide and the next one you seek
+      const seek = !!S().seekNext, names = shuffle(BOT_NAMES.slice());
+      S().seekNext = !seek; G.hideTeam = seek ? 1 : 0;
+      G.roster = { blue: names.splice(0, seek ? 1 : 3), red: names.splice(0, seek ? 4 : 2) };
+    }
+    const def = mode.rule === 'ffa' || mode.rule === 'br' ? (o ? TR.pick(TR.BIGMAPS) : bigDef()) : o ? o.def : TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);
     World.load(def); FX.clear();
     G.chars = []; G.earned = 0;
-    G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun' || G.rule === 'koth'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
+    G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun' || G.rule === 'koth' || G.rule === 'br'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
     if (G.rule !== 'ko') findSpots();
     endPodium(); placePows(); TR.More.reset();
     let id = 0;
@@ -739,6 +767,7 @@
     G.nextId = id;
     if (G.rule === 'gun') for (const c of G.chars) { c.rung = 0; giveGun(c); }
     if (G.rule === 'koth') TR.More.hillSetup();
+    TR.Modes.setup();
     G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
     TR.Prog.matchStart();
     $('feed').innerHTML = '';
@@ -860,7 +889,7 @@
     FX.clear(); TR.Nades.clear(); TR.Phys.scatter();
     TR.Veh.reset(); TR.More.roundStart();
     for (const q of G.pows || []) q.t = 0;   // every power-up is back for the new round
-    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = G.ffa ? (World.big ? BIG_TIME : FFA_TIME) : ROUND_TIME; G.phase = 'countdown'; G.lastCount = 4;
+    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = G.ffa ? (World.big ? BIG_TIME : FFA_TIME) : G.rule === 'boss' ? 300 : ROUND_TIME; G.phase = 'countdown'; G.lastCount = 4;
     G.phaseT = Net.live && G.round === 1 ? 12.4 : 3.4;   // online, the first round waits a little longer so everyone can pick weapons
     for (let t = 0; t < 2; t++) {
       const pts = World.spawns[t].slice().sort((a, b) => Math.abs(a.z) - Math.abs(b.z));
@@ -883,15 +912,16 @@
     show('dead', false); show('elim', false);
     G.specI = 0; show('specBar', false);
     const goal = G.mode.id === '1v7' && G.player.team === 0 ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
-    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : G.rule === 'koth' ? 'Stand alone in the gold ring in the middle to score a point every second. First to ' + TR.More.HILL_GOAL + ' wins' : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
+    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : G.rule === 'koth' ? 'Stand alone in the gold ring in the middle to score a point every second. First to ' + TR.More.HILL_GOAL + ' wins' : G.rule === 'br' ? 'Jump out of the plane when you like. Stay inside the circle: the zone shrinks. Nobody comes back. The last one standing wins' : G.rule === 'boss' ? 'You and your team against MEGA-BOT. Jump over its stomp, run from its rockets and its laser, and aim for the head' : G.rule === 'hide' ? 'Hiders look like crates, barrels and cones' : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
     else toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + (Net.live ? 'You are on the ' + (G.player.team ? 'RED' : 'BLUE') + ' team.  ' : '') + goal, Net.live && G.round === 1 ? 6 : 3.5);
+    TR.Modes.roundStart();
     if (Net.live) Net.roundStart();
     if (G.round === 1) { chat.queue.length = 0; chat.quiet = 0; $('chatLog').textContent = ''; }
     if (G.round === 1 || Math.random() < 0.3) botSay(anyBot(), 'start', 0.8 + Math.random() * 1.5);
   }
 
   function specStep(d) {
-    const p = G.player, n = Math.max(1, G.chars.filter((c) => c !== p && c.team === p.team && c.alive).length);
+    const p = G.player, n = Math.max(1, G.chars.filter((c) => c !== p && (G.rule === 'br' || c.team === p.team) && c.alive && !c.ride).length);
     G.specI = (((G.specI || 0) % n) + d + n) % n; A.play('ui');
   }
   function specView() { G.specTop = !G.specTop; A.play('ui'); }
@@ -1035,7 +1065,7 @@
       if (c.dummy) c.respawnT = Math.min(c.respawnT, 1.5);
       c.respawnT -= dt;
       if (c.dummy && c.respawnT <= 0) { c.spawn(c.dummy); c.protectT = 0; FX.beam(c.x, c.z, TR.TEAM_COL[1], 0.4); }
-      else if (G.ffa && G.phase === 'live' && c.respawnT <= 0) {
+      else if (G.ffa && G.rule !== 'br' && G.phase === 'live' && c.respawnT <= 0) {
         // Free-for-all and Gun Game: you come back somewhere far from the others
         c.spawn(farSpot(c, 14)); c.yaw = Math.atan2(c.x, c.z); FX.beam(c.x, c.z, TR.colOf(c), 0.5);
         if (Net.live) Net.ev(['sp', c.id, Math.round(c.x * 100) / 100, Math.round(c.z * 100) / 100]);
@@ -1055,8 +1085,10 @@
     if (c.hp < c.maxHp && G.time - c.lastHitT > (c.loadout.perk === 'medic' ? 3 : 6)) c.hp = Math.min(c.maxHp, c.hp + 14 * dt);
     if (c.dummy) { dummyStep(c); return; }
     if (c.veh) { TR.Veh.ride(c, dt); return; }   // at the wheel: the vehicle moves you
+    if (TR.Modes.frozen(c)) { c.vx = 0; c.vz = 0; World.move(c, dt); return; }   // hide and seek: the seekers wait while the hiders hide
     if (c.npc) npcStep(c, dt);
     else if (c.isPlayer && (!TR.debug.auto || G.phase === 'hub' || G.phase === 'range')) TR.Player.update(c, dt); else Bots.update(c, dt);
+    if (TR.Modes.ride(c, dt)) return;   // battle royale: still in the plane
     TR.More.hook(c, dt); World.move(c, dt); TR.More.chute(c, dt);
     const sp = Math.hypot(c.vx, c.vz);
     c.walkPhase += sp * dt * 2.1;
@@ -1084,7 +1116,7 @@
       G.phaseT -= dt;
       const n = Math.ceil(G.phaseT);
       if (n !== G.lastCount && n >= 1 && n <= 3) { G.lastCount = n; A.play('beep'); }
-      for (const c of G.chars) { if (c.puppet) { Net.puppet(c, dt); continue; } if (c.isPlayer && !TR.debug.auto) TR.Player.update(c, dt); World.move(c, dt); }
+      for (const c of G.chars) { if (c.puppet) { Net.puppet(c, dt); continue; } if (c.isPlayer && !TR.debug.auto) TR.Player.update(c, dt); if (!TR.Modes.ride(c, dt)) World.move(c, dt); }
       if (G.phaseT <= 0 && (!Net.live || Net.isHost)) go();   // online, the host says when
     } else if (G.phase === 'live') {
       G.roundT -= dt;
@@ -1104,16 +1136,18 @@
           if (I.just.KeyV) specView();
           if (I.just.KeyL) { enterHub(); return; }
           setText($('specName').firstChild, G.spec.name);
-          setText($('specName').lastChild, 'Watching  -  ' + Math.round(G.spec.hp) + ' HP  -  you are out until the ' + (G.rule === 'waves' ? 'wave is cleared' : 'round ends'));
+          setText($('specName').lastChild, 'Watching  -  ' + Math.round(G.spec.hp) + ' HP  -  you are out until the ' + (G.rule === 'waves' ? 'wave is cleared' : G.rule === 'br' ? 'match ends' : 'round ends'));
         }
         show('dead', !watching); show('specBar', !!watching);
-        setText($('deadTxt'), 'by ' + (p.lastAttacker ? p.lastAttacker.name : '?') + (G.ffa ? '  -  back in ' + Math.max(1, Math.ceil(p.respawnT)) : G.rule === 'waves' ? '  -  out until the wave is cleared' : '  -  out until the round ends'));
+        setText($('deadTxt'), 'by ' + (p.outBy || (p.lastAttacker ? p.lastAttacker.name : '?')) + (G.rule === 'br' ? '  -  out for this match' : G.ffa ? '  -  back in ' + Math.max(1, Math.ceil(p.respawnT)) : G.rule === 'waves' ? '  -  out until the wave is cleared' : '  -  out until the round ends'));
       }
     } else if (G.phase === 'hub' || G.phase === 'range') {
       updateHub(dt);
     } else if (G.phase === 'roundEnd') {
       G.phaseT -= dt;
-      if (G.podium) podiumStep(dt);
+      if (G.replay) { TR.Modes.replayStep(dt); G.phaseT = 1.55; }   // the play of the match runs first
+      else if (G.podium) podiumStep(dt);
+      else if (G.matchOver && !G.potmDone && G.phaseT <= 1.5) { G.potmDone = true; if (TR.Modes.replayStart()) G.phaseT = 1.55; }
       else if (G.matchOver && !G.podiumDone && G.phaseT <= 1.5) { G.podiumDone = true; if (startPodium()) G.phaseT = POD_TIME; }   // the winners take a bow first
       if (G.phaseT <= 0) { if (G.matchOver) { endPodium(); endMatch(); return; } if (!Net.live || Net.isHost) { G.round++; startRound(); } }
     }
@@ -1121,11 +1155,14 @@
     // camera
     const cam = G.cam, d = p.wep ? p.wep.def : null;
     if (World.big) { R.shadowC = R.shadowC || [0, 0]; R.shadowC[0] = Math.round(cam.x / 16) * 16; R.shadowC[1] = Math.round(cam.z / 16) * 16; }
-    if (G.podium) {
+    if (G.replay) TR.Modes.replayCam(cam, dt);
+    else if (G.podium) {
       // a slow sweep in front of the podium
       const a = Math.sin(G.podium.t * 0.45) * 0.42, r = 6.6 - Math.min(1.2, G.podium.t * 0.3);
       cam.x = Math.sin(a) * r; cam.z = -Math.cos(a) * r; cam.y = POD_Y + 2.15; cam.yaw = Math.atan2(cam.x, cam.z); cam.pitch = -0.1; cam.fov = TR.BASE_FOV; G.adsK = 0;
-    } else if (p.alive && p.veh) TR.Veh.camera(cam, p, dt);
+    } else if (p.alive && p.ride) TR.Modes.rideCam(cam, p, dt);
+    else if (p.alive && p.prop) TR.Modes.propCam(cam, p, dt);
+    else if (p.alive && p.veh) TR.Veh.camera(cam, p, dt);
     else if (p.alive && p.emote) {
       // while you emote the camera steps out in front of you
       const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), dist = Math.max(0.9, Math.min(3.6, World.ray(p.x, p.y + 1.6, p.z, fx, 0, fz, 4) - 0.35));
@@ -1159,7 +1196,7 @@
       cam.fov += (want - cam.fov) * Math.min(1, 14 * dt);
       G.adsK += ((p.ads ? 1 : 0) - G.adsK) * Math.min(1, 14 * dt);
     } else {
-      const mates = G.chars.filter((c) => c !== p && c.team === p.team && c.alive);
+      const mates = G.chars.filter((c) => c !== p && (G.rule === 'br' || c.team === p.team) && c.alive && !c.ride);
       const t = G.spec = mates.length ? mates[(G.specI || 0) % mates.length] : null;
       if (t && p.respawnT < TR.RESPAWN_TIME - 1.4) {
         // follow a living teammate from behind
@@ -1545,10 +1582,15 @@
     drawPads(); drawWeather();
     if (G.pows && G.pows.length) drawPows();
     if (G.podium) drawPodium();
-    for (const c of G.chars) { if (c.alive && !c.veh && !(c === G.player && G.inMatch && !c.emote)) drawChar(c); }
+    for (const c of G.chars) {
+      if (!c.alive || c.veh || c.ride) continue;
+      if (c.prop) TR.Modes.drawProp(c);            // a hider looks like a crate, a barrel or a cone
+      else if (c.boss) TR.Modes.drawBoss(c);
+      else if (!(c === G.player && G.inMatch && !c.emote && !G.replay)) drawChar(c);
+    }
     TR.Veh.draw(); if (G.inMatch) TR.More.draw();
     TR.Phys.draw(); FX.draw();
-    if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium) drawViewmodel(); }
+    if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium && !G.replay && !G.player.prop && !G.player.ride) drawViewmodel(); }
     R.render(G.cam, World.def.env);
   }
 
@@ -1633,11 +1675,11 @@
     const cam = G.cam, box = $('tags');
     let n = 0;
     for (const c of G.chars) {
-      if (c === G.player || !c.alive) continue;
+      if (c === G.player || !c.alive || c.ride || (c.prop && TR.foe(G.player, c))) continue;
       const dist = Math.hypot(c.x - cam.x, c.z - cam.z);
       const radar = G.player.radarT > G.time && dist < 220;   // (a radar scan shows rivals through walls)
       if (TR.foe(G.player, c) && !radar && (dist > 55 || !World.clear(cam.x, cam.y, cam.z, c.x, c.y + 1.5, c.z))) continue;
-      R.project(c.x, c.y + 2.15, c.z, pr);
+      R.project(c.x, c.y + (c.boss ? 5.5 : c.prop ? 1.3 : 2.15), c.z, pr);
       if (!pr.ok) continue;
       let el = tagPool[n];
       if (!el) { el = tagPool[n] = document.createElement('div'); el.innerHTML = '<span></span><em></em><div class="bar"><i></i></div>'; box.appendChild(el); }
@@ -1692,8 +1734,8 @@
       if (v.T.air) { g.save(); g.translate(X(v.x), Z(v.z)); g.rotate(0.785); g.fillRect(-2.5, -2.5, 5, 5); g.restore(); } else g.fillRect(X(v.x) - 2, Z(v.z) - 2, 4, 4);
     }
     for (const c of G.chars) {
-      if (!c.alive || c === G.player || c.veh) continue;
-      if (TR.foe(G.player, c) && c.fireT < -1.5 && !c.zombie && !(G.player.radarT > G.time)) continue; // enemies only show up briefly after shooting (zombies always show)
+      if (!c.alive || c === G.player || c.veh || c.ride) continue;
+      if (TR.foe(G.player, c) && c.fireT < -1.5 && !c.zombie && !c.boss && !(G.player.radarT > G.time && !c.prop)) continue; // enemies only show up briefly after shooting (zombies always show)
       g.fillStyle = c.zombie ? '#7ddc6a' : c.team === 0 ? '#8fbcff' : '#ff7a70';
       g.beginPath(); g.arc(X(c.x), Z(c.z), 3, 0, 6.3); g.fill();
     }
@@ -1941,7 +1983,7 @@
   function renderLobby() {
     options('optMode', ALL_MODES.map((m) => ({ id: m.id, name: m.name || m.id, tip: m.tip })), 'mode', makeRoster);
     // Free-for-all has its own list: the very big maps
-    const big = S().mode === 'ffa';
+    const big = S().mode === 'ffa' || S().mode === 'br';
     if (big && !S().bigmap) S().bigmap = 'random';
     options('optMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat((big ? TR.BIGMAPS : TR.MAPS).map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] }))), big ? 'bigmap' : 'map');
     if (!TR.DIFFS[S().diff]) S().diff = S().diff === 'easy' ? 'l2' : 'l3'; // saves from before bot levels
@@ -1957,7 +1999,10 @@
       ffa: 'Free-for-all: everyone is your rival on a very big map with vehicles, anti-air guns and supply crates. You come back after a knockout. The first to ' + FFA_GOAL + ' knockouts wins.',
       gun: 'Gun Game: every knockout gives you the next gun, and you come back after a knockout. The first to get a knockout with every gun wins.',
       waves: 'Zombies: you and two team mates hold out against waves of zombies. Anyone knocked out comes back when the wave is cleared. See how far you get.',
-      koth: 'King of the Hill: everyone is your rival, and you come back after a knockout. Stand alone in the gold ring in the middle of the map to score a point every second. The first to ' + TR.More.HILL_GOAL + ' points wins.'
+      koth: 'King of the Hill: everyone is your rival, and you come back after a knockout. Stand alone in the gold ring in the middle of the map to score a point every second. The first to ' + TR.More.HILL_GOAL + ' points wins.',
+      br: 'Battle Royale: twelve players drop from a plane onto a very big map with vehicles and supply crates. The safe zone shrinks, and outside it you lose health. Nobody comes back. The last one standing wins.',
+      boss: 'Boss Fight: you and three team mates against MEGA-BOT, a giant robot. Jump over its stomp, run from its rockets and its laser, and aim for the head. Team mates who are knocked out come back each time the robot gets angrier. The bot level sets how tough it is.',
+      hide: 'Hide and Seek: the hiders look like crates, barrels and cones and have 20 seconds to hide. The seekers then have 100 seconds to find and shoot them all. You take turns: one match you hide, the next one you seek.'
     }[G.mode.rule];
     if (special) $('rules').innerHTML = '<b style="color:var(--gold)">' + special + '</b>' + (G.mode.rule === 'gun' ? '' : ' You choose your weapons in the game when the match starts, and M opens the loadout and shop again.') + ' Every knockout pays money.';
     else $('rules').innerHTML = 'Team knockout: when you are knocked out you stay out until the round ends, and so does everyone else. Knock out the whole rival team to win the round. The first team to win ' + WIN_ROUNDS + ' rounds wins the match.'
@@ -1980,6 +2025,13 @@
     const el = $('onMsg'); el.textContent = text || ''; el.className = 'lotip' + (warn ? ' warn' : '');
     const busy = Net.state === 'opening';
     $('onCreate').disabled = busy; $('onJoin').disabled = busy;
+  }
+  // JOIN in the friends list: the online screen with your friend's room code already typed in
+  function joinRoom(code) {
+    toOnline(true);
+    if ($('online').classList.contains('hidden')) return;   // (online play is still locked: the message says why)
+    $('onCode').value = code;
+    if ($('onName').value) $('onJoin').click(); else onStatus('Type a name, then press JOIN to enter your friend\'s room.');
   }
   function toOnline(quiet) {
     if (quiet !== true) { A.init(); A.play('ui'); }

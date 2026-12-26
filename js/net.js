@@ -709,4 +709,45 @@
       c.walkAmt += (M.min(1, sp / 5) - c.walkAmt) * M.min(1, 10 * dt);
     }
   };
+
+  // ---------- friends: who is playing right now ----------
+  // Every player has a friend code. While you use the friends list your game keeps one line open to the introduction
+  // service under that code. A friend's game asks "are you there?" and yours answers with your name and, when you are
+  // in an online room, the room code. Nothing else is sent and nothing is stored anywhere.
+  let fsig = null, fcode = '', fup = false, finfo = null;
+  const fasks = {};
+  Net.friends = {
+    up() { return fup; },
+    start(code, info) {
+      finfo = info;
+      if (fsig && fcode === code) return;
+      this.stop(); fcode = code;
+      const me = fsig = signal(PRE + 'f-' + code, {
+        open: () => { if (fsig === me) fup = true; },
+        fail: () => { if (fsig === me) { fsig = null; fup = false; } },
+        keep: () => fsig === me,
+        msg: (m) => {
+          const p = m && m.payload;
+          if (fsig !== me || !p || typeof p !== 'object') return;
+          if (m.type === 'OFFER' && p.fr === 1 && typeof m.src === 'string' && m.src.indexOf(PRE + 'f-') === 0) {
+            const i = finfo ? finfo() : {};
+            me.send('ANSWER', m.src, { fr: 2, k: String(p.k || '').slice(0, 24), n: i.n || '', r: i.r || '', s: i.s || '' });
+          } else if (m.type === 'ANSWER' && p.fr === 2) {
+            const q = fasks[p.k];
+            if (!q || m.src !== PRE + 'f-' + q.code) return;
+            delete fasks[p.k]; clearTimeout(q.t);
+            q.cb({ on: true, name: Net.clean(p.n, 12).replace(/[^\w \-]/g, '').trim(), room: /^[A-Z]{5}$/.test(p.r) ? p.r : '', what: p.s === 'room' || p.s === 'match' ? p.s : 'lobby' });
+          }
+        }
+      });
+    },
+    stop() { if (fsig) fsig.close(); fsig = null; fup = false; },
+    // is the friend with this code playing right now? cb gets { on, name, room, what }
+    ask(code, cb) {
+      if (!fsig || !fup) { cb({ on: false, wait: true }); return; }
+      const k = rid();
+      fasks[k] = { code, cb, t: setTimeout(() => { if (fasks[k]) { delete fasks[k]; cb({ on: false }); } }, 4000) };
+      fsig.send('OFFER', PRE + 'f-' + code, { fr: 1, k });
+    }
+  };
 })();

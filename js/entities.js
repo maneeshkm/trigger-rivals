@@ -864,7 +864,7 @@
     // A shove: a blast or a heavy swing throws a body. carry = how long it flies before its legs take over again.
     // src = who did the shoving (left out for a blast); minor = a small nudge, not worth telling other players about
     knock(c, ix, iy, iz, carry, src, minor) {
-      if (!c.alive || c.dummy) return;
+      if (!c.alive || c.dummy || c.boss) return;
       if (TR.Net.live && !TR.Net.knock(c, ix, iy, iz, carry, src, minor)) return;
       c.vx += ix; c.vz += iz;
       if (iy > 0) { c.vy = Math.max(c.vy, 0) + iy; c.onGround = false; }
@@ -874,6 +874,7 @@
     // stab = the E attack of a backstab blade; only that one can knock a target out from behind.
     melee(c, stab) {
       const w = c.wep, d = w.def;
+      if (c.prop || c.ride || c.boss) return false;
       if (w.cd > 0) return false;
       w.cd = 1 / d.rate; c.fireT = 0; c.kick = 1;
       if (TR.Net.live) TR.Net.swung(c, stab);
@@ -928,6 +929,7 @@
       if (c === TR.G.player && TR.G.ui) TR.G.ui.notice('WAR HORN', 'You run faster for ' + TR.HORN_TIME + ' seconds');
     },
     throwNade(c, power) {
+      if (c.prop || c.ride) return;
       const w = c.wep, d = w.def, n = this.launch(c, power), N = TR.Nades;
       n.util = d.util || 'frag'; n.wid = w.id; n.fuse = d.fuse || 1.7; n.owner = c; n.dmg = d.dmg; n.radius = d.blast || N.RADIUS; n.col = d.col; n.burn = d.burn || 0;
       if (n.util === 'mine') {
@@ -945,6 +947,7 @@
     },
     fire(c) {
       const G = TR.G, w = c.wep, d = w.def;
+      if (c.prop || c.ride || c.boss) return false;   // a hider, somebody in the plane and the boss robot do not use weapons
       if (d.melee) return this.melee(c);
       if (d.throw) return false;
       if (w.cd > 0 || w.reloadT > 0) return false;
@@ -990,8 +993,9 @@
         const wallT = t, through = d.pierce ? [] : null; // a piercing beam hits everyone between you and the wall
         for (const e of G.chars) {
           if (!e.alive || e.veh || !TR.foe(c, e)) continue;
-          const tb = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.36, e.y, e.z - 0.36, e.x + 0.36, e.y + 1.42, e.z + 0.36);
-          const th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.25, e.y + 1.42, e.z - 0.25, e.x + 0.25, e.y + 1.9, e.z + 0.25);
+          const bw = e.bw || 0.36, bh = e.bh || 1.42, hw = e.hw || 0.25, hh = e.hh || 1.9;   // (the boss is bigger, a hider's crate is smaller)
+          const tb = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - bw, e.y, e.z - bw, e.x + bw, e.y + bh, e.z + bw);
+          const th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - hw, e.y + bh, e.z - hw, e.x + hw, e.y + hh, e.z + hw);
           if (through) { if (Math.min(tb, th) < wallT) through.push([e, th < tb, Math.min(tb, th)]); continue; }
           if (tb < t) { t = tb; victim = e; head = false; }
           if (th < t) { t = th; victim = e; head = true; }
@@ -1119,7 +1123,7 @@
             if (solid(nx, ny, nz)) { boom = true; break; }
             n.x = nx; n.y = ny; n.z = nz;
             if (TR.Phys.at(nx, ny, nz) || TR.Veh.at(nx, ny, nz, n.veh)) boom = true;
-            for (const e of G.chars) if (e.alive && TR.foe(n.owner, e) && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) boom = true;
+            for (const e of G.chars) if (e.alive && TR.foe(n.owner, e) && Math.abs(e.x - n.x) < (e.bw || 0.36) + 0.14 && Math.abs(e.z - n.z) < (e.bw || 0.36) + 0.14 && n.y > e.y && n.y < e.y + (e.hh || 1.9) + 0.05) boom = true;
           }
           n.life -= dt;
           if (n.col) FX.puff(n.x, n.y, n.z, 0, 0, 0, 0.18, 0.2, n.col, 0.5, -0.7);
@@ -1139,7 +1143,7 @@
           const h1 = flyStep(n, dt / 2), h2 = flyStep(n, dt / 2), hit = h1 || h2;
           let touched = null;
           if (n.touch || n.util === 'impact' || n.util === 'sticky' || n.util === 'fire') {
-            for (const e of G.chars) if (e.alive && TR.foe(n.owner, e) && Math.abs(e.x - n.x) < 0.5 && Math.abs(e.z - n.z) < 0.5 && n.y > e.y && n.y < e.y + 1.95) { touched = e; break; }
+            for (const e of G.chars) if (e.alive && TR.foe(n.owner, e) && Math.abs(e.x - n.x) < (e.bw || 0.36) + 0.14 && Math.abs(e.z - n.z) < (e.bw || 0.36) + 0.14 && n.y > e.y && n.y < e.y + (e.hh || 1.9) + 0.05) { touched = e; break; }
           }
           if (hit || touched) {
             if (n.util === 'impact' || n.util === 'fire' || (n.touch && touched)) boom = true;
@@ -1393,6 +1397,12 @@
   const Phys = TR.Phys = {
     props: [], bits: [], hitT: 0, thudT: 0,
     clear() { this.props.length = 0; this.bits.length = 0; },
+    // one crate, barrel or cone standing at a spot (a hider in hide and seek looks like this)
+    drawKind(kind, x, y, z, ry, glow) {
+      const R = TR.R, k = KINDS[kind];
+      M.trs(pb, x, y + k.h / 2, z, 0, ry, 1, 1, 1);
+      for (const a of SHAPES[kind]) { M.trs(pc, a[0], a[1], a[2], 0, a[8] || 0, a[3], a[4], a[5]); M.mul(pm, pb, pc); R.box(pm, a[6][0], a[6][1], a[6][2], Math.max(a[7] || 0, glow || 0)); }
+    },
     add(kind, x, z) {
       const k = KINDS[kind];
       const p = { kind, k, x, y: 0, z, ox: x, oz: z, vx: 0, vy: 0, vz: 0, radius: k.r, height: k.h, onGround: true, hitWall: false, rx: 0, ry: Math.random() * 6.283, rv: 0, sv: 0, hp: k.hp || 0, fuse: 0, dead: false, deadT: 0, by: null };
@@ -1729,7 +1739,7 @@
       const b = c.bot, G = TR.G, side = c.team === 0 ? 1 : -1; // Blue spawns on the -x side, so its rivals live on +x
       let best = null, bd = Infinity;
       for (const e of G.chars) {
-        if (!e.alive || !TR.foe(c, e)) continue;
+        if (!e.alive || !TR.foe(c, e) || c.prop || (e.prop && !(e.seenT > G.time))) continue;
         const dist = Math.hypot(e.x - c.x, e.z - c.z);
         if (dist < bd) { bd = dist; best = e; }
       }
@@ -1774,13 +1784,14 @@
         b.scanT = 0.12 + Math.random() * 0.08;
         let best = null, bestScore = Infinity;
         for (const e of G.chars) {
-          if (!e.alive || !TR.foe(c, e)) continue;
+          if (!e.alive || !TR.foe(c, e) || c.prop) continue;   // (a hider looks for nobody)
           const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz);
           if (dist > b.diff.see) continue;
           const facing = Math.abs(TR.angDiff(Math.atan2(-dx, -dz), c.yaw));
           if (facing > 1.75 && dist > 5 && !(b.alertT > 0 && b.alert === e)) continue;
           if (!World.clear(c.x, c.y + 1.62, c.z, e.x, e.y + 1.15, e.z)) continue;
           if (TR.Nades.smoked(c.x, c.y + 1.62, c.z, e.x, e.y + 1.15, e.z)) continue;
+          if (e.prop && !TR.Modes.spotted(c, e, dist)) continue;   // hide and seek: a crate that keeps still fools a seeker
           const score = dist * (b.target === e ? 0.8 : 1);
           if (score < bestScore) { bestScore = score; best = e; }
         }

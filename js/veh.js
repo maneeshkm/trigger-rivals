@@ -372,8 +372,9 @@
     let t = World.ray(ox, oy, oz, dx, dy, dz, g.range), victim = null, head = false;
     for (const e of G.chars) {
       if (!e.alive || e.veh || e === c || !TR.foe(c, e)) continue;
-      const tb = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.36, e.y, e.z - 0.36, e.x + 0.36, e.y + 1.42, e.z + 0.36);
-      const th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - 0.25, e.y + 1.42, e.z - 0.25, e.x + 0.25, e.y + 1.9, e.z + 0.25);
+      const bw = e.bw || 0.36, bh = e.bh || 1.42, hw = e.hw || 0.25, hh = e.hh || 1.9;   // (the boss is bigger, a hider's crate is smaller)
+      const tb = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - bw, e.y, e.z - bw, e.x + bw, e.y + bh, e.z + bw);
+      const th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - hw, e.y + bh, e.z - hw, e.x + hw, e.y + hh, e.z + hw);
       if (tb < t) { t = tb; victim = e; head = false; }
       if (th < t) { t = th; victim = e; head = true; }
     }

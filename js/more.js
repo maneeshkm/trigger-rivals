@@ -10,7 +10,7 @@
   const n2 = (x) => Math.round(x * 100) / 100;
 
   // ---------- lifetime stats ----------
-  const ST0 = ['ko', 'out', 'heads', 'wins', 'games', 'dmg', 'best', 'air', 'bomb', 'vehx', 'melee', 'crates', 'strikes', 'flak', 'hillw'];
+  const ST0 = ['ko', 'out', 'heads', 'wins', 'games', 'dmg', 'best', 'air', 'bomb', 'vehx', 'melee', 'crates', 'strikes', 'flak', 'hillw', 'brw', 'bossw', 'hidew'];
   function st() {
     const s = S();
     if (!s.st || typeof s.st !== 'object') s.st = {};
@@ -41,7 +41,10 @@
     king: { name: 'Hill King', icon: '\u{1F3F0}', how: 'Win 3 matches of King of the Hill', need: ['hillw', 3] },
     trail: { name: 'Trailblazer', icon: '\u{1F9ED}', how: 'Reach battle pass level 5', need: ['pass', 5] },
     elite: { name: 'Elite', icon: '\u{1F48E}', how: 'Reach battle pass level 20', need: ['pass', 20] },
-    master: { name: 'Pass Master', icon: '\u{1F451}', how: 'Finish the battle pass (level 30)', need: ['pass', 30] }
+    master: { name: 'Pass Master', icon: '\u{1F451}', how: 'Finish the battle pass (level 30)', need: ['pass', 30] },
+    last: { name: 'Last One Standing', icon: '\u{1FA82}', how: 'Win a Battle Royale', need: ['brw', 1] },
+    wreck: { name: 'Robot Wrecker', icon: '\u{1F916}', how: 'Win 3 Boss Fights', need: ['bossw', 3] },
+    ghost: { name: 'Master of Disguise', icon: '\u{1F47B}', how: 'Win 3 matches of Hide and Seek', need: ['hidew', 3] }
   };
 
   // ---------- the battle pass: 30 levels, each one gives its reward the moment you reach it ----------
@@ -83,6 +86,7 @@
   const HILL_GOAL = 60, HILL_R = 5.5;
   const hasTitle = (id) => { const t = TITLES[id]; return !!t && (!t.need || val(t.need[0]) >= t.need[1]); };
   const BOT_TITLES = Object.keys(TITLES).filter((k) => k);
+  const FABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', FRIEND_MAX = 20;   // friend codes: six letters and digits (none that look alike)
 
   // ---------- supply crates ----------
   const CRATE_GUNS = ['minigun', 'rpg', 'railgun', 'launcher'];
@@ -120,6 +124,7 @@
     reset() {
       const G = TR.G;
       this.crates.length = 0; this.strikes.length = 0; this.crateT = 30; G.strike = 0; this.hill = null;
+      if (TR.Modes) TR.Modes.clear();
       for (const c of G.chars || []) { c.chute = 0; c.radarT = 0; c.crateOld = null; c.hook = null; c.hookFx = null; c.hookCd = 0; c.vault = 0; }
     },
     roundStart() {
@@ -145,12 +150,12 @@
       t.best = Math.max(t.best, att.streak || 0);
     },
     damage(amt) { const G = TR.G; if (G.inMatch && G.phase === 'live' && amt > 0) st().dmg += amt; },
-    matchEnd(won) { const t = st(); t.games++; if (won) { t.wins++; if (TR.G.rule === 'koth') t.hillw++; } TR.save.store(); },
+    matchEnd(won) { const t = st(); t.games++; if (won) { t.wins++; const k = { koth: 'hillw', br: 'brw', boss: 'bossw', hide: 'hidew' }[TR.G.rule]; if (k) t[k] = (t[k] || 0) + 1; } TR.save.store(); },
 
     // ---- killstreak rewards: 3 = radar scan, 5 = air strike, 7 = supply drop. Returns the line shown to the player. ----
     streak(att, v) {
       const G = TR.G, n = att.streak, me = att === G.player;
-      if (v.zombie || att.zombie || G.rule === 'waves' || (n !== 3 && n !== 5 && n !== 7)) return '';
+      if (v.zombie || att.zombie || att.boss || G.rule === 'waves' || (n !== 3 && n !== 5 && n !== 7)) return '';
       if (n === 3) { att.radarT = G.time + 12; return 'RADAR SCAN: every rival shows on your map for 12 seconds'; }
       if (n === 5) {
         if (me) { G.strike = (G.strike || 0) + 1; return 'AIR STRIKE ready: aim at the ground and ' + (I.touch ? 'tap STRIKE' : 'press Q'); }
@@ -272,6 +277,8 @@
     },
     // where a bot would like to walk: to a crate that has landed close by
     lure(c) {
+      const md = TR.Modes.lure(c);   // battle royale: into the zone. Hide and seek: to a hiding place, or wandering about
+      if (md) return md;
       const h = this.hill;
       if (h && TR.G.rule === 'koth') { const a = c.id * 2.4, r = 1.2 + (c.id % 3) * 1.1; return { x: h.x + Math.cos(a) * r, z: h.z + Math.sin(a) * r }; }   // everybody wants the hill
       let best = null, bd = 70;
@@ -371,6 +378,7 @@
       if (c.onGround || !c.alive || c.veh) { c.chute = 0; return; }
       if (c.chute < 0) return;
       if (!c.chute) {
+        if (c.dive) { if (c.vy < -34) c.vy = -34; if (c.y - groundY(c.x, c.z) > 30) return; c.dive = false; }   // battle royale: you dive first, the parachute opens near the ground
         if (c.vy < -10 && World.ray(c.x, c.y + 0.1, c.z, 0, -1, 0, 7) >= 7) { c.chute = 0.001; if (c === G.player) { A.play('spawn', 0.5); G.ui.notice('PARACHUTE', I.touch ? 'Steer with the stick. SLIDE lets go.' : 'Steer with the move keys. ' + G.K('slide') + ' lets go.'); } }
         return;
       }
@@ -391,11 +399,13 @@
     step(dt) {
       const G = TR.G;
       for (const c of G.chars) if (c.puppet) this.chutePuppet(c, dt);
+      TR.Modes.record(dt);
       this.strikeStep(dt); this.crateStep(dt);
     },
 
     draw() {
       const G = TR.G, t = G.time;
+      TR.Modes.draw();
       for (const c of G.chars) {
         if (!c.alive || !(c.chute > 0) || c.veh) continue;
         const col = TR.colOf(c), open = Math.min(1, c.chute * 4);
@@ -457,6 +467,7 @@
     // crates and air strikes on the small map
     mini(g, X, Z) {
       const t = TR.G.time, hl = this.hill;
+      TR.Modes.mini(g, X, Z);
       if (hl && TR.G.rule === 'koth') { g.strokeStyle = hl.own ? (hl.own === TR.G.player ? '#4be37a' : '#ff5a4d') : '#ffd23f'; g.lineWidth = 2; g.beginPath(); g.arc(X(hl.x), Z(hl.z), 7, 0, 6.3); g.stroke(); }
       for (const k of this.crates) { g.fillStyle = '#ffd23f'; g.fillRect(X(k.x) - 3.5, Z(k.z) - 3.5, 7, 7); g.strokeStyle = '#1a1300'; g.lineWidth = 1; g.strokeRect(X(k.x) - 3.5, Z(k.z) - 3.5, 7, 7); }
       for (const s of this.strikes) { if (s.t < -0.9) continue; g.strokeStyle = Math.sin(t * 14) > 0 ? '#ff4d3d' : '#ffd23f'; g.lineWidth = 2; g.beginPath(); g.arc(X(s.x), Z(s.z), 6, 0, 6.3); g.stroke(); }
@@ -490,11 +501,85 @@
       return false;
     },
 
+    // ---------- friends: see who is playing, and join their room ----------
+    fstat: {}, fpoll: 0,
+    fid() {
+      const s = S();
+      if (!/^[A-Z2-9]{6}$/.test(s.fid || '')) { let c = ''; for (let i = 0; i < 6; i++) c += FABC[(Math.random() * FABC.length) | 0]; s.fid = c; TR.save.store(); }
+      return s.fid;
+    },
+    flist() { const s = S(); if (!Array.isArray(s.friends)) s.friends = []; return s.friends; },
+    // your game answers friends who ask whether you are playing (only once you have opened the friends list)
+    friendsOn() {
+      const N = TR.Net, G = TR.G;
+      if (!window.WebSocket || !N.friends) return;
+      N.friends.start(this.fid(), () => ({ n: S().name || '', r: N.on && N.code ? N.code : '', s: N.on && N.code ? 'room' : G.inMatch && G.phase !== 'hub' && G.phase !== 'range' ? 'match' : 'lobby' }));
+    },
+    friendsAsk() {
+      const N = TR.Net;
+      if (!N.friends) return;
+      for (const f of this.flist()) {
+        N.friends.ask(f.c, (r) => {
+          if (r.wait && this.fstat[f.c]) return;
+          this.fstat[f.c] = r;
+          if (r.on && r.name && r.name !== f.n) { f.n = r.name; TR.save.store(); }
+          if (this.tab === 'friends' && $('frList')) this.friendsList();
+        });
+      }
+    },
+    friendsList() {
+      const el = $('frList'), list = this.flist();
+      if (!el) return;
+      if (!list.length) { el.innerHTML = '<div class="frnone">No friends yet. Ask a friend for their code and add it above.</div>'; return; }
+      el.innerHTML = list.map((f) => {
+        const r = this.fstat[f.c], on = !!(r && r.on);
+        const what = !r || r.wait ? 'Checking\u2026' : !on ? 'Not playing right now' : r.room ? 'In an online room' : r.what === 'match' ? 'In a match against bots' : 'In the lobby';
+        return '<div class="frrow' + (on ? ' on' : '') + '"><i></i><b>' + esc(f.n || 'Friend') + '</b><small>' + esc(f.c) + '</small><span>' + what + '</span>' +
+          (on && r.room ? '<button class="frb go" data-j="' + esc(r.room) + '">JOIN</button>' : '') + '<button class="frb" data-x="' + esc(f.c) + '">REMOVE</button></div>';
+      }).join('');
+      el.querySelectorAll('[data-j]').forEach((b) => { b.onclick = () => { A.play('ui'); if (this.done) this.done(); TR.G.ui.joinRoom(b.dataset.j); }; });
+      el.querySelectorAll('[data-x]').forEach((b) => { b.onclick = () => { A.play('ui'); const s = S(); s.friends = this.flist().filter((f) => f.c !== b.dataset.x); delete this.fstat[b.dataset.x]; TR.save.store(); this.friendsList(); }; });
+    },
+    friendsRender() {
+      const body = $('pfBody'), code = this.fid();
+      S().fshare = 1; TR.save.store(); this.friendsOn();
+      body.innerHTML = '<div class="frme"><span>YOUR FRIEND CODE</span><b id="frCode">' + code + '</b><button class="frb go" id="frCopy">COPY</button></div>' +
+        '<div class="pfhint">Give your code to a friend and add theirs here. You then see when the other is playing, and you can join their online room with one click.</div>' +
+        '<div class="fradd"><input id="frIn" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="FRIEND CODE" aria-label="Friend code"><button class="frb go" id="frAdd">ADD FRIEND</button><span id="frMsg"></span></div><div id="frList"></div>';
+      const inp = $('frIn'), msg = (t, bad) => { const m = $('frMsg'); m.textContent = t; m.className = bad ? 'bad' : ''; };
+      inp.oninput = () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
+      const add = () => {
+        const c = inp.value.toUpperCase(), list = this.flist();
+        if (!/^[A-Z2-9]{6}$/.test(c)) { A.play('empty'); msg('A friend code has 6 letters and numbers.', true); return; }
+        if (c === code) { A.play('empty'); msg('That is your own code.', true); return; }
+        if (list.some((f) => f.c === c)) { A.play('empty'); msg('That friend is already on your list.', true); return; }
+        if (list.length >= FRIEND_MAX) { A.play('empty'); msg('Your list is full (' + FRIEND_MAX + ' friends).', true); return; }
+        list.push({ c, n: '' }); TR.save.store(); inp.value = ''; A.play('buy'); msg('Added. They need to add your code too, to see you.');
+        this.friendsList(); this.friendsAsk();
+      };
+      $('frAdd').onclick = add;
+      inp.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') add(); };
+      inp.onkeyup = (e) => e.stopPropagation();
+      $('frCopy').onclick = () => {
+        A.play('ui');
+        const ok = () => msg('Code copied. Send it to your friend.'), no = () => msg('Your code is ' + code + '. Write it down or type it to your friend.');
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(ok, no); else no(); } catch (x) { no(); }
+      };
+      this.friendsList();
+      setTimeout(() => this.friendsAsk(), 600);
+      clearInterval(this.fpoll);
+      this.fpoll = setInterval(() => {
+        if (this.tab !== 'friends' || $('profile').classList.contains('hidden') || !$('frList')) { clearInterval(this.fpoll); this.fpoll = 0; return; }
+        this.friendsAsk();
+      }, 8000);
+    },
+
     // ---------- the profile screen: your stats and your titles ----------
     tab: 'stats',
     render() {
       const t = st(), body = $('pfBody');
       document.querySelectorAll('#pfTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === this.tab));
+      if (this.tab === 'friends') { this.friendsRender(); return; }
       if (this.tab === 'pass') {
         const b = bp(), lv = b.got, into = lv >= PASS_MAX ? PASS_STEP : b.xp - lv * PASS_STEP;
         let h = '<div class="bphead"><b>LEVEL ' + lv + ' / ' + PASS_MAX + '</b><div class="xpbar"><i style="width:' + Math.round(100 * Math.min(1, into / PASS_STEP)) + '%"></i></div><span>' +
@@ -540,11 +625,14 @@
         cell('Matches played', num(t.games)) + cell('Matches won', num(t.wins), rate + ' of your matches') + cell('Best streak', num(t.best), 'knockouts in a row') + cell('Damage dealt', num(t.dmg)) +
         cell('Favourite weapon', esc(favName), fn ? num(fn) + ' knockouts' : '') + cell('Knockouts from the air', num(t.air)) + cell('Vehicles destroyed', num(t.vehx)) + cell('Supply crates opened', num(t.crates)) +
         cell('Air strikes called', num(t.strikes)) + cell('Bomb knockouts', num(t.bomb)) + cell('Melee knockouts', num(t.melee)) + cell('Best zombie wave', num(S().bestWave)) +
+        cell('Battle Royale wins', num(t.brw)) + cell('Boss Fights won', num(t.bossw)) + cell('Hide and Seek wins', num(t.hidew)) + cell('King of the Hill wins', num(t.hillw)) +
         '</div>';
     },
     init(done) {
       document.querySelectorAll('#pfTabs button').forEach((b) => { b.onclick = () => { A.play('ui'); this.tab = b.dataset.t; this.render(); }; });
       $('pfDone').onclick = () => { A.play('ui'); done(); };
+      this.done = done;
+      if (S().fshare) setTimeout(() => this.friendsOn(), 1500);   // you have used the friends list: friends can see when you play
     }
   };
 })();
