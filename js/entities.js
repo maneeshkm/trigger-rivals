@@ -1102,6 +1102,19 @@
           for (let s = 0; s < 3 && !boom; s++) {
             const h = dt / 3;
             if (n.kind === 'lob') n.vy -= 16 * h;
+            else if (n.kind === 'bomb') n.vy -= 24 * h;
+            else if (n.home) {
+              // a missile turns towards the rival it is locked on to, a little at a time
+              const e = n.home, ev = e.veh, tx = (ev ? ev.x : e.x) - n.x, ty = (ev ? ev.y + ev.height / 2 : e.y + 1) - n.y, tz = (ev ? ev.z : e.z) - n.z;
+              const tl = Math.hypot(tx, ty, tz) || 1, sp = Math.hypot(n.vx, n.vy, n.vz) || 1, dot = TR.clamp((n.vx * tx + n.vy * ty + n.vz * tz) / (sp * tl), -1, 1), ang = Math.acos(dot);
+              if (!e.alive || (dot < -0.2 && n.life < 4.6)) n.home = null;   // it flew past: it does not come back round
+              else if (ang > 0.001) {
+                const f = Math.min(1, n.turn * h / ang);
+                let ux = n.vx / sp + (tx / tl - n.vx / sp) * f, uy = n.vy / sp + (ty / tl - n.vy / sp) * f, uz = n.vz / sp + (tz / tl - n.vz / sp) * f;
+                const ul = Math.hypot(ux, uy, uz) || 1;
+                n.vx = ux / ul * sp; n.vy = uy / ul * sp; n.vz = uz / ul * sp;
+              }
+            }
             const nx = n.x + n.vx * h, ny = n.y + n.vy * h, nz = n.z + n.vz * h;
             if (solid(nx, ny, nz)) { boom = true; break; }
             n.x = nx; n.y = ny; n.z = nz;
@@ -1281,6 +1294,16 @@
       for (const n of this.list) {
         if (n.kind) {
           const rocket = n.kind === 'rocket', yaw = Math.atan2(-n.vx, -n.vz), pitch = Math.atan2(n.vy, Math.hypot(n.vx, n.vz));
+          if (n.kind === 'bomb' || n.msl) {
+            // a bomb is fat and dark with a yellow nose; a missile is thin and white with a red nose
+            const b = n.kind === 'bomb', cp = Math.cos(pitch), fx = -Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(yaw) * cp, w = b ? 0.46 : 0.2, len = b ? 1.1 : 1.0;
+            M.trs(m0, n.x, n.y, n.z, pitch, yaw, w, w, len); if (b) R.box(m0, 0.2, 0.23, 0.2, 0); else R.box(m0, 0.92, 0.92, 0.9, 0);
+            M.trs(m0, n.x + fx * len * 0.55, n.y + fy * len * 0.55, n.z + fz * len * 0.55, pitch, yaw, w * 0.72, w * 0.72, len * 0.22); if (b) R.box(m0, 0.95, 0.75, 0.15, 0); else R.box(m0, 0.9, 0.2, 0.16, 0);
+            M.trs(m0, n.x - fx * len * 0.45, n.y - fy * len * 0.45, n.z - fz * len * 0.45, pitch, yaw, w * 1.9, 0.05, len * 0.26); R.box(m0, 0.5, 0.52, 0.55, 0);
+            M.trs(m0, n.x - fx * len * 0.45, n.y - fy * len * 0.45, n.z - fz * len * 0.45, pitch, yaw, 0.05, w * 1.9, len * 0.26); R.box(m0, 0.5, 0.52, 0.55, 0);
+            if (!b) { M.trs(m0, n.x - fx * 0.6, n.y - fy * 0.6, n.z - fz * 0.6, 0, 0, 0.36, 0.36, 0.36); R.glow(m0, 1, 0.6, 0.2, 0.6); }
+            continue;
+          }
           if (n.col) { M.trs(m0, n.x, n.y, n.z, pitch, yaw, 0.16, 0.16, 0.3); R.glow(m0, n.col[0], n.col[1], n.col[2], 0.95); M.trs(m0, n.x, n.y, n.z, 0, 0, 0.4, 0.4, 0.4); R.glow(m0, n.col[0], n.col[1], n.col[2], 0.4); continue; }
           M.trs(m0, n.x, n.y, n.z, pitch, yaw, rocket ? 0.16 : 0.2, rocket ? 0.16 : 0.2, rocket ? 0.6 : 0.24);
           if (n.burn) R.box(m0, 0.95, 0.4, 0.12, 0.6); else R.box(m0, 0.22, 0.42, 0.2, 0);

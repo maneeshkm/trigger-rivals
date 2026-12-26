@@ -9,17 +9,20 @@
     buggy: { name: 'Buggy', hp: 320, r: 1.25, h: 1.5, max: 27, acc: 20, rev: 9, turn: 2.3, cam: 6.4, camY: 2.5, tip: 'Very fast. Run your rivals over', help: 'drive' },
     jeep: { name: 'Army Jeep', hp: 550, r: 1.45, h: 1.9, max: 21, acc: 14, rev: 8, turn: 1.9, cam: 7.2, camY: 3.1, gun: 'mg', tip: 'A machine gun on the back', help: 'drive' },
     tank: { name: 'Tank', hp: 1500, r: 2.0, h: 2.3, max: 11, acc: 8, rev: 6, turn: 1.25, cam: 10, camY: 4.3, gun: 'cannon', gun2: 'mg', tip: 'Slow, tough, with a big cannon', help: 'drive' },
-    heli: { name: 'Helicopter', hp: 650, r: 1.9, h: 2.8, max: 23, cam: 11, camY: 3.6, gun: 'mg', gun2: 'rocket', air: true, tip: 'Fly anywhere. Gun and rockets', help: 'heli' },
-    jet: { name: 'Jet', hp: 480, r: 2.1, h: 1.9, max: 64, cam: 13, camY: 3.4, gun: 'mg', gun2: 'rocket', air: true, jet: true, tip: 'The fastest thing in the sky', help: 'jet' }
+    heli: { name: 'Helicopter', hp: 650, r: 1.9, h: 2.8, max: 23, cam: 11, camY: 3.6, gun: 'mg', gun2: 'missile', bomb: 1.6, air: true, tip: 'Fly anywhere. Gun, bombs and missiles', help: 'heli' },
+    jet: { name: 'Jet', hp: 480, r: 2.1, h: 1.9, max: 64, cam: 13, camY: 3.4, gun: 'mg', gun2: 'missile', bomb: 3.5, air: true, jet: true, tip: 'The fastest thing in the sky. Bombs and missiles', help: 'jet' }
   };
   const GUNS = {
     mg: { name: 'machine gun', rate: 9, dmg: 15, range: 240, spread: 0.014, wid: 'v_mg', snd: 'rifle' },
     cannon: { name: 'cannon', rate: 0.5, dmg: 170, blast: 6.5, speed: 75, wid: 'v_cannon', snd: 'thump' },
-    rocket: { name: 'rockets', rate: 1.3, dmg: 120, blast: 5.5, speed: 62, wid: 'v_rocket', snd: 'rocket' }
+    rocket: { name: 'rockets', rate: 1.3, dmg: 120, blast: 5.5, speed: 62, wid: 'v_rocket', snd: 'rocket' },
+    // a missile follows the rival it is locked on to; a bomb just falls
+    missile: { name: 'missiles', rate: 1.1, dmg: 130, blast: 5.5, speed: 72, wid: 'v_missile', snd: 'rocket', homing: true },
+    bomb: { name: 'bombs', dmg: 180, blast: 8, wid: 'v_bomb' }
   };
   // what the knockout feed says when a vehicle did it
-  TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_ram: 'RUN OVER', v_wreck: 'WRECK' };
-  const MAX_BOT_RIDERS = 5, CEILING = 125, TAKEOFF = 26, JET_SLOW = 32, JET_CRUISE = 46;
+  TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_missile: 'MISSILE', v_bomb: 'BOMB', v_ram: 'RUN OVER', v_wreck: 'WRECK' };
+  const MAX_BOT_RIDERS = 5, CEILING = 125, TAKEOFF = 26, JET_SLOW = 32, JET_CRUISE = 46, BOMB_G = 24, BOMB_MIN_Y = 2.5;
 
   // ---------- how they look: lists of boxes [x, y, z, width, height, length, colour, glow], nose towards -z ----------
   const K = [0.12, 0.12, 0.14], GY = [0.46, 0.48, 0.52], LAMP = [1, 0.95, 0.7], GLASS = [0.45, 0.75, 0.95], WHITE = [0.93, 0.93, 0.9], SKIN = [0.96, 0.8, 0.64];
@@ -95,8 +98,8 @@
     if (v.driver) v.driver.veh = null;
     v.x = d.x; v.y = 0; v.dy = 0; v.z = d.z; v.yaw = d.yaw; v.pit = 0; v.roll = 0; v.vx = v.vy = v.vz = 0; v.spd = 0;
     v.hp = v.T.hp; v.alive = true; v.deadT = 0; v.wreckT = 0; v.driver = null; v.onGround = true; v.hitWall = false; v.air = false;
-    v.cd = 0; v.cd2 = 0; v.aimYaw = d.yaw; v.aimPit = 0; v.aimP = null; v.rotor = 0; v.rotorV = 0; v.idleT = 0; v.sndT = 0; v.side = 1; v.airT = 0; v.lastAtt = null;
-    const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.yaw = d.yaw; q.pitch = 0; q.fire = q.fire2 = false;
+    v.cd = 0; v.cd2 = 0; v.cd3 = 0; v.lock = null; v.aimYaw = d.yaw; v.aimPit = 0; v.aimP = null; v.rotor = 0; v.rotorV = 0; v.idleT = 0; v.sndT = 0; v.side = 1; v.airT = 0; v.lastAtt = null;
+    const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.yaw = d.yaw; q.pitch = 0; q.fire = q.fire2 = q.bomb = false;
   }
 
   // local point (x right, y up, z back) on a vehicle -> where it is in the world
@@ -124,7 +127,7 @@
     }
     c.x = px; c.y = py; c.z = pz; c.vx = v.vx * 0.4; c.vz = v.vz * 0.4; c.vy = thrown ? 7 : 0; c.onGround = false;
     if (c.bot) { c.bot.vehCd = TR.G.time + 14; c.bot.repathT = 0; c.bot.veh = null; c.yaw = v.yaw; }
-    const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = false;
+    const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = q.bomb = false; v.lock = null;
   }
 
   // ---------- damage ----------
@@ -191,6 +194,31 @@
     const dx = px - v.x, dy = py - (v.y + v.T.h), dz = pz - v.z;
     v.aimYaw = Math.atan2(-dx, -dz); v.aimPit = clamp(Math.atan2(dy, Math.hypot(dx, dz) || 1), -0.3, 0.75);
   }
+  // The rival a missile would follow: the one closest to the line (ox,oy,oz) -> (dx,dy,dz), in plain sight and not too far.
+  function findLock(v, c, ox, oy, oz, dx, dy, dz) {
+    let best = null, bs = 0.955;
+    for (const e of TR.G.chars) {
+      if (!e.alive || e === c || e.veh === v || !TR.foe(c, e)) continue;
+      const ev = e.veh, ex = (ev ? ev.x : e.x) - ox, ey = (ev ? ev.y + ev.height / 2 : e.y + 1) - oy, ez = (ev ? ev.z : e.z) - oz, d = Math.hypot(ex, ey, ez);
+      if (d < 8 || d > 280) continue;
+      const dot = (ex * dx + ey * dy + ez * dz) / d;
+      if (dot <= bs || !World.clear(ox, oy, oz, ox + ex, oy + ey, oz + ez)) continue;
+      bs = dot; best = e;
+    }
+    return best;
+  }
+  // A bomb lets go under a flying vehicle: it keeps the speed the vehicle had and falls.
+  function dropBomb(v, c) {
+    const G = TR.G, T = v.T, g = GUNS.bomb;
+    if (!T.bomb || v.cd3 > 0 || v.y < BOMB_MIN_Y) return;
+    v.cd3 = 1 / T.bomb;
+    const p = world(v, 0, T.jet ? 0.75 : 0.15, 0.2);
+    TR.Nades.list.push({ wid: g.wid, owner: c, veh: v, dmg: g.dmg, radius: g.blast, life: 9, kind: 'bomb', x: p[0], y: p[1], z: p[2], vx: v.vx, vy: v.vy - 2, vz: v.vz });
+    if (c === G.player) {
+      A.play('magin', 0.7);
+      if (G.time - (v.whT || -9) > 0.9) { v.whT = G.time; A.tone(1500, 520, 1.1, 'sine', 0.05); }   // the whistle of a falling bomb
+    }
+  }
   const mz = [0, 0, 0];
   function muzzle(v, kind, dx, dy, dz) {
     if (v.type === 'jeep') { const p = world(v, 0, 2.33, 0.95); mz[0] = p[0] + dx * 1.4; mz[1] = p[1] + dy * 1.4; mz[2] = p[2] + dz * 1.4; }
@@ -208,12 +236,14 @@
     let dx = P[0] - v.x, dy = P[1] - (v.y + T.h), dz = P[2] - v.z, l = Math.hypot(dx, dy, dz) || 1;
     const o = muzzle(v, kind, dx / l, dy / l, dz / l), ox = o[0], oy = o[1], oz = o[2];
     dx = P[0] - ox; dy = P[1] - oy; dz = P[2] - oz; l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
-    if (T.jet || (T.air && kind === 'rocket')) {
+    const human = c === G.player && !TR.debug.auto;
+    const lock = !g.homing ? null : human ? v.lock : findLock(v, c, ox, oy, oz, dx, dy, dz);
+    if (T.jet || (T.air && g.blast)) {
       // fixed guns: they only fire the way the nose points (within a small cone)
       const cp = Math.cos(v.pit), nx = -Math.sin(v.yaw) * cp, ny = Math.sin(v.pit), nz = -Math.cos(v.yaw) * cp;
       if (dx * nx + dy * ny + dz * nz < (T.jet ? 0.95 : 0.8)) { dx = nx; dy = ny; dz = nz; }
     }
-    const human = c === G.player && !TR.debug.auto, err = human ? (g.spread || 0) : (g.spread || 0) + c.bot.diff.aim * 1.4;
+    const err = human ? (g.spread || 0) : (g.spread || 0) + c.bot.diff.aim * 1.4;
     dx += (Math.random() + Math.random() - 1) * err; dy += (Math.random() + Math.random() - 1) * err; dz += (Math.random() + Math.random() - 1) * err;
     l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
     c.fireT = 0.06;
@@ -222,7 +252,7 @@
     if (g.blast) {
       // a shell or a rocket: it flies, and explodes on whatever it meets
       const push = Math.max(0, v.vx * dx + v.vy * dy + v.vz * dz), sp = g.speed + push;
-      TR.Nades.list.push({ wid: g.wid, owner: c, veh: v, dmg: g.dmg, radius: g.blast, life: 4.5, col: kind === 'cannon' ? [1, 0.8, 0.4] : null, kind: 'rocket', x: ox, y: oy, z: oz, vx: dx * sp, vy: dy * sp, vz: dz * sp });
+      TR.Nades.list.push({ wid: g.wid, owner: c, veh: v, dmg: g.dmg, radius: g.blast, life: g.homing ? 5.5 : 4.5, col: kind === 'cannon' ? [1, 0.8, 0.4] : null, kind: 'rocket', msl: !!g.homing, home: lock && lock.alive ? lock : null, turn: human ? 2.3 : 0.8, x: ox, y: oy, z: oz, vx: dx * sp, vy: dy * sp, vz: dz * sp });
       FX.burst(ox, oy, oz, [1, 0.8, 0.4], 5, 4, 0.14);
       return;
     }
@@ -368,11 +398,17 @@
       b.vSee = !!best && World.clear(v.x, v.y + T.h, v.z, best.x, best.y + 1.1, best.z) && !TR.Nades.smoked(v.x, v.y + T.h, v.z, best.x, best.y + 1.1, best.z);
     }
     const t = b.vt && b.vt.alive ? b.vt : null;
-    q.fire = q.fire2 = false; q.strafe = 0; q.up = 0;
+    q.fire = q.fire2 = q.bomb = false; q.strafe = 0; q.up = 0;
     // badly damaged: get out while you can
     if (!T.air && v.hp < T.hp * 0.2) { leave(c, v); return; }
     const tx = t ? t.x : 0, tz = t ? t.z : 0, dx = tx - v.x, dz = tz - v.z, dist = Math.hypot(dx, dz), want = Math.atan2(-dx, -dz);
     if (t) setAim(v, t.x, t.y + 1.0, t.z);
+    // bombs: let go when the place a bomb would land is right on a rival on the ground
+    const onGround = t && !(t.veh && t.veh.T.air && t.veh.y > 3);
+    if (T.bomb && onGround && v.y > t.y + 6) {
+      const tf = (v.vy - 2 + Math.sqrt((v.vy - 2) * (v.vy - 2) + 2 * BOMB_G * (v.y - t.y))) / BOMB_G;
+      if (Math.hypot(v.x + v.vx * tf - t.x, v.z + v.vz * tf - t.z) < (T.jet ? 12 : 8)) q.bomb = true;
+    }
     if (T.jet) {
       q.thr = 1; q.steer = 0;
       if (!v.air) { q.yaw = v.yaw; q.pitch = 0.2; }
@@ -382,7 +418,11 @@
         if (b.jetMode === 'away') {
           // fly on past, then come round again
           q.yaw = b.jetYaw; q.pitch = clamp((66 - v.y) * 0.02, -0.25, 0.45);
-          if (b.jetT <= 0) b.jetMode = 'attack';
+          if (b.jetT <= 0) { b.jetMode = 'attack'; b.jetBomb = Math.random() < 0.5; b.jetT = 12; }   // (every other pass or so is a bombing run)
+        } else if (b.jetBomb && onGround && b.jetT > 0) {
+          // a bombing run: level and low, straight over the rival
+          q.yaw = want; q.pitch = clamp((t.y + 40 - v.y) * 0.03, -0.3, 0.3);
+          if (dist < 14) { b.jetMode = 'away'; b.jetT = 4 + Math.random() * 2; b.jetYaw = v.yaw; }
         } else {
           q.yaw = want; q.pitch = !t || dist > 260 ? clamp((60 - v.y) * 0.02, -0.25, 0.4) : pitchTo - 0.06;
           const lined = t && Math.abs(angDiff(want, v.yaw)) < 0.12 && Math.abs(pitchTo - v.pit) < 0.14;
@@ -397,7 +437,11 @@
       // helicopter: climb, close in, then circle and shoot
       const alt = 25 + (v.id % 3) * 4;
       q.yaw = want; q.up = clamp((alt - v.y) * 0.4, -1, 1);
+      // every so often it stops circling and flies right over its rival to drop bombs
+      b.runT = (b.runT === undefined ? -4 - (v.id % 4) * 2 : b.runT) - dt;
+      if (b.runT < -(7 + (v.id % 4) * 2)) b.runT = 10;
       if (v.y < 12) { q.thr = 0; q.strafe = 0; }
+      else if (b.runT > 0 && onGround) { q.thr = dist > 3 ? 1 : 0; }
       else if (dist > 55) { q.thr = 1; }
       else if (dist < 26) { q.thr = -0.6; q.strafe = b.strafe; }
       else { q.thr = 0.15; q.strafe = b.strafe * 0.8; }
@@ -466,15 +510,21 @@
     ride(c, dt) {
       const v = c.veh, G = TR.G, q = v.in;
       if (!v.alive) { c.veh = null; return; }
-      if (G.phase !== 'live') { q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = false; return; }
+      if (G.phase !== 'live') { q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = q.bomb = false; return; }
       if (c.isPlayer && !TR.debug.auto) {
         const sens = 0.0023 * TR.save.data.sens * (G.cam.fov / TR.BASE_FOV), k = I.keys;
         c.yaw -= I.mdx * sens; c.pitch = clamp(c.pitch - I.mdy * sens, -1.25, 1.2);
         const side = clamp((k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + (I.ax || 0), -1, 1);
         const fwd = clamp((k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + (I.az || 0), -1, 1);
         q.thr = fwd; q.steer = -side; q.strafe = side; q.up = (k.Space ? 1 : 0) - (k.ShiftLeft || k.ShiftRight || k.KeyC ? 1 : 0);
-        q.yaw = c.yaw; q.pitch = c.pitch; q.fire = !!I.L; q.fire2 = !!I.R || !!k.KeyE;
+        q.yaw = c.yaw; q.pitch = c.pitch; q.fire = !!I.L;
+        // in the air: E lets bombs go and R (or right click) fires a missile. On the ground E is the second gun.
+        const T = v.T; q.fire2 = !!I.R || !!(T.bomb ? k.KeyR : k.KeyE); q.bomb = !!T.bomb && !!k.KeyE;
         const P = camAim(c, v); setAim(v, P[0], P[1], P[2]);
+        if (T.gun2 && GUNS[T.gun2].homing) {
+          const oy = v.y + T.h, lx = P[0] - v.x, ly = P[1] - oy, lz = P[2] - v.z, ll = Math.hypot(lx, ly, lz) || 1;
+          v.lock = findLock(v, c, v.x, oy, v.z, lx / ll, ly / ll, lz / ll);
+        }
         if (I.just.KeyF) { I.just.KeyF = false; leave(c, v); A.play('ui'); }   // (the key is used up, or you would climb straight back in)
       } else botDrive(c, v, dt);
     },
@@ -491,7 +541,7 @@
           if (v.deadT <= 0) { reset(v); FX.beam(v.x, v.z, [1, 1, 1], 0.6); }
           continue;
         }
-        v.cd -= dt; v.cd2 -= dt;
+        v.cd -= dt; v.cd2 -= dt; v.cd3 -= dt;
         const T = v.T;
         if (T.jet) flyJet(v, dt); else if (T.air) flyHeli(v, dt); else driveGround(v, dt);
         if (!v.alive) continue;   // (it crashed just now)
@@ -501,6 +551,7 @@
           if (!c.isPlayer || TR.debug.auto) { c.yaw = v.aimYaw; c.pitch = v.aimPit; }
           if (v.in.fire) fire(v, c, 0);
           if (v.in.fire2) fire(v, c, 1);
+          if (v.in.bomb) dropBomb(v, c);
           v.idleT = 0;
         } else {
           // left somewhere for a long time with nobody around: it is brought back to its spot
@@ -627,6 +678,13 @@
         }
         if (v.type === 'heli' && c && Math.sin(G.time * 9) > 0.3) boxAt(base, 0, 0.6, 0.9, 0.2, 0.14, 0.2, [1, 0.2, 0.2], 1);
       }
+      // the rival your missile is locked on to: a red marker above them
+      const pv = G.player.veh, lk = pv && pv.alive ? pv.lock : null;
+      if (lk && lk.alive) {
+        const ev = lk.veh, lx = ev ? ev.x : lk.x, ly = ev ? ev.y + ev.height + 1.4 : lk.y + 2.7, lz = ev ? ev.z : lk.z;
+        const s = clamp(Math.hypot(lx - cam.x, ly - cam.y, lz - cam.z) * 0.014, 0.3, 3) * (1 + Math.sin(G.time * 10) * 0.15);
+        M.trs(m1, lx, ly, lz, 0.6, G.time * 3, s, s, s); R.glow(m1, 1, 0.22, 0.18, 0.9);
+      }
     },
 
     // the prompt beside a free vehicle, and the panel that replaces your ammo while you drive
@@ -641,15 +699,17 @@
         if (near) tip.innerHTML = '<kbd>' + (touch ? 'DRIVE' : key) + '</kbd> ' + (near.T.air ? 'Fly the ' : 'Drive the ') + near.T.name + '<span>' + near.T.tip + '</span>';
       }
       document.body.classList.toggle('vehOn', !!(near || v));
-      $('hud').classList.toggle('driving', !!v);
+      $('hud').classList.toggle('driving', !!v); $('hud').classList.toggle('flying', !!(v && v.T.bomb));
       box.classList.toggle('hidden', !v);
       const tb = $('tDrive'); if (tb) { const s = v ? 'EXIT' : 'DRIVE'; if (tb.textContent !== s) tb.textContent = s; }
       if (!v) return;
       const T = v.T, hp = Math.max(0, Math.ceil(v.hp)), f = clamp(v.hp / T.hp, 0, 1);
-      const g1n = T.gun ? 'Click ' + GUNS[T.gun].name : '', g2n = T.gun2 ? (G.K ? G.K('aim') : 'E') + ' ' + GUNS[T.gun2].name : '';
-      const move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 EXIT get out'
+      const kE = G.K ? G.K('aim') : 'E', kR = G.K ? G.K('reload') : 'R';
+      const g1n = T.gun ? 'Click ' + GUNS[T.gun].name : '', g2n = T.bomb ? kE + ' drop bombs \u00b7 ' + kR + ' missile' : T.gun2 ? kE + ' ' + GUNS[T.gun2].name : '';
+      const move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.bomb ? ' \u00b7 BOMB drop bombs \u00b7 MISSILE missile' : T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 EXIT get out'
         : (T.jet ? 'W faster \u00b7 S slower \u00b7 Mouse steers \u00b7 it lifts off by itself' : T.air ? 'WASD fly \u00b7 Space up \u00b7 Shift down \u00b7 Mouse turns' : 'WASD drive \u00b7 Mouse aims') + (g1n ? ' \u00b7 ' + g1n : '') + (g2n ? ' \u00b7 ' + g2n : '') + ' \u00b7 ' + key + ' get out';
-      const info = T.jet ? Math.round(v.spd * 9) + ' km/h \u00b7 ' + Math.round(v.y) + ' m up' : T.air ? Math.round(v.y) + ' m up' : Math.round(Math.abs(v.spd) * 3.6) + ' km/h';
+      const info = (T.jet ? Math.round(v.spd * 9) + ' km/h \u00b7 ' + Math.round(v.y) + ' m up' : T.air ? Math.round(v.y) + ' m up' : Math.round(Math.abs(v.spd) * 3.6) + ' km/h')
+        + (v.lock && v.lock.alive ? ' \u00b7 MISSILE LOCKED ON' : T.bomb && v.y < BOMB_MIN_Y ? ' \u00b7 take off to drop bombs' : '');
       const txt = T.name + '|' + hp + '|' + info + '|' + move;
       if (txt === this.hudTxt) return;
       this.hudTxt = txt;

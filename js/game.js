@@ -2077,7 +2077,9 @@
   let slotIds = '';
   function touchHud(p, w) {
     const d = w.def;
-    setText($('tAim'), d.reflect ? 'BLOCK' : d.backstab ? 'STAB' : 'AIM');
+    const fly = p.veh && p.veh.T.bomb;   // flying: those two buttons are the bombs and the missile
+    setText($('tAim'), fly ? 'BOMB' : d.reflect ? 'BLOCK' : d.backstab ? 'STAB' : 'AIM');
+    setText($('tReload'), fly ? 'MISSILE' : 'RELOAD');
     setText($('tFire'), d.throw ? (p.satchel ? 'BOOM' : 'THROW') : d.melee ? 'HIT' : 'FIRE');
     const ids = p.weapons.map((x) => x.id).join(), bar = $('tSlots');
     if (ids !== slotIds) { slotIds = ids; bar.innerHTML = p.weapons.map((x, i) => '<button class="tb w" data-slot="' + i + '"><img alt="" src="' + (ICONS[x.id] || (ICONS[x.id] = TR.gunIcon(x.id, 96, 48))) + '"></button>').join(''); }
