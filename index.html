@@ -118,7 +118,7 @@ body.touch #hubSettings{display:none}
 #loTabB #loEmote .tile b{bottom:17px}
 .lotabs{display:flex;gap:8px;justify-content:center;margin:2px 0 4px} .lotabs button{border:0;font:inherit;font-size:13px;font-weight:900;letter-spacing:.5px;color:#fff;background:#2a3350;border-radius:9px;padding:6px 16px} .lotabs button.on{background:var(--gold);color:#1a1300}
 .tile .sw{position:absolute;left:22%;right:22%;top:6px;height:20px;border-radius:6px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.22),0 0 0 2px rgba(0,0,0,.35)} .tile.locked .sw{opacity:.6}
-#loTabB .tile{height:64px} #loTabB .tile b{bottom:8px} #loadout #loWSkin .tile{height:74px} #loadout #loWSkin .tile b{bottom:15px} #loadout #loWSkin .tile img{height:34px}
+#loTabB .tile,#loTabD .tile{height:64px} #loTabB .tile b,#loTabD .tile b{bottom:8px} #loadout #loCharm .tile{height:78px} #loadout #loCharm .tile img{height:44px;top:4px} #loadout #loWSkin .tile{height:74px} #loadout #loWSkin .tile b{bottom:15px} #loadout #loWSkin .tile img{height:34px}
 #loWSkin{max-height:548px;overflow-y:auto;padding-right:4px;scrollbar-width:thin} body.touch #loWSkin{max-height:none;overflow:visible;padding-right:0}
 .tile .rar{position:absolute;left:4px;top:4px;font-style:normal;font-size:8px;font-weight:900;letter-spacing:.5px;text-transform:uppercase;border-radius:5px;padding:1px 5px;color:#10141f} .tile.locked .rar{opacity:.85}
 .tile.case{background:linear-gradient(#8a6bff,#2a1d66)} body.touch .tile .rar{letter-spacing:0;padding:1px 3px}
@@ -525,19 +525,22 @@ body.touch .opt{padding:12px 8px}
   <div class="panel">
     <h1 class="big" id="loTitle">LOADOUT</h1>
     <div class="lomoney">Money: <b id="loMoney">$0</b></div>
-    <div class="lotabs"><button id="loTabW" class="on">WEAPONS</button><button id="loTabK">SKINS</button><button id="loTabS">STYLE: wraps, knockout effects, outfits, emotes</button></div>
+    <div class="lotabs"><button id="loTabW" class="on">WEAPONS</button><button id="loTabK">SKINS</button><button id="loTabS">STYLE: wraps, outfits, emotes</button><button id="loTabX">EXTRAS: charms, knockout effects</button></div>
     <div id="loTabA">
     <h2>Primary <i class="kb">key 1</i></h2><div class="grid g8" id="loPrimary"></div>
     <h2>Secondary <i class="kb">key 2</i></h2><div class="grid g8" id="loOther"></div>
     <h2>Melee <i class="kb">key 3</i></h2><div class="grid g8" id="loMelee"></div>
     <h2>Utilities <i class="kb">key 4: hold click to wind up, let go to throw</i><i class="tpi">hold the button to wind up, let go to throw</i></h2><div class="grid g8" id="loUtil"></div>
     </div>
+    <div id="loTabD" class="hidden">
+    <h2>Charms <i>a trinket that hangs from the weapon you hold. Click again to take it off</i></h2><div class="grid g8" id="loCharm"></div>
+    <h2>Knockout effects <i>what pops out of a rival you knock out. Click again to take it off</i></h2><div class="grid g8" id="loKo"></div>
+    </div>
     <div id="loTabC" class="hidden">
     <h2>Skins <i>a new look for one weapon. Click again to take it off. Scroll down for more</i></h2><div class="grid g8" id="loWSkin"></div>
     </div>
     <div id="loTabB" class="hidden">
     <h2>Wraps <i>a colour for every weapon you hold</i></h2><div class="grid g8" id="loSkin"></div>
-    <h2>Knockout effects <i>what pops out of a rival you knock out. Click again to take it off</i></h2><div class="grid g8" id="loKo"></div>
     <h2>Outfits <i>your chest keeps the team colour</i></h2><div class="grid g8" id="loFit"></div>
     <h2>Emotes <i>buy with money</i></h2><div class="grid g8" id="loEmote"></div>
     </div>
@@ -567,13 +570,13 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798300031"></script>
-<script src="js/render.js?v=1798300031"></script>
-<script src="js/maps.js?v=1798300031"></script>
-<script src="js/entities.js?v=1798300031"></script>
-<script src="js/net.js?v=1798300031"></script>
-<script src="js/prog.js?v=1798300031"></script>
-<script src="js/veh.js?v=1798300031"></script>
-<script src="js/game.js?v=1798300031"></script>
+<script src="js/core.js?v=1798400036"></script>
+<script src="js/render.js?v=1798400036"></script>
+<script src="js/maps.js?v=1798400036"></script>
+<script src="js/entities.js?v=1798400036"></script>
+<script src="js/net.js?v=1798400036"></script>
+<script src="js/prog.js?v=1798400036"></script>
+<script src="js/veh.js?v=1798400036"></script>
+<script src="js/game.js?v=1798400036"></script>
 </body>
 </html>

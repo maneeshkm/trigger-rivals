@@ -653,6 +653,44 @@
     gator: { wep: 'chainsaw', model: 'chainsaw_gator', name: 'Gator Saw', r: 'r', tip: 'A green gator with eyes and teeth' },
     unicorn: { wep: 'warhorn', model: 'warhorn_unicorn', name: 'Unicorn Horn', r: 'l', tip: 'White and pink with sparkles' }
   };
+  // ---- charms: a small trinket that hangs from the weapon you hold. Parts are measured from the hook, and y goes down. ----
+  const face = (pts, s, col, glow) => pts.map((p) => [-0.011, p[0], p[1], 0.002, s, s, col, glow]);   // small marks on the side you see
+  TR.CHARMS = {
+    star: { name: 'Lucky Star', price: 3000, boxes: [[0, -0.05, 0, 0.012, 0.05, 0.016, GOLD, 0.5], [0, -0.05, 0, 0.012, 0.016, 0.05, GOLD, 0.5], [0, -0.05, 0, 0.012, 0.03, 0.03, GOLD, 0.5]] },
+    heart: { name: 'Heart', price: 3000, boxes: [[0, -0.04, -0.012, 0.012, 0.02, 0.02, CRED], [0, -0.04, 0.012, 0.012, 0.02, 0.02, CRED], [0, -0.052, 0, 0.012, 0.022, 0.044, CRED], [0, -0.066, 0, 0.012, 0.014, 0.022, CRED]] },
+    duck: { name: 'Rubber Duck', price: 4000, boxes: [[0, -0.056, 0.004, 0.022, 0.026, 0.042, YEL], [0, -0.036, -0.012, 0.02, 0.022, 0.022, YEL], [0, -0.038, -0.028, 0.012, 0.008, 0.012, ORG]].concat(face([[-0.033, -0.014]], 0.006, BK)) },
+    dice: { name: 'Lucky Dice', price: 4000, boxes: [[0, -0.05, 0, 0.032, 0.032, 0.032, WHT]].concat(face([[-0.041, -0.009], [-0.05, 0], [-0.059, 0.009]], 0.007, BK).map((a) => { a[0] = -0.017; return a; })) },
+    smiley: { name: 'Smiley', price: 4000, boxes: [[0, -0.05, 0, 0.014, 0.042, 0.042, YEL]].concat(face([[-0.043, -0.009], [-0.043, 0.009]], 0.008, BK), [[-0.011, -0.06, 0, 0.002, 0.006, 0.022, BK]]) },
+    cherry: { name: 'Cherries', price: 4000, boxes: [[0, -0.058, -0.013, 0.018, 0.02, 0.02, CRED], [0, -0.062, 0.013, 0.018, 0.02, 0.02, CRED], [0, -0.038, -0.007, 0.004, 0.024, 0.004, GRN], [0, -0.04, 0.007, 0.004, 0.028, 0.004, GRN], [0, -0.03, 0.014, 0.008, 0.006, 0.018, LIME]] },
+    mushroom: { name: 'Mushroom', price: 5000, boxes: [[0, -0.04, 0, 0.032, 0.018, 0.044, CRED], [0, -0.059, 0, 0.016, 0.022, 0.018, BONE]].concat(face([[-0.04, -0.011], [-0.038, 0.01]], 0.008, WHT).map((a) => { a[0] = -0.017; return a; })) },
+    donut: { name: 'Donut', price: 5000, boxes: [[0, -0.036, 0, 0.016, 0.012, 0.042, PINK], [0, -0.064, 0, 0.016, 0.012, 0.042, CRUST], [0, -0.05, -0.015, 0.016, 0.016, 0.012, PINK], [0, -0.05, 0.015, 0.016, 0.016, 0.012, CRUST]] },
+    ghost: { name: 'Little Ghost', price: 6000, boxes: [[0, -0.046, 0, 0.02, 0.034, 0.032, WHT, 0.3], [0, -0.067, -0.011, 0.02, 0.01, 0.008, WHT, 0.3], [0, -0.067, 0.011, 0.02, 0.01, 0.008, WHT, 0.3], [0, -0.067, 0, 0.02, 0.008, 0.006, WHT, 0.3]].concat(face([[-0.042, -0.007], [-0.042, 0.007]], 0.007, BK)) },
+    moon: { name: 'Moon', price: 6000, boxes: [[0, -0.036, 0.004, 0.012, 0.012, 0.026, YEL, 0.7], [0, -0.05, -0.009, 0.012, 0.02, 0.012, YEL, 0.7], [0, -0.064, 0.004, 0.012, 0.012, 0.026, YEL, 0.7]] },
+    bolt: { name: 'Lightning Bolt', price: 7000, boxes: [[0, -0.036, 0.007, 0.01, 0.02, 0.014, YEL, 1], [0, -0.05, 0, 0.01, 0.012, 0.032, YEL, 1], [0, -0.064, -0.007, 0.01, 0.02, 0.014, YEL, 1]] },
+    gem: { name: 'Diamond', price: 8000, boxes: [[0, -0.04, 0, 0.014, 0.016, 0.034, GEM, 0.9], [0, -0.054, 0, 0.014, 0.014, 0.022, GEM, 0.9], [0, -0.066, 0, 0.014, 0.012, 0.01, GEM, 0.9]] },
+    // only the owner of the game can wear this one
+    crown: { name: "Founder's Crown", owner: true, boxes: [[0, -0.058, 0, 0.022, 0.014, 0.046, GOLD, 0.7], [0, -0.043, -0.017, 0.022, 0.018, 0.009, GOLD, 0.7], [0, -0.04, 0, 0.022, 0.024, 0.009, GOLD, 0.7], [0, -0.043, 0.017, 0.022, 0.018, 0.009, GOLD, 0.7], [-0.012, -0.058, 0, 0.002, 0.009, 0.009, CY, 1], [-0.012, -0.058, -0.015, 0.002, 0.007, 0.007, CRED, 1], [-0.012, -0.058, 0.015, 0.002, 0.007, 0.007, CRED, 1]] }
+  };
+  for (const id in TR.CHARMS) { const ch = TR.CHARMS[id]; ch.boxes = [[0, -0.012, 0, 0.005, 0.026, 0.005, SV]].concat(ch.boxes); TR.GUNS['charm_' + id] = { muzzle: 0, hand: 0, boxes: ch.boxes }; }
+  // The charm placed on a weapon: on the side you see, hanging under its first part. Each part also carries how far below the hook it is (for the swing).
+  const charmCache = new Map();
+  TR.charmOn = (gun, id) => {
+    const ch = TR.CHARMS[id];
+    if (!ch || !gun) return null;
+    let m = charmCache.get(gun);
+    if (!m) charmCache.set(gun, m = {});
+    if (!m[id]) {
+      // the hook: on the left side of the thickest part, a little in front of the hand (near the handle on a blade)
+      const zA = gun.hand + (gun.muzzle - gun.hand) * (gun.pose ? 0.06 : 0.42), S = 1.7;
+      let b = null;
+      for (const a of gun.boxes) if (Math.abs(a[0]) < 0.05 && a[3] >= 0.02 && a[4] >= 0.02 && Math.abs(a[2] - zA) <= a[5] / 2 && (!b || a[3] * a[4] > b[3] * b[4])) b = a;
+      const z = b ? zA : gun.boxes[0][2];
+      b = b || gun.boxes[0];
+      const x = b[0] - b[3] / 2 - 0.016, y = b[1] + b[4] / 2 - 0.004;
+      m[id] = ch.boxes.map((a) => [a[0] * S + x, a[1] * S + y, a[2] * S + z, a[3] * S, a[4] * S, a[5] * S, a[6], a[7], -a[1] * S]);
+    }
+    return m[id];
+  };
   // the model a character shows for a weapon: its skin if one is on, else the weapon's own
   TR.gunOf = (c, wid) => { const k = c && c.loadout && c.loadout.skins && TR.SKINS[c.loadout.skins[wid]]; return TR.GUNS[k && k.wep === wid ? k.model : wid]; };
   for (const id in TR.GUNS) TR.GUNS[id].top = Math.max.apply(null, TR.GUNS[id].boxes.map((a) => a[1] + a[4] / 2));

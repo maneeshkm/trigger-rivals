@@ -34,7 +34,7 @@
   };
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const nameHtml = (c) => '<span class="' + (c.team === 0 ? 'cb' : 'cr') + '">' + esc(c.name) + '</span>';
+  const nameHtml = (c) => '<span class="' + (c.team === 0 ? 'cb' : 'cr') + '">' + (c.loadout && c.loadout.own ? '\u{1F451} ' : '') + esc(c.name) + '</span>';
   function setText(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
 
@@ -385,6 +385,35 @@
   };
   for (const id in KOFX) PRICES['k_' + id] = KOFX[id].price;
   const ownsKo = (id) => !!(S().owned && S().owned['k_' + id]);
+  for (const id in TR.CHARMS) if (TR.CHARMS[id].price) PRICES['c_' + id] = TR.CHARMS[id].price;
+  // ---- the owner of the game. A private key signs one device in; the game only holds a double hash of it, so the key
+  // cannot be read out of the code. Other players get the single hash as proof, which they can check but not make. ----
+  function sha256(str) {
+    const K = [], H = [], prime = (n) => { for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; }, frac = (x) => ((x - Math.floor(x)) * 4294967296) | 0;
+    for (let n = 2, i = 0; i < 64; n++) if (prime(n)) { if (i < 8) H[i] = frac(Math.sqrt(n)); K[i++] = frac(Math.cbrt(n)); }
+    const by = Array.from(new TextEncoder().encode(str)), bits = by.length * 8, w = new Int32Array(64), rr = (x, n) => (x >>> n) | (x << (32 - n));
+    by.push(0x80); while (by.length % 64 !== 56) by.push(0);
+    for (let i = 7; i >= 0; i--) by.push(i >= 4 ? 0 : (bits >>> (i * 8)) & 255);
+    for (let o = 0; o < by.length; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = (by[o + i * 4] << 24) | (by[o + i * 4 + 1] << 16) | (by[o + i * 4 + 2] << 8) | by[o + i * 4 + 3];
+      for (let i = 16; i < 64; i++) { const a = w[i - 15], b = w[i - 2]; w[i] = (w[i - 16] + (rr(a, 7) ^ rr(a, 18) ^ (a >>> 3)) + w[i - 7] + (rr(b, 17) ^ rr(b, 19) ^ (b >>> 10))) | 0; }
+      let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0, t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0; H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+    }
+    return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+  const OWNER_H2 = 'bbbaafe59a477d03a3233f79146468c3e70db9e2484d67990b7c69af74f1e3e7', proofSeen = {};
+  let ownerProof = '';   // set while this device is signed in as the owner
+  function ownerSignIn(key) { const k = String(key || '').trim(); if (k.length < 8 || k.length > 64) return false; const h1 = sha256(k); if (sha256(h1) !== OWNER_H2) return false; ownerProof = h1; return true; }
+  const isOwner = () => !!ownerProof;
+  // is this the owner's proof? (asked for loadouts that come from other computers)
+  function ownerOk(p) { if (typeof p !== 'string' || p.length !== 64) return false; if (!(p in proofSeen)) proofSeen[p] = sha256(p) === OWNER_H2; return proofSeen[p]; }
+  const ownsCharm = (id) => (TR.CHARMS[id].owner ? isOwner() : !!(S().owned && S().owned['c_' + id]));
+  const crown = (c) => (c.loadout && c.loadout.own ? '\u{1F451} ' : '');   // the owner's name carries a crown
   const ALL_FREE = false;
   const owns = (id) => ALL_FREE || !PRICES[id] || !!(S().owned && S().owned[id]);
   // Emotes always cost money, also while the weapons are free for testing. Wave has no price: everyone starts with it.
@@ -408,9 +437,10 @@
     if (!UTILS.includes(S().util) || !owns(S().util)) S().util = UTILS[0];
     if (!TR.EMOTES[S().emote] || !ownsEmote(S().emote)) S().emote = 'wave';
     if (!FINISHES[S().skin] || !ownsLook('skin', S().skin)) S().skin = '';
-    if (!OUTFITS[S().fit] || OUTFITS[S().fit].hidden || !ownsLook('fit', S().fit)) S().fit = '';
+    if (!OUTFITS[S().fit] || OUTFITS[S().fit].hidden || !ownsLook('fit', S().fit) || (OUTFITS[S().fit].owner && !isOwner())) S().fit = '';
     if (!KOFX[S().ko] || !ownsKo(S().ko)) S().ko = '';
-    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit, skins: mySkins(), ko: S().ko };
+    if (!TR.CHARMS[S().charm] || !ownsCharm(S().charm)) S().charm = '';
+    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit, skins: mySkins(), ko: S().ko, charm: S().charm, own: ownerProof };
   }
   // one skin for every weapon that has one, picked at random, so bots show the skins too
   function botSkins() { const o = {}; for (const id in TR.SKINS) { const w = TR.SKINS[id].wep; if (!o[w] || Math.random() < 0.5) o[w] = id; } return o; }
@@ -418,8 +448,8 @@
     const pool = (level || S().diff) === 'l1' ? ['rifle', 'smg', 'shotgun', 'tommy'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper', 'tommy', 'heavyrifle'];
     const lv = level || S().diff, util = lv === 'l3' ? TR.pick(['grenade', 'grenade', 'impact', 'molotov', 'flash']) : 'grenade';   // the better bots throw these
     // some bots dress up and carry a coloured weapon, so a match has some variety
-    const fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden), fins = Object.keys(FINISHES).filter((k) => k);
-    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.4 ? botSkins() : {}, ko: Math.random() < 0.3 ? TR.pick(Object.keys(KOFX)) : '' };
+    const fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden && !OUTFITS[k].owner), fins = Object.keys(FINISHES).filter((k) => k), charms = Object.keys(TR.CHARMS).filter((k) => !TR.CHARMS[k].owner);
+    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.4 ? botSkins() : {}, ko: Math.random() < 0.3 ? TR.pick(Object.keys(KOFX)) : '', charm: Math.random() < 0.3 ? TR.pick(charms) : '' };
   }
 
   // A loadout that came from another computer: only real weapons, each in its own slot.
@@ -427,7 +457,9 @@
     const g = lo && Array.isArray(lo.guns) ? lo.guns : [], perk = lo && TR.PERKS[lo.perk] ? lo.perk : 'armor';
     const guns = [PRIMARIES.includes(g[0]) ? g[0] : PRIMARIES[0], SECONDARIES.includes(g[1]) ? g[1] : SECONDARIES[0]];
     if (g.length > 2) guns.push(MELEES.includes(g[2]) ? g[2] : MELEES[0], UTILS.includes(g[3]) ? g[3] : UTILS[0]);
-    return { guns, perk, skin: lo && FINISHES[lo.skin] ? lo.skin : '', fit: lo && OUTFITS[lo.fit] && !OUTFITS[lo.fit].hidden ? lo.fit : '', skins: cleanSkins(lo && lo.skins), ko: lo && KOFX[lo.ko] ? lo.ko : '' };
+    const boss = ownerOk(lo && lo.own), ch = lo && TR.CHARMS[lo.charm];   // only the real owner may show the owner's things
+    return { guns, perk, skin: lo && FINISHES[lo.skin] ? lo.skin : '', fit: lo && OUTFITS[lo.fit] && !OUTFITS[lo.fit].hidden && (!OUTFITS[lo.fit].owner || boss) ? lo.fit : '', skins: cleanSkins(lo && lo.skins), ko: lo && KOFX[lo.ko] ? lo.ko : '',
+      charm: ch && (!ch.owner || boss) ? lo.charm : '', own: boss ? lo.own : '' };
   }
   const pvpOpen = () => ALL_FREE || S().botWins >= PVP_WINS;   // online play opens after 3 wins against bots (open for everyone in test mode)
 
@@ -507,7 +539,8 @@
     });
     TR.Prog.card();
     show('tutCard', !S().tut);   // first time here: offer the tutorial
-    toast('LOBBY', I.touch ? 'Tap PLAY for a random match, or walk onto a pad to pick a mode.' : 'Press PLAY (or Enter) for a random match, or walk onto a pad to pick a mode.', 6);
+    if (G.ownerNew) { G.ownerNew = false; toast('\u{1F451} WELCOME, OWNER', 'You are signed in on this device. The Founder outfit and crown charm are on.', 8); }
+    else toast(isOwner() ? '\u{1F451} LOBBY' : 'LOBBY', I.touch ? 'Tap PLAY for a random match, or walk onto a pad to pick a mode.' : 'Press PLAY (or Enter) for a random match, or walk onto a pad to pick a mode.', 6);
   }
   // Lobby bots: stroll to a random spot, stand around for a bit, sometimes emote.
   function npcStep(c, dt) {
@@ -973,6 +1006,8 @@
     viking: { name: 'Viking', hat: 'horns', arms: [0.5, 0.36, 0.24], legs: [0.36, 0.26, 0.18], sw: [0.5, 0.36, 0.24], price: 7000 },
     robot: { name: 'Robot', hat: 'antenna', arms: [0.6, 0.63, 0.68], legs: [0.42, 0.44, 0.5], skin: [0.7, 0.73, 0.78], sw: [0.6, 0.63, 0.68], price: 8000 },
     king: { name: 'King', hat: 'crown', arms: [0.5, 0.2, 0.7], legs: [0.36, 0.14, 0.5], sw: [0.5, 0.2, 0.7], price: 12000 },
+    // only the owner of the game can wear this one: black armour, a glowing gold crown and visor, a halo and gold sparkles
+    founder: { name: 'The Founder', hat: 'founder', arms: [0.1, 0.1, 0.13], legs: [0.07, 0.07, 0.09], sw: [1, 0.8, 0.22], owner: true },
     zombie: { name: 'Zombie', hat: 'none', skin: [0.52, 0.72, 0.42], hidden: true }
   };
   const lookPrice = (kind, id) => ((kind === 'skin' ? FINISHES[id] : OUTFITS[id]) || {}).price || 0;
@@ -1014,6 +1049,14 @@
       P(0, 0.42, 0, 0.4, 0.04, 0.4, [0.3, 0.2, 0.12]); P(0, 0.46, 0, 0.44, 0.09, 0.44, GOLDC, 0.35);
       for (let i = 0; i < 4; i++) P(i < 2 ? -0.17 : 0.17, 0.55, i % 2 ? -0.17 : 0.17, 0.09, 0.11, 0.09, GOLDC, 0.35);
       P(0, 0.47, -0.225, 0.08, 0.07, 0.02, [0.9, 0.15, 0.2], 0.5);
+    } else if (kind === 'founder') {
+      P(0, 0.42, 0.02, 0.46, 0.06, 0.44, DARK); P(0, 0.3, 0.14, 0.46, 0.24, 0.18, DARK);                              // black helmet
+      P(0, 0.24, -0.205, 0.36, 0.08, 0.02, GOLDC, 1);                                                                   // glowing gold visor
+      P(0, 0.49, 0, 0.48, 0.1, 0.48, GOLDC, 0.6);                                                                      // crown band
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, tall = i % 2 === 0; P(Math.sin(a) * 0.21, tall ? 0.64 : 0.6, Math.cos(a) * 0.21, 0.08, tall ? 0.2 : 0.12, 0.08, GOLDC, 0.6); }   // eight points
+      P(0, 0.5, -0.245, 0.09, 0.08, 0.02, [0.3, 0.9, 1], 1); P(-0.245, 0.5, 0, 0.02, 0.08, 0.09, [0.3, 0.9, 1], 1); P(0.245, 0.5, 0, 0.02, 0.08, 0.09, [0.3, 0.9, 1], 1); P(0, 0.5, 0.245, 0.09, 0.08, 0.02, [1, 0.3, 0.4], 1);   // gems
+      const hy = 0.95 + Math.sin(G.time * 2) * 0.03, HALO = [1, 0.95, 0.6];                                             // a halo floats above
+      P(0, hy, -0.2, 0.46, 0.035, 0.05, HALO, 1); P(0, hy, 0.2, 0.46, 0.035, 0.05, HALO, 1); P(-0.205, hy, 0, 0.05, 0.035, 0.35, HALO, 1); P(0.205, hy, 0, 0.05, 0.035, 0.35, HALO, 1);
     } else if (kind === 'none') {
       P(0, 0.42, 0.02, 0.41, 0.05, 0.38, [0.2, 0.26, 0.16]); P(-0.09, 0.24, -0.205, 0.07, 0.06, 0.02, [0.95, 0.9, 0.3], 0.7); P(0.09, 0.24, -0.205, 0.07, 0.06, 0.02, [0.95, 0.9, 0.3], 0.7);   // a zombie: bare head, yellow eyes
     }
@@ -1056,6 +1099,13 @@
     part(0, 1.12, 0, 0, 0, 0.12, -0.185, 0.2, 0.06, 0.02, Math.min(1, tc[0] + 0.5), Math.min(1, tc[1] + 0.5), Math.min(1, tc[2] + 0.5), 0.6); // team light
     part(0, 1.12, 0, 0, 0, 0.04, 0.23, 0.42, 0.46, 0.16, tc[0] * 0.5, tc[1] * 0.5, tc[2] * 0.5, e);            // backpack
     part(0, 1.12, 0, 0, 0, 0.3, 0.23, 0.3, 0.08, 0.12, 0.2, 0.2, 0.24, e);
+    if (fit.owner) {   // the owner: a gold collar and belt, and a black cape with a gold hem and crown mark that lifts as they run
+      part(0, 1.12, 0, 0, 0, 0.32, 0, 0.64, 0.05, 0.36, GOLDC[0], GOLDC[1], GOLDC[2], 0.5); part(0, 1.12, 0, 0, 0, -0.3, 0, 0.65, 0.04, 0.37, GOLDC[0], GOLDC[1], GOLDC[2], 0.5);
+      const cr = -(0.14 + c.walkAmt * 0.45 + Math.sin(G.time * 3 + c.x) * 0.03);   // negative: the hem swings out behind
+      part(0, 1.44, 0.33, cr, 0, -0.46, 0, 0.66, 0.92, 0.04, 0.09, 0.07, 0.13, e); part(0, 1.44, 0.33, cr, 0, -0.9, 0.004, 0.66, 0.06, 0.05, GOLDC[0], GOLDC[1], GOLDC[2], 0.5);
+      part(0, 1.44, 0.33, cr, 0, -0.42, 0.024, 0.26, 0.07, 0.01, GOLDC[0], GOLDC[1], GOLDC[2], 0.7);
+      for (let i = -1; i <= 1; i++) part(0, 1.44, 0.33, cr, i * 0.1, -0.34 + (i ? 0 : 0.03), 0.024, 0.06, i ? 0.1 : 0.16, 0.01, GOLDC[0], GOLDC[1], GOLDC[2], 0.7);
+    }
     // ---- everything that follows the aim: head, arms and the gun ----
     if (mk) M.trs(base, c.x, by, c.z, 0, c.yaw + turn, 1, 1, 1);
     const hx0 = mk ? 0.05 : 0, hz0 = mk ? -0.05 : 0, hd = hp - (mk ? 0.07 : 0);   // a marksman leans the head onto the stock
@@ -1067,12 +1117,14 @@
     part(hx0, 1.46, hz0, hd, 0, 0.3, 0.13, 0.44, 0.22, 0.18, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);        // helmet back
     }
     part(hx0, 1.46, hz0, hd, -0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); part(hx0, 1.46, hz0, hd, 0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); // ear pieces
-    const gun = TR.gunOf(c, c.wep.id), gs = 1.1, fin = gun === TR.GUNS[c.wep.id] ? c.loadout.skin : '';
+    const gun = TR.gunOf(c, c.wep.id), gs = 1.1, fin = gun === TR.GUNS[c.wep.id] ? c.loadout.skin : '', cb3 = c.wep.def && c.wep.def.throw ? null : TR.charmOn(gun, c.loadout.charm);
+    if (fit.owner && G.time - (c.sparkT || 0) > 0.16) { c.sparkT = G.time; FX.puff(c.x + (Math.random() - 0.5) * 0.8, c.y + 0.2 + Math.random() * 1.7, c.z + (Math.random() - 0.5) * 0.8, 0, 0.5, 0, 0.9, 0.07, GOLDC, 1, -0.5); }   // gold sparkles around the owner
     if (mk) {
       if (gun.butt === undefined) gun.butt = Math.max.apply(null, gun.boxes.map((a) => a[2] + a[5] / 2));
       // the gun turns about the shoulder; its butt sits in the shoulder and the scope comes up to the eye
       const gx = 0.13, py = 1.5, oy = 1.64 - (gun.top - 0.04) * gs - py, gz = 0.07 - gun.butt * gs, ca = Math.cos(c.pitch), sa = Math.sin(c.pitch);
       for (const b of gun.boxes) pieces(fin, b, (a) => { const q = finish3(fin, a[6], a); part(gx, py, 0, c.pitch, a[0] * gs, oy + a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); });
+      if (cb3) for (const a of cb3) part(gx, py, 0, c.pitch, a[0] * gs, oy + a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, a[6][0], a[6][1], a[6][2], a[7] || 0);
       // where each hand holds it: the grip, and under the barrel
       const ry = oy - 0.11 * gs, rz = gz + 0.07 * gs, ly = oy - 0.07 * gs, lz = gz - 0.3 * gs;
       const sx = 0.36 * Math.cos(bt), sz = -0.36 * Math.sin(bt);   // the shoulders turn with the body
@@ -1091,6 +1143,7 @@
     part(-0.36, 1.34, 0, armL, ax, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); part(0.36, 1.34, 0, armR, 0, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); // shoulder pads
     const gz = -0.5 - gun.hand * gs;
     if (!em && !bare) for (const b of gun.boxes) pieces(fin, b, (a) => { const q = finish3(fin, a[6], a); part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); });
+    if (!em && !bare && cb3) for (const a of cb3) part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, a[6][0], a[6][1], a[6][2], a[7] || 0);
     if (c.fireT > 0 && !bare) {
       M.trs(m1, 0.2, 1.3, 0, c.pitch, 0, 1, 1, 1); M.trs(m2, 0, 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.28, 0.28, 0.28);
       M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9);
@@ -1174,6 +1227,9 @@
     if (armed) gun.boxes.forEach((a, i) => {
       if (t >= 0 && rl.i.includes(i)) { if (!hidePart) moved(a); } else pieces(fin, a, still);
     });
+    // the charm swings a little as you walk
+    const cb = armed && !remote && !w.def.throw ? TR.charmOn(gun, p.loadout.charm) : null;
+    if (cb) { const sw = Math.sin(G.time * 2.6) * 0.1 + Math.sin(p.walkPhase) * 0.3 * p.walkAmt; for (const a of cb) vbox([a[0], a[1], a[2] + sw * a[8], a[3], a[4], a[5]], a[6][0], a[6][1], a[6][2], a[7] || 0); }
     if (t >= 0 && rl.x && oy < -0.01) moved(rl.x);
     if (shell) { vbox([shell[0], shell[1], shell[2], 0.032, 0.032, 0.07], SHELL[0], SHELL[1], SHELL[2], 0); vbox([shell[0], shell[1], shell[2] + 0.04, 0.034, 0.034, 0.016], BRASS[0], BRASS[1], BRASS[2], 0); }
     if (hand2) {
@@ -1322,7 +1378,7 @@
       if (!el) { el = tagPool[n] = document.createElement('div'); el.innerHTML = '<span></span><em></em><div class="bar"><i></i></div>'; box.appendChild(el); }
       n++;
       el.style.display = ''; el.className = 'ntag ' + (c.team === 0 ? 'b' : 'r');
-      setText(el.firstChild, c.name); setText(el.children[1], c.sayT > G.time ? c.sayTxt : '');
+      setText(el.firstChild, crown(c) + c.name); setText(el.children[1], c.sayT > G.time ? c.sayTxt : '');
       el.lastChild.firstChild.style.width = (TR.clamp(c.hp / c.maxHp, 0, 1) * 100).toFixed(0) + '%';
       el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%)';
       el.style.opacity = dist > 35 ? 0.6 : 1;
@@ -1466,6 +1522,25 @@
     };
     box.appendChild(b);
   }
+  // A charm in the shop: it hangs from the weapon you hold. Click to buy it, click again to take it off.
+  function charmTile(box, id) {
+    const d = TR.CHARMS[id], mine = ownsCharm(id), on = mine && S().charm === id, price = d.price || 0, b = document.createElement('button'), ic = 'charm_' + id;
+    b.className = 'tile' + (on ? ' on' : '') + (mine ? '' : ' locked');
+    b.innerHTML = '<img alt="" src="' + (ICONS[ic] || (ICONS[ic] = TR.gunIcon(ic, 96, 48))) + '"><b>' + esc(d.name) + '</b>' + (d.owner ? '<em class="rar" style="background:#ffc531">Owner only</em>' : '') + (mine ? '' : '<i class="price">' + cash(price) + '</i>');
+    b.onclick = () => {
+      A.init();
+      if (!mine) {
+        const need = price - (S().money || 0);
+        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more for the ' + d.name + ' charm. ' + EARN, true); return; }
+        S().money -= price; S().owned = S().owned || {}; S().owned['c_' + id] = true; A.play('buy');
+      } else A.play('ui');
+      S().charm = on ? '' : id; TR.save.store();
+      loMsg(on ? d.name + ' is off.' : d.name + ' now hangs from every weapon you hold.');
+      const p = G.player; if (p && G.inMatch) { p.loadout.charm = S().charm; if (Net.live) Net.setLoadout(myLoadout()); }
+      renderLoadout(true);
+    };
+    box.appendChild(b);
+  }
   // A knockout effect in the shop. Click to buy it, click again to take it off.
   function koTile(box, id) {
     const d = KOFX[id], mine = ownsKo(id), on = mine && S().ko === id, b = document.createElement('button');
@@ -1506,7 +1581,7 @@
     box.appendChild(b);
   }
   // the shop's three tabs: weapons (falsy), skins ('k') and style (anything else)
-  function loTab(t) { const k = t === 'k', st = !!t && !k; show('loTabA', !t); show('loTabC', k); show('loTabB', st); $('loTabW').classList.toggle('on', !t); $('loTabK').classList.toggle('on', k); $('loTabS').classList.toggle('on', st); }
+  function loTab(t) { const k = !t ? 'A' : t === 'k' ? 'C' : t === 'x' ? 'D' : 'B', btn = { A: 'loTabW', C: 'loTabK', B: 'loTabS', D: 'loTabX' }; for (const x in btn) { show('loTab' + x, x === k); $(btn[x]).classList.toggle('on', x === k); } }
   function loMsg(text, warn) { const el = $('loTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); }
   // The loadout picker and shop. It opens over the game when a match starts, with the L key, or from the pause screen.
   function renderLoadout(keepMsg) {
@@ -1528,8 +1603,10 @@
     kb.scrollTop = top;
     const xb = $('loKo'); xb.innerHTML = '';
     for (const id in KOFX) koTile(xb, id);
+    const cb = $('loCharm'); cb.innerHTML = '';
+    for (const id in TR.CHARMS) if (!TR.CHARMS[id].owner || isOwner()) charmTile(cb, id);
     for (const id in FINISHES) lookTile(sb, 'skin', id);
-    for (const id in OUTFITS) if (!OUTFITS[id].hidden) lookTile(fb, 'fit', id);
+    for (const id in OUTFITS) if (!OUTFITS[id].hidden && (!OUTFITS[id].owner || isOwner())) lookTile(fb, 'fit', id);
     show('loCodeRow', !ALL_FREE);
     $('loMoney').textContent = cash(S().money || 0);
     if (!keepMsg) loMsg(ALL_FREE ? 'Test mode: every weapon is free.' : 'Click a weapon to use it. Weapons with a price are bought with the money you win. ' + EARN);
@@ -1550,6 +1627,12 @@
   }
   // Owner code: unlocks the balisong on this device without paying.
   function redeem() {
+    if (ownerSignIn($('loCode').value)) {   // the owner's key also works here, for places where the link cannot be used
+      S().ownerKey = $('loCode').value.trim(); S().owned = S().owned || {}; S().owned.balisong = true; S().fit = 'founder'; S().charm = 'crown'; TR.save.store(); $('loCode').value = '';
+      A.init(); A.play('level'); loMsg('Signed in as the owner. The Founder outfit and the Founder\'s Crown charm are yours, and they are on.'); renderLoadout(true);
+      const q = G.player; if (q && G.inMatch) { q.loadout = myLoadout(); q.equip(); if (Net.live) Net.setLoadout(q.loadout); }
+      return;
+    }
     const t = $('loCode').value.trim().toUpperCase();
     let h = 5381;
     for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
@@ -1821,7 +1904,7 @@
     $('roomMic').onclick = mic; $('pauseMic').onclick = mic; $('roomHear').onclick = hear; $('pauseHear').onclick = hear;
     $('voiceBtn').addEventListener('mousedown', (e) => e.stopPropagation());   // a click on it must not fire your gun
     $('voiceBtn').onclick = () => { $('voiceBtn').blur(); mic(); };
-    $('loTabW').onclick = () => { A.init(); A.play('ui'); loTab(false); }; $('loTabS').onclick = () => { A.init(); A.play('ui'); loTab(true); }; $('loTabK').onclick = () => { A.init(); A.play('ui'); loTab('k'); };
+    $('loTabW').onclick = () => { A.init(); A.play('ui'); loTab(false); }; $('loTabS').onclick = () => { A.init(); A.play('ui'); loTab(true); }; $('loTabK').onclick = () => { A.init(); A.play('ui'); loTab('k'); }; $('loTabX').onclick = () => { A.init(); A.play('ui'); loTab('x'); };
     window.addEventListener('pagehide', () => { if (Net.state !== 'off') Net.leave(); });
   }
 
@@ -2113,6 +2196,13 @@
 
   function boot() {
     TR.save.load();
+    // The owner: the private link (?owner=key) signs this device in and it stays signed in. The key is taken out of the address bar straight away.
+    try {
+      const q = new URLSearchParams(location.search), k = q.get('owner');
+      if (k && ownerSignIn(k)) { S().ownerKey = k.trim(); S().owned = S().owned || {}; S().owned.balisong = true; S().fit = 'founder'; S().charm = 'crown'; TR.save.store(); G.ownerNew = true; }
+      else if (S().ownerKey && !ownerSignIn(S().ownerKey)) { delete S().ownerKey; TR.save.store(); }
+      if (k !== null) { q.delete('owner'); const rest = q.toString(); history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash); }
+    } catch (e) { /* no address bar to read */ }
     A.muted = !!S().muted;
     fit(); window.addEventListener('resize', fit);
     initTouch();
