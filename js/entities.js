@@ -1734,11 +1734,13 @@
         if (dist < bd) { bd = dist; best = e; }
       }
       let gx = best ? best.x : side * World.hx * 0.3, gz = best ? best.z : b.laneZ * 0.5;
+      const lure = bd > 9 ? TR.More.lure(c) : null;   // a supply crate close by is worth the walk (unless a rival is right here)
+      if (lure) { gx = lure.x; gz = lure.z; }
       if (World.big) {
         // a very big map: head for a free vehicle if one is close, and never plan a walk of more than 45 m in one go
-        const v = TR.Veh.lure(c);
+        const v = lure ? null : TR.Veh.lure(c);
         if (v) { gx = v.x; gz = v.z; }
-        else if (!best) { gx = 0; gz = 0; }
+        else if (!best && !lure) { gx = 0; gz = 0; }
         const far = Math.hypot(gx - c.x, gz - c.z);
         if (far > 45) { gx = c.x + (gx - c.x) * 45 / far; gz = c.z + (gz - c.z) * 45 / far; }
       }

@@ -626,6 +626,9 @@
         const v = TR.Veh.list[m[1]], a = ch(m[2]);
         if (!v || !a || (from && from.cid !== a.id)) return;
         if (!TR.Veh.netHit(v, num(m[3], 0, 1e5), a, vw(m[4])) && this.isHost && v.driver) this.evTo(v.driver, m);
+      } else if (t === 'mx') {
+        // crates, air strikes and the other extras
+        if (TR.More.net(m, from, ch)) this.relay(from, m);
       } else if (t === 'sp') {
         // Free-for-all: somebody is back in the game
         const c = ch(m[1]), W = TR.World;

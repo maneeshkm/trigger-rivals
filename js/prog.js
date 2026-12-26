@@ -116,6 +116,7 @@
       att.roundKos = (att.roundKos || 0) + 1;
       if (head) att.heads = (att.heads || 0) + 1;
       const first = !G.firstKo; G.firstKo = true;
+      const reward = TR.More.streak(att, v);   // 3, 5 and 7 in a row each give something
       if (att !== G.player) {
         if (STREAK[att.streak] && G.ui && !att.zombie) G.ui.feed(G.ui.nameHtml(att) + ' is ' + STREAK[att.streak] + ' <i class="fm">' + att.streak + ' IN A ROW</i>', false);
         return;
@@ -129,9 +130,11 @@
       if (att.multi === 2) bump('multi', 1);
       bump('streak', att.streak);
       if (v.zombie) { if (att.kills % 10 === 0) callout(att.kills + ' ZOMBIES', 'Keep going', '', 'streak'); }
-      else if (att.multi >= 2) callout(MULTI[Math.min(5, att.multi)], '', '', 'streak');
-      else if (STREAK[att.streak]) callout(STREAK[att.streak], att.streak + ' knockouts in a row', '', 'streak');
-      else if (first && G.chars.length > 2) callout('FIRST KNOCKOUT', '', '', 'streak');
+      else {
+        if (att.multi >= 2) callout(MULTI[Math.min(5, att.multi)], '', '', 'streak');
+        if (STREAK[att.streak] || reward) callout(STREAK[att.streak] || att.streak + ' IN A ROW', reward || att.streak + ' knockouts in a row', reward ? 'mis' : '', 'streak');
+        else if (att.multi < 2 && first && G.chars.length > 2) callout('FIRST KNOCKOUT', '', '', 'streak');
+      }
     },
     wave() { addXp(XP.wave); flush(); },
     damage(amt) { if (counts() && amt > 0) bump('dmg', amt); },

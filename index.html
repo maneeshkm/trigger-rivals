@@ -264,6 +264,25 @@ table.sb tr.b td:first-child{color:#8fbcff} table.sb tr.r td:first-child{color:#
 #podNames{display:flex;gap:22px;justify-content:center;font-size:19px;font-weight:800;margin-top:4px} #podNames .me{color:var(--gold)}
 body.touch #podBar{bottom:2%;padding:6px 18px} body.touch #podBar b{font-size:20px;letter-spacing:2px} body.touch #podNames{font-size:15px}
 #hubDaily.ready{background:var(--gold);color:#1a1300;box-shadow:0 5px 0 #b98a00}
+#moreBar{position:absolute;left:50%;top:140px;transform:translateX(-50%);zoom:var(--s);font-weight:900;font-size:14px;letter-spacing:.5px;color:#7fe0ff;text-shadow:0 2px 3px #000;white-space:nowrap;pointer-events:none}
+.ttl{font-size:11px;font-weight:700;opacity:.8;margin-left:6px;white-space:nowrap}
+#tStrike{display:none;width:calc(var(--t)*60px);height:calc(var(--t)*60px);right:calc(var(--t)*206px + env(safe-area-inset-right));bottom:calc(var(--t)*92px);background:rgba(255,90,77,.6);font-size:calc(var(--t)*11px)}
+body.touch.strikeOn #tStrike{display:flex}
+#profile .panel{text-align:center;width:860px;max-height:96vh;overflow:auto;padding:16px 24px}
+#profile h1.big{margin:0 0 8px;font-size:40px}
+#pfTabs{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+#pfTabs button{font:inherit;font-weight:900;font-size:14px;letter-spacing:1px;padding:8px 20px;border-radius:12px;border:0;background:#222a45;color:#fff;cursor:pointer}
+#pfTabs button.on{background:var(--gold);color:#1a1300}
+.pfme{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:10px} .pfme .xpbox{margin:0;min-width:420px} .pfttl{font-weight:900;font-size:17px;color:var(--gold)}
+.stgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stc{background:rgba(255,255,255,.06);border-radius:12px;padding:9px 6px 8px} .stc b{display:block;font-size:22px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .stc span{display:block;font-size:12px;opacity:.85} .stc small{display:block;font-size:10px;opacity:.55}
+.pfhint{font-size:13px;opacity:.7;margin-bottom:8px}
+.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ttile{font:inherit;color:#fff;text-align:center;background:rgba(255,255,255,.07);border:2px solid transparent;border-radius:12px;padding:8px 6px;cursor:pointer}
+.ttile b{display:block;font-size:15px} .ttile span{display:block;font-size:11px;opacity:.7;min-height:28px} .ttile em{display:block;font-style:normal;font-size:11px;font-weight:900;color:#4be37a}
+.ttile.locked{opacity:.6;cursor:default} .ttile.locked em{color:#fff;opacity:.8} .ttile i{display:block;height:5px;background:rgba(0,0,0,.4);border-radius:3px;margin-top:3px;overflow:hidden} .ttile u{display:block;height:100%;background:var(--gold)}
+.ttile.on{border-color:var(--gold);background:rgba(255,210,63,.16)}
+@media (max-height:620px){#profile .panel{padding:8px 16px;width:900px} #profile h1.big{display:none} #pfTabs{margin-bottom:6px} #pfTabs button{padding:6px 18px} .pfme{margin-bottom:6px} .stc{padding:4px 4px} .stc b{font-size:16px} .stc span{font-size:11px} .ttile span{min-height:0;font-size:10px} .tgrid{grid-template-columns:repeat(5,1fr);gap:5px} .ttile{padding:4px 4px} .ttile b{font-size:13px} .pfhint{display:none} #profile .row{margin-top:8px} #profile .btn.small{font-size:15px;padding:7px 16px}}
 #daily .panel{text-align:center;width:640px;max-height:96vh;overflow:auto} #daily h2{margin:14px 0 8px} #daily h2 i{font-size:13px;opacity:.6;font-style:normal;font-weight:600;margin-left:8px}
 #dayRow{display:flex;gap:7px;justify-content:center;margin-top:10px}
 .day{flex:1;background:#1c2440;border-radius:12px;padding:8px 2px 6px;border:2px solid transparent} .day small{display:block;font-size:10px;opacity:.6;font-weight:800} .day b{display:block;font-size:15px;margin:2px 0} .day i{display:block;font-style:normal;font-size:10px;font-weight:900;height:13px}
@@ -354,7 +373,7 @@ body.touch #chat{top:228px;width:250px;font-size:12px} body.touch #hud.hub #chat
 body.touch #chatLog div:nth-last-child(n+4){display:none}
 body.touch #chatRow{position:fixed;left:50%;top:8px;transform:translateX(-50%);width:min(64vw,440px);zoom:1;z-index:30} body.touch #chatIn{font-size:16px;padding:9px 12px}
 body.touch #help{bottom:calc(var(--t)*112px / var(--s));left:26%;right:26%;line-height:1.35}
-body.touch #hubBar{bottom:auto;top:8px;gap:7px} body.touch #hubPlay{padding:10px 34px 9px;font-size:30px} body.touch .hbtn{padding:12px 13px}
+body.touch #hubBar{bottom:auto;top:8px;gap:5px} body.touch #hubPlay{padding:10px 22px 9px;font-size:28px} body.touch .hbtn{padding:12px 8px;font-size:12px}
 body.touch #specBar{bottom:calc(var(--t)*96px / var(--s))}
 /* menus: fit the width and scroll up and down */
 body.touch .screen{align-items:flex-start;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
@@ -379,7 +398,7 @@ body.touch .opt{padding:12px 8px}
   <div id="hurt"></div><div id="flash"></div>
   <div id="scope" class="hidden"></div>
   <div id="tags"></div><div id="bombSight" class="hidden"></div>
-  <div id="powBar"></div>
+  <div id="powBar"></div><div id="moreBar"></div>
   <div id="podBar" class="hidden"><b>WINNERS</b><div id="podNames"></div><small id="podSkip"></small></div>
   <canvas id="mini" width="190" height="120"></canvas>
   <div id="top">
@@ -417,6 +436,7 @@ body.touch .opt{padding:12px 8px}
     <button class="hbtn" id="hubCustom">CUSTOM<kbd>K</kbd></button>
     <button class="hbtn" id="hubOnline">ONLINE<kbd>O</kbd></button>
     <button class="hbtn" id="hubDaily">DAILY<kbd>G</kbd></button>
+    <button class="hbtn" id="hubProfile">PROFILE<kbd>J</kbd></button>
     <button class="hbtn" id="hubEmote">EMOTE<kbd data-key="emote">B</kbd></button>
     <button class="hbtn" id="hubSettings">SETTINGS<kbd>&#9881;</kbd></button>
   </div>
@@ -434,6 +454,7 @@ body.touch .opt{padding:12px 8px}
     <button class="tb" id="tReload" data-k="KeyR">RELOAD</button>
     <button class="tb" id="tSlide" data-k="KeyC">SLIDE</button>
     <button class="tb" id="tDrive" data-k="KeyF">DRIVE</button>
+    <button class="tb" id="tStrike" data-k="KeyQ">STRIKE</button>
     <div id="tSlots"></div>
     <div id="tTop"><button class="tb s" id="tView" data-k="KeyV">VIEW</button><button class="tb s" id="tGuns">WEAPONS</button><button class="tb s" id="tPause">PAUSE</button><button class="tb s" id="tEmote" data-k="KeyB">EMOTE</button><button class="tb s" id="tScore" data-k="Tab">SCORES</button><button class="tb s" id="tChat">CHAT</button></div>
   </div>
@@ -570,6 +591,7 @@ body.touch .opt{padding:12px 8px}
     <h2>Wraps <i>a colour for every weapon you hold</i></h2><div class="grid g8" id="loSkin"></div>
     <h2>Outfits <i>your chest keeps the team colour</i></h2><div class="grid g8" id="loFit"></div>
     <h2>Emotes <i>buy with money</i></h2><div class="grid g8" id="loEmote"></div>
+    <h2>Vehicle paint <i>shows on every vehicle you drive or fly</i></h2><div class="grid g8" id="loVp"></div>
     </div>
     <div class="lotip" id="loTip"></div>
     <div class="row"><button class="btn" id="btnLoDone">DONE</button></div>
@@ -594,6 +616,14 @@ body.touch .opt{padding:12px 8px}
     </div>
   </div>
 </div>
+<div id="profile" class="screen hidden">
+  <div class="panel">
+    <h1 class="big">PROFILE</h1>
+    <div id="pfTabs"><button data-t="stats">STATS</button><button data-t="titles">TITLES</button></div>
+    <div id="pfBody"></div>
+    <div class="row"><button class="btn small" id="pfDone">DONE</button></div>
+  </div>
+</div>
 <div id="settings" class="screen hidden">
   <div class="panel">
     <h1 class="big">SETTINGS</h1>
@@ -615,13 +645,14 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798800071"></script>
-<script src="js/render.js?v=1798800071"></script>
-<script src="js/maps.js?v=1798800071"></script>
-<script src="js/entities.js?v=1798800071"></script>
-<script src="js/net.js?v=1798800071"></script>
-<script src="js/prog.js?v=1798800071"></script>
-<script src="js/veh.js?v=1798800071"></script>
-<script src="js/game.js?v=1798800071"></script>
+<script src="js/core.js?v=1798900005"></script>
+<script src="js/render.js?v=1798900005"></script>
+<script src="js/maps.js?v=1798900005"></script>
+<script src="js/entities.js?v=1798900005"></script>
+<script src="js/net.js?v=1798900005"></script>
+<script src="js/prog.js?v=1798900005"></script>
+<script src="js/veh.js?v=1798900005"></script>
+<script src="js/more.js?v=1798900005"></script>
+<script src="js/game.js?v=1798900005"></script>
 </body>
 </html>

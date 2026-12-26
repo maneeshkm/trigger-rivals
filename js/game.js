@@ -324,6 +324,14 @@
     buildWheel(); dayMsg(''); renderDaily(); show('daily', true);
   }
   function closeDaily() { show('daily', false); if (G.inMatch) setPaused(false); }
+  // the profile screen: your stats and titles
+  function openProfile() {
+    A.init(); A.play('ui');
+    I.keys = {}; I.L = I.R = false;
+    if (G.inMatch) { G.paused = true; show('pause', false); show('loadout', false); unlock(); }
+    TR.More.render(); show('profile', true);
+  }
+  function closeProfile() { show('profile', false); TR.save.store(); if (G.inMatch) setPaused(false); }
   // --- zombie waves ---
   const ZOMBIES = {
     walker: { name: 'Zombie', gun: 'fists', hp: [70, 8], sp: [4.4, 0.12, 6.6], dmg: 0.45, col: [0.33, 0.68, 0.28] },
@@ -509,7 +517,7 @@
     return '<img class="fi" alt="" title="' + TR.WEAPONS[wid].name + '" src="' + (feedIcons[wid] || (feedIcons[wid] = TR.gunIcon(wid, 132, 44, true))) + '">';
   }
   G.onKill = function (att, v, head, wid, how) {
-    TR.Prog.kill(att, v, head, wid, how);
+    TR.Prog.kill(att, v, head, wid, how); TR.More.kill(att, v, head, wid);
     const kfx = att && att !== v && att.loadout && KOFX[att.loadout.ko]; if (kfx) kfx.play(v.x, v.y, v.z);
     if (att === G.player && v !== att && !v.dummy && G.phase === 'live') { const pay = v.zombie ? ZOMBIE_MONEY : KO_MONEY; S().money = (S().money || 0) + pay; G.earned += pay; }
     if (G.ffa) v.respawnT = 3;
@@ -546,7 +554,7 @@
       d = { v, x: v.x, y: v.y + 1.95, z: v.z, amt, t: G.time, txt: stab ? 'BACKSTAB' : '', cls: purple ? 'purple' : head ? 'head' : '', ox: (Math.random() - 0.5) * 60 };
       G.dnums.push(d);
     }
-    TR.Prog.damage(amt);
+    TR.Prog.damage(amt); TR.More.damage(amt);
     if (G.phase === 'range' && G.rangeStat) { const s = G.rangeStat; s.total += amt; s.lastRef = d; s.hits.push({ t: G.time, amt }); }
   };
   G.tryEmote = function (c) {
@@ -632,6 +640,7 @@
   const ownsEmote = (id) => !PRICES['e_' + id] || !!(S().owned && S().owned['e_' + id]);
   const cash = (n) => '$' + Math.floor(n).toLocaleString('en-US');
   const ownsSkin = (id) => !!(S().owned && S().owned['s_' + id]);
+  const ownsVp = (id) => !!TR.VPAINTS[id] && (!TR.VPAINTS[id].price || !!(S().owned && S().owned['v_' + id]));
   // the skins that are switched on, by weapon: { sniper: 'jungle' }
   function mySkins() {
     const o = {}, w = S().wskins || {};
@@ -652,7 +661,7 @@
     if (!OUTFITS[S().fit] || OUTFITS[S().fit].hidden || !ownsLook('fit', S().fit) || (OUTFITS[S().fit].owner && !isOwner())) S().fit = '';
     if (!KOFX[S().ko] || !ownsKo(S().ko)) S().ko = '';
     if (!TR.CHARMS[S().charm] || !ownsCharm(S().charm)) S().charm = '';
-    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit, skins: mySkins(), ko: S().ko, charm: S().charm, own: ownerProof };
+    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit, skins: mySkins(), ko: S().ko, charm: S().charm, own: ownerProof, vp: ownsVp(S().vp) ? S().vp : '', title: TR.More.myTitle() };
   }
   // one skin for every weapon that has one, picked at random, so bots show the skins too
   function botSkins() { const o = {}; for (const id in TR.SKINS) { const w = TR.SKINS[id].wep; if (!o[w] || Math.random() < 0.5) o[w] = id; } return o; }
@@ -661,7 +670,7 @@
     const lv = level || S().diff, util = lv === 'l3' ? TR.pick(['grenade', 'grenade', 'impact', 'molotov', 'flash']) : 'grenade';   // the better bots throw these
     // some bots dress up and carry a coloured weapon, so a match has some variety
     const fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden && !OUTFITS[k].owner), fins = Object.keys(FINISHES).filter((k) => k), charms = Object.keys(TR.CHARMS).filter((k) => !TR.CHARMS[k].owner);
-    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.4 ? botSkins() : {}, ko: Math.random() < 0.3 ? TR.pick(Object.keys(KOFX)) : '', charm: Math.random() < 0.3 ? TR.pick(charms) : '' };
+    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.4 ? botSkins() : {}, ko: Math.random() < 0.3 ? TR.pick(Object.keys(KOFX)) : '', charm: Math.random() < 0.3 ? TR.pick(charms) : '', vp: Math.random() < 0.3 ? TR.pick(Object.keys(TR.VPAINTS)) : '', title: TR.More.botTitle() };
   }
 
   // A loadout that came from another computer: only real weapons, each in its own slot.
@@ -671,7 +680,7 @@
     if (g.length > 2) guns.push(MELEES.includes(g[2]) ? g[2] : MELEES[0], UTILS.includes(g[3]) ? g[3] : UTILS[0]);
     const boss = ownerOk(lo && lo.own), ch = lo && TR.CHARMS[lo.charm];   // only the real owner may show the owner's things
     return { guns, perk, skin: lo && FINISHES[lo.skin] ? lo.skin : '', fit: lo && OUTFITS[lo.fit] && !OUTFITS[lo.fit].hidden && (!OUTFITS[lo.fit].owner || boss) ? lo.fit : '', skins: cleanSkins(lo && lo.skins), ko: lo && KOFX[lo.ko] ? lo.ko : '',
-      charm: ch && (!ch.owner || boss) ? lo.charm : '', own: boss ? lo.own : '' };
+      charm: ch && (!ch.owner || boss) ? lo.charm : '', own: boss ? lo.own : '', vp: lo && TR.VPAINTS[lo.vp] ? lo.vp : '', title: lo && TR.More.TITLES[lo.title] ? lo.title : '' };
   }
   const pvpOpen = () => ALL_FREE || S().botWins >= PVP_WINS;   // online play opens after 3 wins against bots (open for everyone in test mode)
 
@@ -691,7 +700,7 @@
     G.chars = []; G.earned = 0;
     G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
     if (G.rule !== 'ko') findSpots();
-    endPodium(); placePows();
+    endPodium(); placePows(); TR.More.reset();
     let id = 0;
     const p = new TR.Char(id++, 'You', 0, true, myLoadout());
     if (mode.id === '1v7') { p.hpFixed = SOLO_HP; p.dmgMul = 1.25; }
@@ -724,7 +733,7 @@
     if (!quiet) { A.init(); A.play('ui'); }
     if (Net.state !== 'off') Net.leave();   // walking back into the lobby or the range leaves an online room
     World.load(def); FX.clear(); TR.Nades.clear();
-    G.rule = 'ko'; G.ffa = false; G.result = null; G.pows = []; endPodium();
+    G.rule = 'ko'; G.ffa = false; G.result = null; G.pows = []; endPodium(); TR.More.reset();
     const p = new TR.Char(0, 'You', 0, true, myLoadout());
     G.player = p; G.chars = [p]; G.dnums = []; G.teamKills = [0, 0]; G.teamDmg = [0, 0];
     p.spawn(World.spawns[0][0]); p.protectT = 0;
@@ -826,7 +835,7 @@
 
   function startRound() {
     FX.clear(); TR.Nades.clear(); TR.Phys.scatter();
-    TR.Veh.reset();
+    TR.Veh.reset(); TR.More.roundStart();
     for (const q of G.pows || []) q.t = 0;   // every power-up is back for the new round
     G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = G.ffa ? (World.big ? BIG_TIME : FFA_TIME) : ROUND_TIME; G.phase = 'countdown'; G.lastCount = 4;
     G.phaseT = Net.live && G.round === 1 ? 12.4 : 3.4;   // online, the first round waits a little longer so everyone can pick weapons
@@ -899,7 +908,7 @@
     let h = '<table class="sb"><tr><th>PLAYER</th><th>KNOCKOUTS</th><th>KNOCKED OUT</th><th>DAMAGE</th></tr>';
     for (let t = 0; t < (G.ffa ? 1 : 2); t++) {
       (G.ffa ? ranked() : G.chars.filter((c) => c.team === t && !c.zombie).sort((a, b) => b.kills - a.kills)).forEach((c) => {
-        h += '<tr class="' + (c.team ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c === G.player ? TR.Prog.badge(TR.Prog.level()) : c.lv ? TR.Prog.badge(c.lv) : '') + (c.isPlayer || c.human ? '' : ' <small style="opacity:.5">BOT</small>') + '</td><td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
+        h += '<tr class="' + (c.team ? 'r' : 'b') + (c === G.player ? ' me' : '') + '"><td>' + esc(c.name) + (c === G.player ? TR.Prog.badge(TR.Prog.level()) : c.lv ? TR.Prog.badge(c.lv) : '') + (c.isPlayer || c.human ? '' : ' <small style="opacity:.5">BOT</small>') + TR.More.titleHtml(c) + '</td><td>' + c.kills + '</td><td>' + c.deaths + '</td><td>' + Math.round(c.dmgDealt) + '</td></tr>';
       });
     }
     return h + '</table>';
@@ -908,6 +917,7 @@
   function endMatch() {
     const me = G.player.team, res = G.result, won = res ? res.won : G.wins[me] > G.wins[1 - me], before = S().botWins, online = Net.live;
     if (online) { Net.matchEnd(); voiceUi(); }
+    TR.More.matchEnd(won);
     G.inMatch = false; G.paused = false; G.phase = '';
     unlock(); show('specBar', false); show('pause', false); show('loadout', false); closeChat(false);
     if (won && !online) { S().botWins = before + 1; TR.save.store(); }   // only wins against bots count towards unlocking PvP
@@ -1023,7 +1033,7 @@
     if (c.veh) { TR.Veh.ride(c, dt); return; }   // at the wheel: the vehicle moves you
     if (c.npc) npcStep(c, dt);
     else if (c.isPlayer && (!TR.debug.auto || G.phase === 'hub' || G.phase === 'range')) TR.Player.update(c, dt); else Bots.update(c, dt);
-    World.move(c, dt);
+    World.move(c, dt); TR.More.chute(c, dt);
     const sp = Math.hypot(c.vx, c.vz);
     c.walkPhase += sp * dt * 2.1;
     c.walkAmt += (Math.min(1, sp / 5) - c.walkAmt) * Math.min(1, 10 * dt);
@@ -1055,7 +1065,7 @@
     } else if (G.phase === 'live') {
       G.roundT -= dt;
       for (const c of G.chars) updateChar(c, dt);
-      TR.Veh.update(dt); powStep(dt);
+      TR.Veh.update(dt); powStep(dt); TR.More.step(dt);
       if (!Net.live || Net.isHost) {   // online, the host decides when a round is over
         if (G.rule !== 'ko') modeStep(dt);
         else { checkKnockouts(); if (G.phase === 'live' && G.roundT <= 0) timeUp(); }
@@ -1512,7 +1522,7 @@
     if (G.pows && G.pows.length) drawPows();
     if (G.podium) drawPodium();
     for (const c of G.chars) { if (c.alive && !c.veh && !(c === G.player && G.inMatch && !c.emote)) drawChar(c); }
-    TR.Veh.draw();
+    TR.Veh.draw(); if (G.inMatch) TR.More.draw();
     TR.Phys.draw(); FX.draw();
     if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium) drawViewmodel(); }
     R.render(G.cam, World.def.env);
@@ -1538,7 +1548,7 @@
   }
   function hud(dt) {
     const p = G.player, w = p.wep;
-    TR.Veh.hud(); powHud(p);
+    TR.Veh.hud(); powHud(p); TR.More.hud();
     const hub = G.phase === 'hub' || G.phase === 'range';
     if (hub) { hudBody(dt, p, w); if (G.phase === 'range') rangeHud(); return; }
     $('top').classList.toggle('alt', G.rule !== 'ko');
@@ -1601,14 +1611,16 @@
     for (const c of G.chars) {
       if (c === G.player || !c.alive) continue;
       const dist = Math.hypot(c.x - cam.x, c.z - cam.z);
-      if (TR.foe(G.player, c) && (dist > 55 || !World.clear(cam.x, cam.y, cam.z, c.x, c.y + 1.5, c.z))) continue;
+      const radar = G.player.radarT > G.time && dist < 220;   // (a radar scan shows rivals through walls)
+      if (TR.foe(G.player, c) && !radar && (dist > 55 || !World.clear(cam.x, cam.y, cam.z, c.x, c.y + 1.5, c.z))) continue;
       R.project(c.x, c.y + 2.15, c.z, pr);
       if (!pr.ok) continue;
       let el = tagPool[n];
       if (!el) { el = tagPool[n] = document.createElement('div'); el.innerHTML = '<span></span><em></em><div class="bar"><i></i></div>'; box.appendChild(el); }
       n++;
       el.style.display = ''; el.className = 'ntag ' + (c.team === 0 ? 'b' : 'r');
-      setText(el.firstChild, crown(c) + c.name); setText(el.children[1], c.sayT > G.time ? c.sayTxt : '');
+      const ttl = TR.More.titleTxt(c);
+      setText(el.firstChild, crown(c) + c.name + (ttl ? '  ' + ttl : '')); setText(el.children[1], c.sayT > G.time ? c.sayTxt : '');
       el.lastChild.firstChild.style.width = (TR.clamp(c.hp / c.maxHp, 0, 1) * 100).toFixed(0) + '%';
       el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%)';
       el.style.opacity = dist > 35 ? 0.6 : 1;
@@ -1657,10 +1669,11 @@
     }
     for (const c of G.chars) {
       if (!c.alive || c === G.player || c.veh) continue;
-      if (TR.foe(G.player, c) && c.fireT < -1.5 && !c.zombie) continue; // enemies only show up briefly after shooting (zombies always show)
+      if (TR.foe(G.player, c) && c.fireT < -1.5 && !c.zombie && !(G.player.radarT > G.time)) continue; // enemies only show up briefly after shooting (zombies always show)
       g.fillStyle = c.zombie ? '#7ddc6a' : c.team === 0 ? '#8fbcff' : '#ff7a70';
       g.beginPath(); g.arc(X(c.x), Z(c.z), 3, 0, 6.3); g.fill();
     }
+    TR.More.mini(g, X, Z);
     const p = G.player;
     if (p.alive) {
       g.save(); g.translate(X(p.x), Z(p.z)); g.rotate(-p.yaw);
@@ -1807,6 +1820,25 @@
     };
     box.appendChild(b);
   }
+  // paint for the vehicles you drive and fly
+  function vpTile(box, id) {
+    const d = TR.VPAINTS[id], mine = ownsVp(id), b = document.createElement('button');
+    b.className = 'tile' + ((S().vp || '') === id ? ' on' : '') + (mine ? '' : ' locked');
+    b.innerHTML = '<span class="sw" style="background:' + d.css + '"></span><b>' + esc(d.name) + '</b>' + (mine ? '' : '<i class="price">' + cash(d.price) + '</i>');
+    b.onclick = () => {
+      A.init();
+      if (!mine) {
+        const need = d.price - (S().money || 0);
+        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more for ' + d.name + ' paint. ' + EARN, true); return; }
+        S().money -= d.price; S().owned = S().owned || {}; S().owned['v_' + id] = true; A.play('buy');
+      } else A.play('ui');
+      S().vp = id; TR.save.store();
+      loMsg(id ? d.name + ' paint is on every vehicle you drive or fly.' : 'Your vehicles are back to their own colours.');
+      const p = G.player; if (p && G.inMatch) { p.loadout.vp = id; if (p.veh) p.veh.paint = id; if (Net.live) Net.setLoadout(myLoadout()); }
+      renderLoadout(true);
+    };
+    box.appendChild(b);
+  }
   // the shop's three tabs: weapons (falsy), skins ('k') and style (anything else)
   function loTab(t) { const k = !t ? 'A' : t === 'k' ? 'C' : t === 'x' ? 'D' : 'B', btn = { A: 'loTabW', C: 'loTabK', B: 'loTabS', D: 'loTabX' }; for (const x in btn) { show('loTab' + x, x === k); $(btn[x]).classList.toggle('on', x === k); } }
   function loMsg(text, warn) { const el = $('loTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); }
@@ -1833,6 +1865,8 @@
     const cb = $('loCharm'); cb.innerHTML = '';
     for (const id in TR.CHARMS) if (!TR.CHARMS[id].owner || isOwner()) charmTile(cb, id);
     for (const id in FINISHES) lookTile(sb, 'skin', id);
+    const vb = $('loVp'); vb.innerHTML = '';
+    for (const id in TR.VPAINTS) vpTile(vb, id);
     for (const id in OUTFITS) if (!OUTFITS[id].hidden && (!OUTFITS[id].owner || isOwner())) lookTile(fb, 'fit', id);
     show('loCodeRow', !ALL_FREE);
     $('loMoney').textContent = cash(S().money || 0);
@@ -2061,7 +2095,7 @@
     ['menu', 'lobby', 'results', 'pause', 'modal', 'online', 'room', 'loadout'].forEach((s) => show(s, false));
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
-    G.rule = ffa ? 'ffa' : 'ko'; G.ffa = ffa; G.result = null; G.pows = []; G.wave = 0; endPodium();
+    G.rule = ffa ? 'ffa' : 'ko'; G.ffa = ffa; G.result = null; G.pows = []; G.wave = 0; endPodium(); TR.More.reset();
     if (ffa) findSpots();
     TR.Prog.matchStart();
     startRound();
@@ -2190,7 +2224,7 @@
     ['reload', 'Reload', 'KeyR'], ['emote', 'Emote', 'KeyB'], ['weapons', 'Weapons', 'KeyM'], ['chat', 'Chat', 'KeyY'], ['mic', 'Voice mic', 'KeyN'], ['pause', 'Pause', 'KeyP'], ['use', 'Get in / out of a vehicle', 'KeyF']];
   G.K = (a) => K(a);
   // keys the game needs for other things
-  const NO_BIND = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyT', 'KeyK', 'KeyG', 'KeyO', 'KeyL', 'KeyV', 'Slash', 'MetaLeft', 'MetaRight', 'ContextMenu'];
+  const NO_BIND = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyT', 'KeyK', 'KeyG', 'KeyJ', 'KeyQ', 'KeyO', 'KeyL', 'KeyV', 'Slash', 'MetaLeft', 'MetaRight', 'ContextMenu'];
   const KEY_NAMES = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
     Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Backslash: '\\', CapsLock: 'Caps' };
   const keyOf = (a) => (S().keys && S().keys[a]) || BINDS.find((b) => b[0] === a)[2];
@@ -2521,6 +2555,7 @@
       if (inHub && e.code === 'KeyT') { enterRange(); return; }
       if (inHub && e.code === 'KeyK') { toSetup(); return; }
       if (inHub && e.code === 'KeyG') { openDaily(); return; }
+      if (inHub && e.code === 'KeyJ') { openProfile(); return; }
       if (inHub && e.code === 'KeyO') { toOnline(); return; }
       if (code === 'KeyN' && Net.live && Net.voice.ok) { Net.voice.setMic(!Net.voice.mic); return; }
       if (code === 'KeyM') { if ($('loadout').classList.contains('hidden')) openLoadout(); else closeLoadout(); }
@@ -2538,7 +2573,7 @@
     $('setTut').onclick = startTutorial;
     $('btnSettings').onclick = () => { A.play('ui'); openSettings(); };
     hubBtn('hubSettings', openSettings); hubBtn('tutYes', startTutorial);
-    hubBtn('hubDaily', openDaily);
+    hubBtn('hubDaily', openDaily); hubBtn('hubProfile', openProfile); TR.More.init(closeProfile);
     $('dayClaim').onclick = claimDay; $('spinBtn').onclick = spin; $('dayDone').onclick = () => { A.play('ui'); closeDaily(); };
     $('podBar').onclick = () => { if (G.podium && G.podium.t > 1) G.phaseT = 0; };
     $('setMusic').oninput = (e) => { S().music = parseFloat(e.target.value); A.init(); A.setMusic(S().music); TR.save.store(); $('setMusicN').textContent = Math.round(S().music * 100) + '%'; };

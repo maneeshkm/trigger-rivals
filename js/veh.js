@@ -21,7 +21,7 @@
     bomb: { name: 'bombs', dmg: 180, blast: 8, wid: 'v_bomb' }
   };
   // what the knockout feed says when a vehicle did it
-  TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_missile: 'MISSILE', v_bomb: 'BOMB', v_ram: 'RUN OVER', v_wreck: 'WRECK' };
+  TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_missile: 'MISSILE', v_bomb: 'BOMB', v_ram: 'RUN OVER', v_wreck: 'WRECK', airstrike: 'AIR STRIKE' };
   const MAX_BOT_RIDERS = 5, CEILING = 125, TAKEOFF = 26, JET_SLOW = 32, JET_CRUISE = 46, BOMB_G = 24, BOMB_MIN_Y = 2.5, MSL_FILL = 4;
   // where your eyes are in the cockpit view (x right, y up, z back, nose towards -z)
   const EYES = { buggy: [0, 1.66, -0.05], jeep: [-0.45, 2.02, -0.25], tank: [0, 2.85, 0.2], heli: [0, 1.8, -1.45], jet: [0, 2.05, -1.85] };
@@ -145,7 +145,7 @@
     v.hp = v.T.hp; v.alive = true; v.deadT = 0; v.wreckT = 0; v.driver = null; v.onGround = true; v.hitWall = false; v.air = false;
     v.cd = 0; v.cd2 = 0; v.cd3 = 0; v.lock = null; v.bombs = v.T.bombMax || 0; v.msl = v.T.mslMax || 0; v.aimYaw = d.yaw; v.aimPit = 0; v.aimP = null; v.rotor = 0; v.rotorV = 0; v.idleT = 0; v.sndT = 0; v.side = 1; v.airT = 0; v.lastAtt = null;
     const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.yaw = d.yaw; q.pitch = 0; q.fire = q.fire2 = q.bomb = false;
-    v.nb = null; v.raw = null; v.sig = ''; v.lastDrv = -1;
+    v.nb = null; v.raw = null; v.sig = ''; v.lastDrv = -1; v.paint = '';
   }
 
   // local point (x right, y up, z back) on a vehicle -> where it is in the world
@@ -166,7 +166,8 @@
       v.nb = null; v.raw = null; v.lastDrv = c.id;
       if (!quiet && N.isHost) N.ev(['ve', c.id, v.id]);
     }
-    v.driver = c; c.veh = v; c.vx = c.vy = c.vz = 0; c.ads = false; c.emote = null; c.charge = 0; v.idleT = 0;
+    v.driver = c; c.veh = v; c.vx = c.vy = c.vz = 0; c.ads = false; c.emote = null; c.charge = 0; v.idleT = 0; c.chute = 0;
+    v.paint = c.loadout && TR.VPAINTS[c.loadout.vp] ? c.loadout.vp : '';   // it wears its driver's paint
     if (c === G.player) { c.pitch = v.T.jet ? 0 : -0.16; if (!v.T.air || !v.air) c.yaw = v.yaw; A.play('ui'); G.vehHelpT = 9; }
     if (c.bot) { c.bot.veh = null; c.bot.revT = 0; c.bot.stuckV = 0; c.bot.jetMode = 'attack'; c.bot.vBurst = 0.6; }
   }
@@ -194,7 +195,7 @@
       if (att && att.puppet) return;   // someone else's shot: their game reports it
       if (!mine(v)) {
         // this vehicle is worked out on another computer: tell it about the hit
-        if (att) { N.evTo(v.driver, ['vh', v.id, att.id, n2(amt), wid || '']); if (att === G.player) G.onPlayerHit(false); }
+        if (att) { N.evTo(v.driver, ['vh', v.id, att.id, n2(amt), wid || '']); if (att === G.player) { G.onPlayerHit(false); G.onDamage(v, amt, false); } }
         return;
       }
     }
@@ -203,7 +204,8 @@
     const c = v.driver;
     if (c && c.bot && att) { c.bot.alert = att; c.bot.alertT = 2.5; }
     if (c === G.player) { if (att) G.onPlayerHurt(att); else { G.shake = Math.max(G.shake || 0, 0.4); A.play('hurt'); } }
-    if (att === G.player) G.onPlayerHit(false);
+    if (att === G.player) { G.onPlayerHit(false); if (!told) G.onDamage(v, amt, false); }   // (the damage number over the vehicle)
+    if (v.hp <= 0 && (att || v.lastAtt) === G.player) TR.More.bump('vehx');
     if (v.hp <= 0) explode(v, att || v.lastAtt, wid);
   }
   // what everybody sees and hears when a vehicle blows up
@@ -564,10 +566,31 @@
 
   // ---------- drawing ----------
   const base = M.create(), m1 = M.create(), m2 = M.create(), g1 = M.create(), g2 = M.create(), zr = M.create();
-  function parts(mat, list, k) {
-    for (const p of list) {
+  // ---- vehicle paint: bought with money, and it shows on whatever you drive or fly ----
+  const FIXED = [K, GY, LAMP, GLASS, WHITE, SKIN], PCAMO = [[0.36, 0.45, 0.24], [0.2, 0.27, 0.15], [0.55, 0.48, 0.32], [0.15, 0.18, 0.11]];
+  const hue = (h) => { const f = (n) => { const k = (n + h * 6) % 6; return 1 - Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; };
+  const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  TR.VPAINTS = {
+    '': { name: 'Standard', css: 'linear-gradient(135deg,#5c6e42,#b39a66)' },
+    camo: { name: 'Camo', price: 8000, css: 'linear-gradient(135deg,#5c733d 25%,#33451f 25% 50%,#8c7a52 50% 75%,#262e1c 75%)', f: (p, i) => PCAMO[(i * 7 + (p[2] > 0 ? 1 : 0) + (p[0] > 0 ? 2 : 0)) % 4] },
+    candy: { name: 'Candy', price: 9000, css: 'repeating-linear-gradient(135deg,#ff6fb5 0 8px,#fff 8px 16px)', f: (p) => (Math.floor(p[2] * 1.4 + 20) % 2 ? [1, 0.42, 0.7] : [0.97, 0.97, 0.97]) },
+    ice: { name: 'Ice', price: 10000, css: 'linear-gradient(135deg,#e8fbff,#7fd4ff)', e: 0.18, f: (p) => mixc([0.92, 0.98, 1], [0.45, 0.8, 1], clamp((p[1] - 0.4) / 2, 0, 1)) },
+    midnight: { name: 'Midnight', price: 10000, css: 'linear-gradient(135deg,#14142e,#7a3cff)', f: (p, i) => (i % 4 === 1 ? [0.5, 0.25, 1] : [0.09, 0.09, 0.2]) },
+    flames: { name: 'Flames', price: 12000, css: 'linear-gradient(90deg,#ffe14d,#ff7a1a,#c4161c,#2a0a0a)', e: 0.22, f: (p) => { const t = clamp((p[2] + 2.6) / 5.2, 0, 1); return t < 0.33 ? mixc([1, 0.9, 0.3], [1, 0.5, 0.1], t * 3) : t < 0.66 ? mixc([1, 0.5, 0.1], [0.78, 0.09, 0.1], (t - 0.33) * 3) : mixc([0.78, 0.09, 0.1], [0.16, 0.04, 0.04], (t - 0.66) * 3); } },
+    chrome: { name: 'Chrome', price: 14000, css: 'linear-gradient(135deg,#f4f6fa,#8e97a8,#f4f6fa)', e: 0.12, f: (p, i) => (i % 2 ? [0.9, 0.92, 0.95] : [0.72, 0.75, 0.8]) },
+    gold: { name: 'Gold', price: 15000, css: 'linear-gradient(135deg,#fff1a8,#ffc21a,#b97a00)', e: 0.2, f: (p, i) => (i % 3 === 1 ? [0.85, 0.6, 0.12] : [1, 0.8, 0.22]) },
+    rainbow: { name: 'Rainbow', price: 20000, css: 'linear-gradient(90deg,#ff5a4d,#ffd23f,#4be37a,#3d8bff,#b06bff)', e: 0.25, f: (p) => hue((p[2] * 0.13 + TR.G.time * 0.25 + 100) % 1) }
+  };
+  function parts(mat, list, k, pt) {
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
       M.trs(m1, p[0], p[1], p[2], 0, 0, p[3], p[4], p[5]); M.mul(m2, mat, m1);
-      const c = p[6]; R.box(m2, c[0] * k, c[1] * k, c[2] * k, k < 1 ? 0 : p[7]);
+      let c = p[6], e = p[7];
+      if (pt && !e && FIXED.indexOf(c) < 0) {
+        // painted: keep how light or dark the part was, so the shape still reads
+        const sh = clamp(0.62 + (c[0] + c[1] + c[2]) / 3, 0.72, 1.08), q = pt.f(p, i);
+        R.box(m2, q[0] * sh * k, q[1] * sh * k, q[2] * sh * k, k < 1 ? 0 : pt.e || 0);
+      } else R.box(m2, c[0] * k, c[1] * k, c[2] * k, k < 1 ? 0 : e);
     }
   }
   function boxAt(mat, x, y, z, sx, sy, sz, c, e) { M.trs(m1, x, y, z, 0, 0, sx, sy, sz); M.mul(m2, mat, m1); R.box(m2, c[0], c[1], c[2], e || 0); }
@@ -831,13 +854,13 @@
           zr.fill(0); zr[0] = c; zr[1] = s; zr[4] = -s; zr[5] = c; zr[10] = 1; zr[15] = 1;
           M.mul(g2, base, zr); base.set(g2);
         }
-        const pit = !wreck && G.vehPit && v === G.player.veh;
-        parts(base, pit ? md.pitBody : md.body, k);
+        const pit = !wreck && G.vehPit && v === G.player.veh, pt = v.paint && TR.VPAINTS[v.paint].f ? TR.VPAINTS[v.paint] : null;
+        parts(base, pit ? md.pitBody : md.body, k, pt);
         if (pit) parts(base, md.pit, 1);
         if (md.gear && (!v.air || v.y < 3)) parts(base, md.gear, k);
         if (md.turret) {
-          M.trs(m1, md.tp[0], md.tp[1], md.tp[2], 0, wreck ? 0.7 : v.aimYaw - v.yaw, 1, 1, 1); M.mul(g1, base, m1); parts(g1, md.turret, k);
-          M.trs(m1, md.bp[0], md.bp[1], md.bp[2], wreck ? -0.15 : v.aimPit, 0, 1, 1, 1); M.mul(g2, g1, m1); parts(g2, md.barrel, k);
+          M.trs(m1, md.tp[0], md.tp[1], md.tp[2], 0, wreck ? 0.7 : v.aimYaw - v.yaw, 1, 1, 1); M.mul(g1, base, m1); parts(g1, md.turret, k, pt);
+          M.trs(m1, md.bp[0], md.bp[1], md.bp[2], wreck ? -0.15 : v.aimPit, 0, 1, 1, 1); M.mul(g2, g1, m1); parts(g2, md.barrel, k, pt);
         }
         if (md.rotor) {
           M.trs(m1, md.rp[0], md.rp[1], md.rp[2], 0, v.rotor, 1, 1, 1); M.mul(g1, base, m1); parts(g1, md.rotor, k);
