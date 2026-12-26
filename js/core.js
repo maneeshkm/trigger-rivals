@@ -130,6 +130,46 @@
   };
 
   // ---------- sound: everything is synthesized, no audio files ----------
+  // The two tunes. A chord is [bass note, three chord notes]; a lead line is [step, note, length in steps] per bar. Notes are MIDI numbers.
+  const AM = [45, 57, 60, 64], F = [41, 57, 60, 65], C = [48, 55, 60, 64], G = [43, 55, 59, 62], DM = [38, 57, 62, 65], EM = [40, 55, 59, 64];
+  const LEAD_MATCH = [
+    [[0, 69, 2], [2, 72, 2], [4, 76, 3], [7, 74, 1], [8, 72, 2], [10, 69, 2], [12, 71, 2], [14, 72, 2]],
+    [[0, 69, 3], [3, 65, 1], [4, 69, 2], [6, 72, 2], [8, 74, 4], [12, 72, 2], [14, 69, 2]],
+    [[0, 67, 2], [2, 72, 2], [4, 76, 3], [7, 79, 1], [8, 76, 2], [10, 74, 2], [12, 72, 4]],
+    [[0, 71, 2], [2, 74, 2], [4, 79, 4], [8, 76, 2], [10, 74, 2], [12, 71, 2], [14, 67, 2]]
+  ];
+  const LEAD_LOBBY = [
+    [[0, 76, 4], [6, 72, 2], [8, 69, 6]],
+    [[0, 74, 4], [4, 77, 2], [8, 74, 4], [12, 69, 4]],
+    [[0, 71, 4], [6, 74, 2], [8, 79, 6]],
+    [[0, 76, 4], [4, 72, 4], [8, 67, 4], [12, 72, 4]]
+  ];
+  const TUNES = {
+    // fast and driving: bass in quick notes, drums, a tune on top every other time round
+    match: {
+      bpm: 132, bars: 16, chords: [AM, F, C, G, AM, F, C, G, AM, F, C, G, DM, F, EM, EM],
+      play(A, n, bar, s, t, ch, sd) {
+        if (s % 2 === 0) A.mNote(ch[0] + (s % 8 === 4 ? 12 : 0), t, sd * 1.7, 'triangle', 0.3);
+        if (s === 0 || s === 8 || (s === 10 && bar % 2)) A.mDrum('kick', t, 0.5);
+        if (s === 4 || s === 12) A.mDrum('snare', t, 0.16);
+        if (s % 2 === 0) A.mDrum('hat', t, s % 4 === 2 ? 0.09 : 0.05);
+        const lead = bar < 4 || (bar >= 8 && bar < 12);
+        if (!lead) A.mNote(ch[1 + [0, 1, 2, 1][s % 4]] + (s % 8 >= 4 ? 12 : 0), t, sd * 0.9, 'square', 0.04);
+        else for (const q of LEAD_MATCH[bar % 4]) if (q[0] === s) A.mNote(q[1], t, sd * q[2] * 0.95, 'square', 0.075);
+      }
+    },
+    // easy-going: long bass notes, soft broken chords, a slow tune
+    lobby: {
+      bpm: 92, bars: 16, chords: [AM, DM, G, C, AM, DM, G, C, F, C, DM, EM, F, C, DM, EM],
+      play(A, n, bar, s, t, ch, sd) {
+        if (s === 0 || s === 10) A.mNote(ch[0], t, sd * (s ? 5 : 9), 'triangle', 0.3);
+        if (s % 2 === 0) A.mNote(ch[1 + [0, 1, 2, 1, 2, 1, 0, 1][s / 2]] + 12, t, sd * 1.8, 'triangle', 0.09);
+        if (s % 4 === 2) A.mDrum('hat', t, 0.04);
+        if (s === 0 && bar % 2 === 0) A.mDrum('kick', t, 0.25);
+        if (bar >= 4 && bar < 8) for (const q of LEAD_LOBBY[bar % 4]) if (q[0] === s) A.mNote(q[1], t, sd * q[2] * 0.95, 'square', 0.04);
+      }
+    }
+  };
   const A = TR.audio = {
     ctx: null, master: null, noiseBuf: null, muted: false, vol: 1,
     init() {
@@ -149,6 +189,42 @@
         for (let i = 0; i < len; i++) { if (i % hold === 0) v = Math.random() < 0.5 ? -1 : 1; d[i] = v; }
         return buf;
       });
+    },
+    // ---- music: a small chiptune band (lead, bass, chords and drums) played live. One tune for the lobby, one for matches. ----
+    musicVol: 0.5, tune: '', mStep: 0, mNext: 0, mGain: null,
+    setMusic(v) { this.musicVol = v; if (this.mGain) this.mGain.gain.value = v * 0.9; },
+    mNote(midi, t, dur, type, vol) {
+      const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+      o.type = type; o.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), t);
+      g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol * 0.6, t + dur * 0.5); g.gain.setValueAtTime(vol * 0.3, t + dur * 0.8); g.gain.setValueAtTime(0, t + dur);
+      o.connect(g); g.connect(this.mGain); o.start(t); o.stop(t + dur + 0.02);
+    },
+    mDrum(kind, t, vol) {
+      const c = this.ctx, g = c.createGain();
+      if (kind === 'kick') {
+        const o = c.createOscillator(); o.type = 'triangle';
+        o.frequency.setValueAtTime(150, t); o.frequency.setValueAtTime(95, t + 0.03); o.frequency.setValueAtTime(60, t + 0.07);
+        g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol * 0.5, t + 0.07); g.gain.setValueAtTime(0, t + 0.13);
+        o.connect(g); g.connect(this.mGain); o.start(t); o.stop(t + 0.15); return;
+      }
+      const s = c.createBufferSource(), d = kind === 'snare' ? 0.11 : 0.035;
+      s.buffer = this.noiseBufs[kind === 'snare' ? 1 : 0];
+      g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol * 0.4, t + d * 0.5); g.gain.setValueAtTime(0, t + d);
+      s.connect(g); g.connect(this.mGain); s.start(t); s.stop(t + d + 0.02);
+    },
+    // Call every frame with the tune that should be playing. Notes are booked a moment ahead, so the beat stays steady.
+    music(want) {
+      const c = this.ctx; if (!c || c.state !== 'running' || !this.noiseBufs) return;
+      if (!this.mGain) { this.mGain = c.createGain(); this.mGain.gain.value = this.musicVol * 0.9; this.mGain.connect(this.master); }
+      if (want !== this.tune) { this.tune = want; this.mStep = 0; this.mNext = c.currentTime + 0.25; }
+      const T = TUNES[want]; if (!T || this.musicVol <= 0 || this.muted) return;
+      if (this.mNext < c.currentTime - 0.25) this.mNext = c.currentTime + 0.05;   // (the page was asleep for a while)
+      const sd = 15 / T.bpm;
+      while (this.mNext < c.currentTime + 0.2) {
+        const n = this.mStep % (T.bars * 16), bar = (n / 16) | 0, s = n % 16, t = this.mNext, ch = T.chords[bar % T.chords.length];
+        T.play(this, n, bar, s, t, ch, sd);
+        this.mNext += sd; this.mStep++;
+      }
     },
     setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.4 * this.vol; },
     setVol(v) { this.vol = v; if (this.master) this.master.gain.value = this.muted ? 0 : 0.4 * v; },

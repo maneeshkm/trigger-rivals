@@ -752,7 +752,7 @@
       this.x = p.x; this.y = 0; this.z = p.z; this.vx = this.vy = this.vz = 0;
       this.yaw = this.team === 0 ? -Math.PI / 2 : Math.PI / 2; this.pitch = 0; this.recoil = 0;
       this.hp = this.maxHp; this.alive = true; this.ads = false; this.eAim = false;
-      this.protectT = 1.5; this.tpCd = 0; this.fireT = 0; this.onGround = true; this.emote = null; this.stabAt = 0; this.reflectT = 0; this.reflectAt = 0; this.slowT = 0; this.blindT = 0; this.satchel = null;
+      this.protectT = 1.5; this.dmg2T = 0; this.shieldT = 0; this.tpCd = 0; this.fireT = 0; this.onGround = true; this.emote = null; this.stabAt = 0; this.reflectT = 0; this.reflectAt = 0; this.slowT = 0; this.blindT = 0; this.satchel = null;
       this.equip();
       if (this.bot) { this.bot.target = null; this.bot.repathT = 0; this.bot.path = []; }
     }
@@ -1046,7 +1046,7 @@
       const G = TR.G;
       if (!v.alive || v.protectT > 0 || v.veh || (G.phase !== 'live' && G.phase !== 'range')) return;   // (inside a vehicle, the vehicle takes the hits)
       if (TR.Net.live && !TR.Net.dmg(v, amt, att, head, wid, how)) return;   // online: every hit counts once, on one computer
-      amt *= att.dmgMul;
+      amt *= att.dmgMul * (att.dmg2T > G.time ? 2 : 1) * (v.shieldT > G.time ? 0.4 : 1);   // (power-ups: double damage, shield)
       v.hp -= amt; v.lastHitT = G.time; v.lastAttacker = att;
       att.dmgDealt += amt; G.teamDmg[att.team] += amt;
       if (v.bot) { v.bot.alert = att; v.bot.alertT = 2.5; }

@@ -257,6 +257,26 @@ table.sb tr.b td:first-child{color:#8fbcff} table.sb tr.r td:first-child{color:#
 #reloadBar{left:50%;top:58%;width:120px;height:6px;margin-left:-60px;background:rgba(0,0,0,.5);border-radius:3px;overflow:hidden}
 #reloadBar i{display:block;height:100%;background:var(--gold);width:0}
 #tags{inset:0}
+#powBar{position:absolute;left:50%;top:118px;transform:translateX(-50%);zoom:var(--s);font-weight:900;font-size:15px;letter-spacing:.5px;color:var(--gold);text-shadow:0 2px 3px #000;white-space:nowrap;pointer-events:none}
+#hud.podium>*:not(#podBar){display:none!important}
+#podBar{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);zoom:var(--s);text-align:center;background:rgba(10,14,26,.78);border-radius:18px;padding:12px 26px;pointer-events:auto;white-space:nowrap}
+#podBar b{display:block;font-size:30px;letter-spacing:3px;color:var(--gold)} #podBar small{display:block;opacity:.6;font-size:12px;margin-top:4px}
+#podNames{display:flex;gap:22px;justify-content:center;font-size:19px;font-weight:800;margin-top:4px} #podNames .me{color:var(--gold)}
+body.touch #podBar{bottom:2%;padding:6px 18px} body.touch #podBar b{font-size:20px;letter-spacing:2px} body.touch #podNames{font-size:15px}
+#hubDaily.ready{background:var(--gold);color:#1a1300;box-shadow:0 5px 0 #b98a00}
+#daily .panel{text-align:center;width:640px;max-height:96vh;overflow:auto} #daily h2{margin:14px 0 8px} #daily h2 i{font-size:13px;opacity:.6;font-style:normal;font-weight:600;margin-left:8px}
+#dayRow{display:flex;gap:7px;justify-content:center;margin-top:10px}
+.day{flex:1;background:#1c2440;border-radius:12px;padding:8px 2px 6px;border:2px solid transparent} .day small{display:block;font-size:10px;opacity:.6;font-weight:800} .day b{display:block;font-size:15px;margin:2px 0} .day i{display:block;font-style:normal;font-size:10px;font-weight:900;height:13px}
+.day.done{opacity:.5} .day.done i{color:#59e08a} .day.now{border-color:var(--gold);background:#2b3154} .day.now i{color:var(--gold)}
+#dayStreak{font-size:13px;opacity:.75;margin:8px 0 10px} #dayMoney{font-size:13px;opacity:.7;margin-bottom:10px}
+#dayMsg{min-height:24px;font-size:17px;font-weight:800;margin:8px 0 2px} #dayMsg.good{color:var(--gold)}
+#daily .btn:disabled{background:#2a3350;color:rgba(255,255,255,.45);box-shadow:0 6px 0 #171d33;cursor:default}
+#spinBox{position:relative;width:250px;height:250px;margin:0 auto 14px}
+@media (max-height:620px){#daily .panel{display:flex;gap:26px;align-items:center;width:800px;padding:14px 22px} #dayL{flex:1} #daily h1.big{font-size:34px;margin:0} #dayRow{flex-wrap:wrap} .day{flex:0 0 21%} #spinBox{zoom:.72;margin-bottom:10px} #daily h2{margin:0 0 12px} #daily .btn.small{font-size:15px;padding:8px 14px}}
+#wheel{position:absolute;inset:0;border-radius:50%;border:6px solid #0b1020;box-shadow:0 0 0 3px rgba(255,255,255,.2);transition:transform 4s cubic-bezier(.12,.75,.15,1)}
+#wheel span{position:absolute;left:50%;top:50%;width:70px;margin:-9px 0 0 -35px;text-align:center;font-size:13px;font-weight:900;color:#0b1020;line-height:18px}
+#spinPin{position:absolute;left:50%;top:-10px;margin-left:-12px;border:12px solid transparent;border-top:22px solid #fff;filter:drop-shadow(0 2px 2px rgba(0,0,0,.6))}
+#spinHub{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#0b1020;border:3px solid rgba(255,255,255,.3)}
 #bombSight{position:absolute;left:0;top:0;--c:#ffd23f;border:3px solid var(--c);border-radius:50%;box-shadow:0 0 0 1.5px rgba(0,0,0,.55),inset 0 0 0 1.5px rgba(0,0,0,.55);pointer-events:none;will-change:transform}
 #bombSight:before,#bombSight:after{content:'';position:absolute;left:50%;top:50%;background:var(--c);box-shadow:0 0 0 1px rgba(0,0,0,.55)}
 #bombSight:before{width:3px;height:16px;margin:-8px 0 0 -1.5px} #bombSight:after{width:16px;height:3px;margin:-1.5px 0 0 -8px}
@@ -359,6 +379,8 @@ body.touch .opt{padding:12px 8px}
   <div id="hurt"></div><div id="flash"></div>
   <div id="scope" class="hidden"></div>
   <div id="tags"></div><div id="bombSight" class="hidden"></div>
+  <div id="powBar"></div>
+  <div id="podBar" class="hidden"><b>WINNERS</b><div id="podNames"></div><small id="podSkip"></small></div>
   <canvas id="mini" width="190" height="120"></canvas>
   <div id="top">
     <div class="t b"><span id="topL">BLUE</span> <span class="pips" id="pipsB"></span></div>
@@ -394,6 +416,7 @@ body.touch .opt{padding:12px 8px}
     <button id="hubPlay">PLAY<kbd>Enter</kbd></button>
     <button class="hbtn" id="hubCustom">CUSTOM<kbd>K</kbd></button>
     <button class="hbtn" id="hubOnline">ONLINE<kbd>O</kbd></button>
+    <button class="hbtn" id="hubDaily">DAILY<kbd>G</kbd></button>
     <button class="hbtn" id="hubEmote">EMOTE<kbd data-key="emote">B</kbd></button>
     <button class="hbtn" id="hubSettings">SETTINGS<kbd>&#9881;</kbd></button>
   </div>
@@ -554,6 +577,23 @@ body.touch .opt{padding:12px 8px}
   </div>
 </div>
 
+<div id="daily" class="screen hidden">
+  <div class="panel">
+    <div id="dayL">
+      <h1 class="big">DAILY REWARDS</h1>
+      <div id="dayRow"></div>
+      <div id="dayStreak"></div>
+      <div class="row"><button class="btn small" id="dayClaim">CLAIM</button></div>
+      <div id="dayMsg"></div>
+      <div id="dayMoney"></div>
+    </div>
+    <div id="dayR">
+      <h2>Lucky spin <i>one free spin every day</i></h2>
+      <div id="spinBox"><div id="wheel"></div><div id="spinPin"></div><div id="spinHub"></div></div>
+      <div class="row"><button class="btn small" id="spinBtn">SPIN</button><button class="btn alt small" id="dayDone">DONE</button></div>
+    </div>
+  </div>
+</div>
 <div id="settings" class="screen hidden">
   <div class="panel">
     <h1 class="big">SETTINGS</h1>
@@ -562,6 +602,7 @@ body.touch .opt{padding:12px 8px}
     <div class="gtip" id="setGfxTip"></div>
     <h2>Sound and aim</h2>
     <div class="set"><span>Game volume</span><input type="range" id="setVol" min="0" max="1" step="0.05"><b id="setVolN"></b></div>
+    <div class="set"><span>Music volume</span><input type="range" id="setMusic" min="0" max="1" step="0.05"><b id="setMusicN"></b></div>
     <div class="set"><span>Voice chat volume</span><input type="range" id="setVoice" min="0" max="1" step="0.05"><b id="setVoiceN"></b></div>
     <div class="set"><span id="setSensLbl">Mouse speed</span><input type="range" id="setSens" min="0.3" max="2.5" step="0.05"><b id="setSensN"></b></div>
     <div id="setKeysBox"><h2>Keys <i>click one, then press the new key</i></h2><div id="setKeys"></div></div>
@@ -574,13 +615,13 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798600054"></script>
-<script src="js/render.js?v=1798600054"></script>
-<script src="js/maps.js?v=1798600054"></script>
-<script src="js/entities.js?v=1798600054"></script>
-<script src="js/net.js?v=1798600054"></script>
-<script src="js/prog.js?v=1798600054"></script>
-<script src="js/veh.js?v=1798600054"></script>
-<script src="js/game.js?v=1798600054"></script>
+<script src="js/core.js?v=1798700066"></script>
+<script src="js/render.js?v=1798700066"></script>
+<script src="js/maps.js?v=1798700066"></script>
+<script src="js/entities.js?v=1798700066"></script>
+<script src="js/net.js?v=1798700066"></script>
+<script src="js/prog.js?v=1798700066"></script>
+<script src="js/veh.js?v=1798700066"></script>
+<script src="js/game.js?v=1798700066"></script>
 </body>
 </html>

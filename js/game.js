@@ -113,6 +113,215 @@
     toast(me ? 'YOU WIN' : w.name + ' WINS', (me ? '' : 'You came ' + place(pos) + '.  ') + '+' + cash(pay), 4);
     A.play(me ? 'win' : 'lose');
   }
+
+  // ---------- the winners' podium ----------
+  // When a match is over the three best players stand on a podium high above the map and show off for a few seconds.
+  const POD_Y = 90, POD_H = [1.5, 1.0, 0.65], POD_X = [0, 1.9, -1.9], POD_COL = [[1, 0.8, 0.2], [0.78, 0.8, 0.86], [0.82, 0.5, 0.25]], POD_TIME = 7, POD_EMO = ['cheer', 'wave', 'dance'];
+  function startPodium() {
+    const wt = G.wins[0] > G.wins[1] ? 0 : 1, p = G.player;
+    const list = (G.ffa ? ranked() : G.rule === 'waves' ? G.chars.filter((c) => c.team === 0 && !c.zombie).sort(byScore) : G.chars.filter((c) => c.team === wt).sort((a, b) => b.kills - a.kills || b.dmgDealt - a.dmgDealt)).slice(0, 3);
+    if (!list.length) return false;
+    list.forEach((c, i) => {
+      if (c.veh) TR.Veh.leave(c, c.veh);
+      c.alive = true; c.x = POD_X[i]; c.y = POD_Y + POD_H[i]; c.z = 0; c.vx = c.vy = c.vz = 0; c.yaw = 0; c.pitch = 0; c.onGround = true; c.slideK = 0; c.ads = false; c.walkAmt = 0; c.protectT = 0; c.dmg2T = 0; c.shieldT = 0;
+      c.emote = { id: c === p && i === 0 && TR.EMOTES[S().emote] ? S().emote : POD_EMO[i], t: 0 };
+    });
+    G.podium = { t: 0, list };
+    const medal = ['\u{1F947}', '\u{1F948}', '\u{1F949}'];
+    $('podNames').innerHTML = list.map((c, i) => '<span class="' + (c === p ? 'me' : '') + '">' + medal[i] + ' ' + esc(c.name) + '</span>').join('');
+    $('podSkip').textContent = I.touch ? 'tap to skip' : 'Enter to skip';
+    $('hud').classList.add('podium'); show('podBar', true); show('dead', false); show('specBar', false);
+    $('toast').style.opacity = 0; G.toastT = 0;
+    A.play('level');
+    return true;
+  }
+  function podiumStep(dt) {
+    const P = G.podium; P.t += dt;
+    for (const c of P.list) { if (!c.emote) continue; c.emote.t += dt; if (c.emote.t >= TR.EMOTES[c.emote.id].dur) c.emote.t = 0; }
+    if (P.t > 1 && (I.just.Enter || I.just.NumpadEnter || I.just.Space || I.justL)) G.phaseT = 0;
+  }
+  function endPodium() {
+    if (G.podium) for (const c of G.podium.list) c.emote = null;
+    G.podium = null; G.podiumDone = false; $('hud').classList.remove('podium'); show('podBar', false);
+  }
+  function drawPodium() {
+    const P = G.podium, t = P.t;
+    M.trs(m1, 0, POD_Y - 0.2, 0.4, 0, 0, 11, 0.4, 6); R.box(m1, 0.13, 0.17, 0.32, 0);
+    M.trs(m1, 0, POD_Y + 3.3, 3.3, 0, 0, 11, 7.4, 0.3); R.box(m1, 0.1, 0.13, 0.26, 0);
+    M.trs(m1, 0, POD_Y + 5.2, 3.1, 0, 0, 11, 0.35, 0.1); R.box(m1, 1, 0.8, 0.2, 0.6);
+    for (let i = 0; i < 3; i++) {
+      const h = POD_H[i], c = POD_COL[i];
+      M.trs(m1, POD_X[i], POD_Y + h / 2, 0, 0, 0, 1.75, h, 1.75); R.box(m1, c[0], c[1], c[2], 0.3);
+      M.trs(m1, POD_X[i], POD_Y + h - 0.32, -0.89, 0, 0, 0.5, 0.36, 0.04); R.box(m1, 0.08, 0.1, 0.18, 0);
+    }
+    // two spotlights and a shower of confetti
+    for (let s = -1; s <= 1; s += 2) { M.trs(m1, s * 4.4, POD_Y + 3, 1.5, 0, 0, 0.5, 6.4, 0.5); R.glow(m1, 1, 0.9, 0.5, 0.1 + 0.05 * Math.sin(t * 3 + s)); }
+    const cols = [[1, 0.3, 0.3], [0.3, 0.7, 1], [1, 0.85, 0.2], [0.4, 1, 0.5], [1, 0.5, 0.9]];
+    for (let i = 0; i < 90; i++) {
+      const c = cols[i % 5], sx = ((i * 73) % 100) / 100, sz = ((i * 37) % 100) / 100, ph = ((i * 59) % 100) / 100;
+      const y = POD_Y + 6.2 - ((t * (0.9 + ph * 0.8) + ph * 6.4) % 6.4);
+      M.trs(m1, (sx - 0.5) * 10 + Math.sin(t * 1.3 + i) * 0.3, y, (sz - 0.5) * 4.6 - 0.4, t * 3 + i, t * 2 + i * 2, 0.11, 0.11, 0.03); R.box(m1, c[0], c[1], c[2], 0.7);
+    }
+  }
+
+  // ---------- power-ups ----------
+  // Glowing boxes on the map. Walk over one to take it; it comes back after a while. (Matches against bots only.)
+  const POWS = {
+    heal: { name: 'HEALTH', tip: 'Back to full health', col: [0.3, 1, 0.45] },
+    speed: { name: 'SPEED', tip: 'You run fast for 10 seconds', col: [0.3, 0.75, 1], time: 10 },
+    dmg: { name: 'DOUBLE DAMAGE', tip: 'Your hits count twice for 12 seconds', col: [1, 0.3, 0.25], time: 12 },
+    shield: { name: 'SHIELD', tip: 'Hits hurt much less for 12 seconds', col: [1, 0.85, 0.2], time: 12 }
+  }, POW_BACK = 22;
+  function placePows() {
+    const spots = [], kinds = shuffle(Object.keys(POWS)), hx = World.hx, hz = World.hz, big = World.big;
+    const far = (x, z, d) => !spots.some((q) => Math.hypot(q.x - x, q.z - z) < d);
+    const home = (x, z) => World.spawns.some((s) => s.some((q) => Math.hypot(q.x - x, q.z - z) < 7));
+    const add = (x, z, kind) => spots.push({ x, z, kind, t: 0 });
+    if (big) {
+      for (let i = 0; i < 900 && spots.length < 18; i++) {
+        const x = (Math.random() * 2 - 1) * (hx - 10), z = (Math.random() * 2 - 1) * (hz - 10);
+        if (TR.Nav.blockedAt(x, z) || World.overlap(x, 0.05, z, 1.2, 1.6) || !far(x, z, 34)) continue;
+        add(x, z, kinds[spots.length % kinds.length]);
+      }
+    } else {
+      // the same for both teams: one in the middle if there is room, the rest in pairs opposite each other
+      if (spotOk(0, 0)) add(0, 0, 'dmg');
+      const rest = (spots.length ? [] : ['dmg']).concat(kinds.filter((k) => k !== 'dmg'));
+      for (let i = 0, n = 0; i < 90 && spots.length < 5; i++) {
+        const x = (Math.random() * 2 - 1) * (hx - 3), z = (Math.random() * 2 - 1) * (hz - 3);
+        if (Math.hypot(x, z) < 6 || home(x, z) || home(-x, -z) || !far(x, z, 7) || !far(-x, -z, 7) || !spotOk(x, z) || !spotOk(-x, -z)) continue;
+        const kind = rest[n++ % rest.length];
+        add(x, z, kind); add(-x, -z, kind);
+      }
+    }
+    G.pows = spots;
+  }
+  function takePow(c, q) {
+    const k = POWS[q.kind], me = c === G.player;
+    if (q.kind === 'heal') { if (c.hp >= c.maxHp) return; c.hp = c.maxHp; }
+    else if (q.kind === 'speed') c.hornT = Math.max(c.hornT || 0, k.time);
+    else if (q.kind === 'dmg') c.dmg2T = G.time + k.time;
+    else c.shieldT = G.time + k.time;
+    q.t = POW_BACK; FX.beam(q.x, q.z, k.col, 0.5);
+    if (me) { A.play('buy'); notice(k.name, k.tip); }
+    else if (Math.hypot(c.x - G.player.x, c.z - G.player.z) < 30) A.play('ui', 0.5);
+  }
+  function powStep(dt) {
+    for (const q of G.pows || []) {
+      if (q.t > 0) { q.t -= dt; continue; }
+      for (const c of G.chars) {
+        if (!c.alive || c.veh || c.zombie || c.dummy || Math.abs(c.x - q.x) > 1.2 || Math.abs(c.z - q.z) > 1.2 || c.y > 2.2) continue;
+        takePow(c, q); if (q.t > 0) break;
+      }
+    }
+  }
+  function drawPows() {
+    const t = G.time;
+    for (const q of G.pows) {
+      const c = POWS[q.kind].col;
+      M.trs(m1, q.x, 0.04, q.z, 0, 0, 1.7, 0.07, 1.7); R.box(m1, c[0] * 0.3, c[1] * 0.3, c[2] * 0.3, 0);
+      if (q.t > 0) continue;
+      const y = 1.05 + Math.sin(t * 2.4 + q.x) * 0.14, a = t * 1.6 + q.z;
+      if (q.kind === 'heal') {
+        M.trs(m1, q.x, y, q.z, a, 0, 0.74, 0.24, 0.24); R.box(m1, c[0], c[1], c[2], 0.9);
+        M.trs(m1, q.x, y, q.z, a, 0, 0.24, 0.74, 0.24); R.box(m1, c[0], c[1], c[2], 0.9);
+      } else if (q.kind === 'shield') {
+        M.trs(m1, q.x, y, q.z, a, 0, 0.66, 0.74, 0.14); R.box(m1, c[0], c[1], c[2], 0.9);
+        M.trs(m1, q.x, y + 0.05, q.z, a, 0, 0.36, 0.4, 0.2); R.box(m1, 1, 1, 0.9, 0.9);
+      } else if (q.kind === 'speed') {
+        for (let i = -1; i <= 1; i++) { M.trs(m1, q.x, y + i * 0.26, q.z, a, 0, 0.66 - Math.abs(i) * 0.2, 0.16, 0.2); R.box(m1, c[0], c[1], c[2], 0.9); }
+      } else { M.trs(m1, q.x, y, q.z, a, a * 0.7, 0.5, 0.5, 0.5); R.box(m1, c[0], c[1], c[2], 0.9); }
+      M.trs(m1, q.x, y, q.z, -a, 0.6, 0.95, 0.95, 0.95); R.glow(m1, c[0], c[1], c[2], 0.2);
+      M.trs(m1, q.x, 3.6, q.z, 0, 0, 0.12, 6.4, 0.12); R.glow(m1, c[0], c[1], c[2], 0.22);   // a beam, so you can spot it from far away
+    }
+    // anybody carrying double damage or a shield glows in its colour
+    for (const c of G.chars) {
+      if (!c.alive || c.veh || (c === G.player && !c.emote)) continue;
+      const d = c.dmg2T > t, s = c.shieldT > t;
+      if (!d && !s) continue;
+      M.trs(m1, c.x, c.y + 0.95, c.z, c.yaw, 0, 1, 2, 1); R.glow(m1, 1, d ? 0.3 : 0.85, d ? 0.25 : 0.2, 0.15 + 0.05 * Math.sin(t * 8));
+    }
+  }
+  function powHud(p) {
+    const t = G.time, a = [];
+    if (p.alive && G.pows && G.pows.length) {
+      if (p.dmg2T > t) a.push('2\u00D7 DAMAGE ' + Math.ceil(p.dmg2T - t) + 's');
+      if (p.shieldT > t) a.push('SHIELD ' + Math.ceil(p.shieldT - t) + 's');
+      if (p.hornT > 0 && !(p.wep && p.wep.id === 'horn')) a.push('SPEED ' + Math.ceil(p.hornT) + 's');
+    }
+    setText($('powBar'), a.join('  \u00B7  '));
+  }
+
+  // ---------- daily reward and lucky spin ----------
+  // Come back every day: the reward grows for seven days in a row, and there is one free spin of the wheel a day.
+  const DAY_PAY = [1000, 1500, 2000, 2500, 3000, 4000, 7500];
+  const SPIN = [{ m: 500, w: 22 }, { m: 2000, w: 14 }, { m: 1000, w: 20 }, { m: 5000, w: 6 }, { m: 750, w: 18 }, { skin: 1, w: 5 }, { m: 1500, w: 12 }, { m: 10000, w: 3 }];
+  const today = () => TR.debug.day || Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+  const daily = () => S().daily || (S().daily = { last: 0, streak: 0, spin: 0 });
+  const dayNext = () => { const d = daily(); return d.last === today() - 1 ? d.streak + 1 : 1; };   // the streak number today's reward would have
+  const dayReady = () => daily().last !== today() || daily().spin !== today();
+  let spinRot = 0, spinBusy = false;
+  function dayMsg(text, good) { const el = $('dayMsg'); el.textContent = text || ''; el.className = good ? 'good' : ''; }
+  function renderDaily() {
+    const d = daily(), t = today(), claimed = d.last === t, n = claimed ? d.streak : dayNext(), at = (n - 1) % 7;
+    $('dayRow').innerHTML = DAY_PAY.map((m, i) => '<div class="day' + (i < at || (i === at && claimed) ? ' done' : i === at ? ' now' : '') + '"><small>DAY ' + (i + 1) + '</small><b>' + cash(m) + '</b><i>' + (i < at || (i === at && claimed) ? '\u2714' : i === at ? 'TODAY' : '') + '</i></div>').join('');
+    $('dayClaim').disabled = claimed; $('dayClaim').textContent = claimed ? 'COME BACK TOMORROW' : 'CLAIM ' + cash(DAY_PAY[at]);
+    $('dayStreak').textContent = claimed ? 'Day ' + n + ' in a row. Come back tomorrow to keep it going.' : n > 1 ? 'Day ' + n + ' in a row!' : 'Come back every day: the reward grows for seven days.';
+    $('spinBtn').disabled = spinBusy || d.spin === t; $('spinBtn').textContent = d.spin === t && !spinBusy ? 'SPIN AGAIN TOMORROW' : 'SPIN';
+    $('dayMoney').textContent = 'You have ' + cash(S().money || 0);
+    $('hubDaily').classList.toggle('ready', dayReady());
+  }
+  function buildWheel() {
+    const w = $('wheel'); if (w.firstChild) return;
+    const cols = ['#3d8bff', '#ff5a4d', '#2fbf71', '#ffd23f', '#9b5de5', '#ff8fd8', '#22b8cf', '#ffa23f'];
+    w.style.background = 'conic-gradient(' + SPIN.map((s, i) => cols[i] + ' ' + i * 45 + 'deg ' + (i + 1) * 45 + 'deg').join(',') + ')';
+    SPIN.forEach((s, i) => { const el = document.createElement('span'); el.textContent = s.skin ? 'SKIN' : cash(s.m); el.style.transform = 'rotate(' + (i * 45 + 22.5) + 'deg) translateY(-92px)'; w.appendChild(el); });
+  }
+  function claimDay() {
+    const d = daily(), t = today(); if (d.last === t) return;
+    const n = dayNext(), pay = DAY_PAY[(n - 1) % 7];
+    d.streak = n; d.last = t; S().money = (S().money || 0) + pay; TR.save.store();
+    A.init(); A.play('buy'); dayMsg('+' + cash(pay) + '  for day ' + n + ' in a row!', true); renderDaily();
+  }
+  // a random skin you do not own yet; rarer ones come up less often (null when you own them all)
+  function rollSkin() {
+    const left = Object.keys(TR.SKINS).filter((id) => !ownsSkin(id)); if (!left.length) return null;
+    const tiers = Object.keys(RARITY).filter((r) => left.some((id) => TR.SKINS[id].r === r));
+    let roll = Math.random() * tiers.reduce((n, r) => n + RARITY[r].odds, 0), tier = tiers[tiers.length - 1];
+    for (const r of tiers) { roll -= RARITY[r].odds; if (roll < 0) { tier = r; break; } }
+    return { id: TR.pick(left.filter((x) => TR.SKINS[x].r === tier)), tier };
+  }
+  function spin() {
+    const d = daily(), t = today(); if (spinBusy || d.spin === t) return;
+    A.init();
+    let roll = Math.random() * SPIN.reduce((n, s) => n + s.w, 0), i = SPIN.length - 1;
+    for (let k = 0; k < SPIN.length; k++) { roll -= SPIN[k].w; if (roll < 0) { i = k; break; } }
+    if (TR.debug.spin >= 0) i = TR.debug.spin;
+    // the prize is yours straight away, so closing the game while the wheel turns loses nothing
+    const s = SPIN[i]; let text;
+    d.spin = t;
+    if (s.skin) {
+      const r = rollSkin();
+      if (r) { const k = TR.SKINS[r.id]; S().owned = S().owned || {}; S().owned['s_' + r.id] = true; (S().wskins = S().wskins || {})[k.wep] = r.id; text = RARITY[r.tier].name.toUpperCase() + ' SKIN! ' + k.name + ' for the ' + TR.WEAPONS[k.wep].kind + '.'; }
+      else { S().money = (S().money || 0) + 6000; text = 'You own every skin, so here is ' + cash(6000) + ' instead!'; }
+    } else { S().money = (S().money || 0) + s.m; text = 'You won ' + cash(s.m) + '!'; }
+    TR.save.store();
+    spinBusy = true; dayMsg('Spinning...'); renderDaily();
+    spinRot = Math.ceil(spinRot / 360) * 360 + 360 * 5 + (360 - (i * 45 + 22.5)) + (Math.random() * 28 - 14);
+    $('wheel').style.transform = 'rotate(' + spinRot + 'deg)';
+    for (let k = 0; k < 22; k++) setTimeout(() => A.play('ui', 0.5), 4000 * (1 - Math.pow(1 - k / 22, 2.2)));
+    setTimeout(() => {
+      spinBusy = false; A.play(s.skin || s.m >= 5000 ? 'level' : 'buy'); dayMsg(text, true); renderDaily();
+      const p = G.player; if (p && G.inMatch && s.skin) p.loadout.skins = mySkins();
+    }, TR.debug.spin >= 0 ? 60 : 4200);
+  }
+  function openDaily() {
+    A.init(); A.play('ui');
+    I.keys = {}; I.L = I.R = false;
+    if (G.inMatch) { G.paused = true; show('pause', false); show('loadout', false); unlock(); }
+    buildWheel(); dayMsg(''); renderDaily(); show('daily', true);
+  }
+  function closeDaily() { show('daily', false); if (G.inMatch) setPaused(false); }
   // --- zombie waves ---
   const ZOMBIES = {
     walker: { name: 'Zombie', gun: 'fists', hp: [70, 8], sp: [4.4, 0.12, 6.6], dmg: 0.45, col: [0.33, 0.68, 0.28] },
@@ -480,6 +689,7 @@
     G.chars = []; G.earned = 0;
     G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
     if (G.rule !== 'ko') findSpots();
+    endPodium(); placePows();
     let id = 0;
     const p = new TR.Char(id++, 'You', 0, true, myLoadout());
     if (mode.id === '1v7') { p.hpFixed = SOLO_HP; p.dmgMul = 1.25; }
@@ -512,7 +722,7 @@
     if (!quiet) { A.init(); A.play('ui'); }
     if (Net.state !== 'off') Net.leave();   // walking back into the lobby or the range leaves an online room
     World.load(def); FX.clear(); TR.Nades.clear();
-    G.rule = 'ko'; G.ffa = false; G.result = null;
+    G.rule = 'ko'; G.ffa = false; G.result = null; G.pows = []; endPodium();
     const p = new TR.Char(0, 'You', 0, true, myLoadout());
     G.player = p; G.chars = [p]; G.dnums = []; G.teamKills = [0, 0]; G.teamDmg = [0, 0];
     p.spawn(World.spawns[0][0]); p.protectT = 0;
@@ -538,9 +748,10 @@
       c.spawn({ x: s[0], z: s[1] }); c.protectT = 0; c.yaw = Math.random() * 6.283;
       G.chars.push(c);
     });
-    TR.Prog.card();
+    TR.Prog.card(); $('hubDaily').classList.toggle('ready', dayReady());
     show('tutCard', !S().tut);   // first time here: offer the tutorial
     if (G.ownerNew) { G.ownerNew = false; toast('\u{1F451} WELCOME, OWNER', 'You are signed in on this device. The Founder outfit and crown charm are on.', 8); }
+    else if (S().tut && dayReady()) toast('\u{1F381} DAILY REWARD READY', I.touch ? 'Tap DAILY to claim it and take your free lucky spin.' : 'Press DAILY (or G) to claim it and take your free lucky spin.', 7);
     else toast(isOwner() ? '\u{1F451} LOBBY' : 'LOBBY', I.touch ? 'Tap PLAY for a random match, or walk onto a pad to pick a mode.' : 'Press PLAY (or Enter) for a random match, or walk onto a pad to pick a mode.', 6);
   }
   // Lobby bots: stroll to a random spot, stand around for a bit, sometimes emote.
@@ -614,6 +825,7 @@
   function startRound() {
     FX.clear(); TR.Nades.clear(); TR.Phys.scatter();
     TR.Veh.reset();
+    for (const q of G.pows || []) q.t = 0;   // every power-up is back for the new round
     G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = G.ffa ? (World.big ? BIG_TIME : FFA_TIME) : ROUND_TIME; G.phase = 'countdown'; G.lastCount = 4;
     G.phaseT = Net.live && G.round === 1 ? 12.4 : 3.4;   // online, the first round waits a little longer so everyone can pick weapons
     for (let t = 0; t < 2; t++) {
@@ -834,7 +1046,7 @@
     } else if (G.phase === 'live') {
       G.roundT -= dt;
       for (const c of G.chars) updateChar(c, dt);
-      TR.Veh.update(dt);
+      TR.Veh.update(dt); powStep(dt);
       if (!Net.live || Net.isHost) {   // online, the host decides when a round is over
         if (G.rule !== 'ko') modeStep(dt);
         else { checkKnockouts(); if (G.phase === 'live' && G.roundT <= 0) timeUp(); }
@@ -858,13 +1070,19 @@
       updateHub(dt);
     } else if (G.phase === 'roundEnd') {
       G.phaseT -= dt;
-      if (G.phaseT <= 0) { if (G.matchOver) { endMatch(); return; } if (!Net.live || Net.isHost) { G.round++; startRound(); } }
+      if (G.podium) podiumStep(dt);
+      else if (G.matchOver && !G.podiumDone && G.phaseT <= 1.5) { G.podiumDone = true; if (startPodium()) G.phaseT = POD_TIME; }   // the winners take a bow first
+      if (G.phaseT <= 0) { if (G.matchOver) { endPodium(); endMatch(); return; } if (!Net.live || Net.isHost) { G.round++; startRound(); } }
     }
     FX.update(dt); TR.Nades.update(dt); TR.Phys.update(dt); chatStep();
     // camera
     const cam = G.cam, d = p.wep ? p.wep.def : null;
     if (World.big) { R.shadowC = R.shadowC || [0, 0]; R.shadowC[0] = Math.round(cam.x / 16) * 16; R.shadowC[1] = Math.round(cam.z / 16) * 16; }
-    if (p.alive && p.veh) TR.Veh.camera(cam, p, dt);
+    if (G.podium) {
+      // a slow sweep in front of the podium
+      const a = Math.sin(G.podium.t * 0.45) * 0.42, r = 6.6 - Math.min(1.2, G.podium.t * 0.3);
+      cam.x = Math.sin(a) * r; cam.z = -Math.cos(a) * r; cam.y = POD_Y + 2.15; cam.yaw = Math.atan2(cam.x, cam.z); cam.pitch = -0.1; cam.fov = TR.BASE_FOV; G.adsK = 0;
+    } else if (p.alive && p.veh) TR.Veh.camera(cam, p, dt);
     else if (p.alive && p.emote) {
       // while you emote the camera steps out in front of you
       const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), dist = Math.max(0.9, Math.min(3.6, World.ray(p.x, p.y + 1.6, p.z, fx, 0, fz, 4) - 0.35));
@@ -1282,10 +1500,12 @@
   function draw() {
     R.begin();
     drawPads(); drawWeather();
+    if (G.pows && G.pows.length) drawPows();
+    if (G.podium) drawPodium();
     for (const c of G.chars) { if (c.alive && !c.veh && !(c === G.player && G.inMatch && !c.emote)) drawChar(c); }
     TR.Veh.draw();
     TR.Phys.draw(); FX.draw();
-    if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh) drawViewmodel(); }
+    if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium) drawViewmodel(); }
     R.render(G.cam, World.def.env);
   }
 
@@ -1309,7 +1529,7 @@
   }
   function hud(dt) {
     const p = G.player, w = p.wep;
-    TR.Veh.hud();
+    TR.Veh.hud(); powHud(p);
     const hub = G.phase === 'hub' || G.phase === 'range';
     if (hub) { hudBody(dt, p, w); if (G.phase === 'range') rangeHud(); return; }
     $('top').classList.toggle('alt', G.rule !== 'ko');
@@ -1511,10 +1731,7 @@
       if (!left.length) { A.play('ui'); loMsg('You already own every skin. What a collection!'); return; }
       const need = CASE_PRICE - (S().money || 0);
       if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more to open a Mystery Case. ' + EARN, true); return; }
-      const tiers = Object.keys(RARITY).filter((r) => left.some((id) => TR.SKINS[id].r === r));
-      let roll = Math.random() * tiers.reduce((n, r) => n + RARITY[r].odds, 0), tier = tiers[tiers.length - 1];
-      for (const r of tiers) { roll -= RARITY[r].odds; if (roll < 0) { tier = r; break; } }
-      const id = TR.pick(left.filter((x) => TR.SKINS[x].r === tier)), k = TR.SKINS[id];
+      const got = rollSkin(), tier = got.tier, id = got.id, k = TR.SKINS[id];
       S().money -= CASE_PRICE; S().owned = S().owned || {}; S().owned['s_' + id] = true; (S().wskins = S().wskins || {})[k.wep] = id; TR.save.store();
       A.play(tier === 'l' || tier === 'e' ? 'level' : 'buy');
       loMsg('The case opens... ' + RARITY[tier].name.toUpperCase() + '! You got ' + k.name + ' for the ' + TR.WEAPONS[k.wep].kind + ', and it is on.' + (owns(k.wep) ? '' : ' You still need to buy the ' + TR.WEAPONS[k.wep].kind + ' itself.'));
@@ -1826,7 +2043,7 @@
     ['menu', 'lobby', 'results', 'pause', 'modal', 'online', 'room', 'loadout'].forEach((s) => show(s, false));
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
-    G.rule = 'ko'; G.ffa = false; G.result = null;
+    G.rule = 'ko'; G.ffa = false; G.result = null; G.pows = []; endPodium();
     TR.Prog.matchStart();
     startRound();
     voiceUi();
@@ -1946,7 +2163,7 @@
     ['reload', 'Reload', 'KeyR'], ['emote', 'Emote', 'KeyB'], ['weapons', 'Weapons', 'KeyM'], ['chat', 'Chat', 'KeyY'], ['mic', 'Voice mic', 'KeyN'], ['pause', 'Pause', 'KeyP'], ['use', 'Get in / out of a vehicle', 'KeyF']];
   G.K = (a) => K(a);
   // keys the game needs for other things
-  const NO_BIND = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyT', 'KeyK', 'KeyO', 'KeyL', 'KeyV', 'Slash', 'MetaLeft', 'MetaRight', 'ContextMenu'];
+  const NO_BIND = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyT', 'KeyK', 'KeyG', 'KeyO', 'KeyL', 'KeyV', 'Slash', 'MetaLeft', 'MetaRight', 'ContextMenu'];
   const KEY_NAMES = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
     Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Backslash: '\\', CapsLock: 'Caps' };
   const keyOf = (a) => (S().keys && S().keys[a]) || BINDS.find((b) => b[0] === a)[2];
@@ -1981,6 +2198,7 @@
     $('setGfxTip').textContent = GFX_TIP[q];
     $('setVol').value = vol; $('setVolN').textContent = Math.round(vol * 100) + '%';
     $('setVoice').value = vv; $('setVoiceN').textContent = Math.round(vv * 100) + '%';
+    const mv = S().music >= 0 ? S().music : 0.5; $('setMusic').value = mv; $('setMusicN').textContent = Math.round(mv * 100) + '%';
     $('setSens').value = S().sens; $('setSensN').textContent = (+S().sens).toFixed(2) + 'x';
     $('setSensLbl').textContent = I.touch ? 'Look speed' : 'Mouse speed';
     show('setKeysBox', !I.touch);
@@ -2192,6 +2410,7 @@
     if (G.inMatch) { if (!G.paused || Net.live) { for (let i = 0; i < TR.debug.speed && G.inMatch; i++) update(dt); if (G.inMatch) hud(dt); } }
     else menuCam(dt);
     if (Net.on) Net.tick();
+    A.music(G.inMatch && (G.phase === 'countdown' || G.phase === 'live' || G.phase === 'roundEnd') ? 'match' : 'lobby');
     draw();
     I.endFrame();
   }
@@ -2274,6 +2493,7 @@
       if (inHub && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); quickMatch(); return; }
       if (inHub && e.code === 'KeyT') { enterRange(); return; }
       if (inHub && e.code === 'KeyK') { toSetup(); return; }
+      if (inHub && e.code === 'KeyG') { openDaily(); return; }
       if (inHub && e.code === 'KeyO') { toOnline(); return; }
       if (code === 'KeyN' && Net.live && Net.voice.ok) { Net.voice.setMic(!Net.voice.mic); return; }
       if (code === 'KeyM') { if ($('loadout').classList.contains('hidden')) openLoadout(); else closeLoadout(); }
@@ -2291,6 +2511,11 @@
     $('setTut').onclick = startTutorial;
     $('btnSettings').onclick = () => { A.play('ui'); openSettings(); };
     hubBtn('hubSettings', openSettings); hubBtn('tutYes', startTutorial);
+    hubBtn('hubDaily', openDaily);
+    $('dayClaim').onclick = claimDay; $('spinBtn').onclick = spin; $('dayDone').onclick = () => { A.play('ui'); closeDaily(); };
+    $('podBar').onclick = () => { if (G.podium && G.podium.t > 1) G.phaseT = 0; };
+    $('setMusic').oninput = (e) => { S().music = parseFloat(e.target.value); A.init(); A.setMusic(S().music); TR.save.store(); $('setMusicN').textContent = Math.round(S().music * 100) + '%'; };
+    A.setMusic(S().music >= 0 ? S().music : 0.5);
     hubBtn('tutNo', () => { S().tut = 1; TR.save.store(); show('tutCard', false); });
     A.vol = S().vol >= 0 ? S().vol : 1; Net.voice.setVol(S().voiceVol >= 0 ? S().voiceVol : 1);
     applyKeys(); applyGfx();
