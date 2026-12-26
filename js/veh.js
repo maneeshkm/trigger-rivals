@@ -9,8 +9,8 @@
     buggy: { name: 'Buggy', hp: 320, r: 1.25, h: 1.5, max: 27, acc: 20, rev: 9, turn: 2.3, cam: 6.4, camY: 2.5, tip: 'Very fast. Run your rivals over', help: 'drive' },
     jeep: { name: 'Army Jeep', hp: 550, r: 1.45, h: 1.9, max: 21, acc: 14, rev: 8, turn: 1.9, cam: 7.2, camY: 3.1, gun: 'mg', tip: 'A machine gun on the back', help: 'drive' },
     tank: { name: 'Tank', hp: 1500, r: 2.0, h: 2.3, max: 11, acc: 8, rev: 6, turn: 1.25, cam: 10, camY: 4.3, gun: 'cannon', gun2: 'mg', tip: 'Slow, tough, with a big cannon', help: 'drive' },
-    heli: { name: 'Helicopter', hp: 650, r: 1.9, h: 2.8, max: 23, cam: 11, camY: 3.6, gun: 'mg', gun2: 'missile', bomb: 1.6, air: true, tip: 'Fly anywhere. Gun, bombs and missiles', help: 'heli' },
-    jet: { name: 'Jet', hp: 480, r: 2.1, h: 1.9, max: 64, cam: 13, camY: 3.4, gun: 'mg', gun2: 'missile', bomb: 3.5, air: true, jet: true, tip: 'The fastest thing in the sky. Bombs and missiles', help: 'jet' }
+    heli: { name: 'Helicopter', hp: 650, r: 1.9, h: 2.8, max: 23, cam: 11, camY: 3.6, gun: 'mg', gun2: 'missile', bomb: 1.6, bombMax: 6, bombFill: 2.4, mslMax: 4, air: true, tip: 'Fly anywhere. Gun, bombs and missiles', help: 'heli' },
+    jet: { name: 'Jet', hp: 480, r: 2.1, h: 1.9, max: 64, cam: 13, camY: 3.4, gun: 'mg', gun2: 'missile', bomb: 3.5, bombMax: 8, bombFill: 2, mslMax: 4, air: true, jet: true, tip: 'The fastest thing in the sky. Bombs and missiles', help: 'jet' }
   };
   const GUNS = {
     mg: { name: 'machine gun', rate: 9, dmg: 15, range: 240, spread: 0.014, wid: 'v_mg', snd: 'rifle' },
@@ -22,7 +22,9 @@
   };
   // what the knockout feed says when a vehicle did it
   TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_missile: 'MISSILE', v_bomb: 'BOMB', v_ram: 'RUN OVER', v_wreck: 'WRECK' };
-  const MAX_BOT_RIDERS = 5, CEILING = 125, TAKEOFF = 26, JET_SLOW = 32, JET_CRUISE = 46, BOMB_G = 24, BOMB_MIN_Y = 2.5;
+  const MAX_BOT_RIDERS = 5, CEILING = 125, TAKEOFF = 26, JET_SLOW = 32, JET_CRUISE = 46, BOMB_G = 24, BOMB_MIN_Y = 2.5, MSL_FILL = 4;
+  // where your eyes are in the cockpit view (x right, y up, z back, nose towards -z)
+  const EYES = { buggy: [0, 1.66, -0.05], jeep: [-0.45, 2.02, -0.25], tank: [0, 2.85, 0.2], heli: [0, 1.8, -1.45], jet: [0, 2.05, -1.85] };
 
   // ---------- how they look: lists of boxes [x, y, z, width, height, length, colour, glow], nose towards -z ----------
   const K = [0.12, 0.12, 0.14], GY = [0.46, 0.48, 0.52], LAMP = [1, 0.95, 0.7], GLASS = [0.45, 0.75, 0.95], WHITE = [0.93, 0.93, 0.9], SKIN = [0.96, 0.8, 0.64];
@@ -82,6 +84,23 @@
       two(md.gear, 0.8, 0.42, 0.8, 0.1, 0.8, 0.1, GY); two(md.gear, 0.8, 0.2, 0.8, 0.2, 0.4, 0.4, K);
       md.flame = [0.32, -0.32];
     }
+    // the cockpit view: the parts around your head are left out, and a dashboard and window frame are added
+    const e = md.eye = EYES[type], pit = md.pit = [], GRN = [0.3, 1, 0.5], CYAN = [0.4, 0.85, 1], AMB = [1, 0.7, 0.25];
+    if (type === 'heli') {
+      // (a narrow console in the middle: you can see the ground past it on both sides)
+      pit.push([0, 1.02, -2.2, 0.7, 0.36, 0.4, K, 0], [0, 0.95, -1.85, 0.04, 0.4, 0.04, GY, 0]);
+      pit.push([-0.2, 1.1, -1.99, 0.12, 0.09, 0.02, GRN, 1], [0, 1.1, -1.99, 0.14, 0.09, 0.02, CYAN, 1], [0.2, 1.1, -1.99, 0.12, 0.09, 0.02, AMB, 1]);
+      two(pit, 0.8, 1.9, -2.4, 0.08, 1.1, 0.08, K); pit.push([0, 2.45, -2.4, 1.7, 0.1, 0.1, K, 0], [0, 2.5, -1.2, 1.7, 0.06, 2.4, dk(P, 0.7), 0]);
+      two(pit, 0.86, 1.2, -1.4, 0.05, 0.5, 2.0, dk(P, 0.8)); two(pit, 0.86, 1.9, -0.45, 0.05, 1.2, 0.1, K);
+    } else if (type === 'jet') {
+      pit.push([0, 1.88, -2.7, 0.62, 0.2, 0.16, K, 0], [0, 2.42, -2.6, 0.76, 0.04, 0.04, K, 0]);
+      pit.push([-0.17, 1.9, -2.61, 0.12, 0.1, 0.02, GRN, 1], [0, 1.9, -2.61, 0.14, 0.1, 0.02, CYAN, 1], [0.17, 1.9, -2.61, 0.12, 0.1, 0.02, AMB, 1]);
+      two(pit, 0.36, 2.12, -2.6, 0.04, 0.6, 0.04, K); two(pit, 0.37, 1.84, -1.6, 0.04, 0.12, 1.9, K);
+    }
+    md.pitBody = B.filter((b) => {
+      const inside = Math.abs(e[0] - b[0]) < b[3] / 2 + 0.2 && Math.abs(e[1] - b[1]) < b[4] / 2 + 0.2 && Math.abs(e[2] - b[2]) < b[5] / 2 + 0.2;
+      return !inside && !(b[6] === GLASS && Math.hypot(b[0] - e[0], b[1] - e[1], b[2] - e[2]) < 2.2);
+    });
     return md;
   }
 
@@ -98,7 +117,7 @@
     if (v.driver) v.driver.veh = null;
     v.x = d.x; v.y = 0; v.dy = 0; v.z = d.z; v.yaw = d.yaw; v.pit = 0; v.roll = 0; v.vx = v.vy = v.vz = 0; v.spd = 0;
     v.hp = v.T.hp; v.alive = true; v.deadT = 0; v.wreckT = 0; v.driver = null; v.onGround = true; v.hitWall = false; v.air = false;
-    v.cd = 0; v.cd2 = 0; v.cd3 = 0; v.lock = null; v.aimYaw = d.yaw; v.aimPit = 0; v.aimP = null; v.rotor = 0; v.rotorV = 0; v.idleT = 0; v.sndT = 0; v.side = 1; v.airT = 0; v.lastAtt = null;
+    v.cd = 0; v.cd2 = 0; v.cd3 = 0; v.lock = null; v.bombs = v.T.bombMax || 0; v.msl = v.T.mslMax || 0; v.aimYaw = d.yaw; v.aimPit = 0; v.aimP = null; v.rotor = 0; v.rotorV = 0; v.idleT = 0; v.sndT = 0; v.side = 1; v.airT = 0; v.lastAtt = null;
     const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.yaw = d.yaw; q.pitch = 0; q.fire = q.fire2 = q.bomb = false;
   }
 
@@ -210,14 +229,31 @@
   // A bomb lets go under a flying vehicle: it keeps the speed the vehicle had and falls.
   function dropBomb(v, c) {
     const G = TR.G, T = v.T, g = GUNS.bomb;
-    if (!T.bomb || v.cd3 > 0 || v.y < BOMB_MIN_Y) return;
-    v.cd3 = 1 / T.bomb;
+    if (!T.bomb || v.cd3 > 0 || v.y < BOMB_MIN_Y || v.bombs < 1) return;
+    v.cd3 = 1 / T.bomb; v.bombs -= 1;
     const p = world(v, 0, T.jet ? 0.75 : 0.15, 0.2);
     TR.Nades.list.push({ wid: g.wid, owner: c, veh: v, dmg: g.dmg, radius: g.blast, life: 9, kind: 'bomb', x: p[0], y: p[1], z: p[2], vx: v.vx, vy: v.vy - 2, vz: v.vz });
     if (c === G.player) {
       A.play('magin', 0.7);
       if (G.time - (v.whT || -9) > 0.9) { v.whT = G.time; A.tone(1500, 520, 1.1, 'sine', 0.05); }   // the whistle of a falling bomb
     }
+  }
+  // Where a bomb let go right now would land: follows the same fall the bomb itself will take. Left in sight[]; false = nowhere.
+  const sight = [0, 0, 0], spr = { x: 0, y: 0, ok: false };
+  function bombSight(v) {
+    const T = v.T, p = world(v, 0, T.jet ? 0.75 : 0.15, 0.2), h = 0.05;
+    let x = p[0], y = p[1], z = p[2], vy = v.vy - 2;
+    for (let i = 0; i < 180; i++) {
+      vy -= BOMB_G * h;
+      const nx = x + v.vx * h, ny = y + vy * h, nz = z + v.vz * h;
+      const b = ny < 0.1 ? null : World.overlap(nx, ny - 0.1, nz, 0.1, 0.2);
+      if (ny < 0.1 || b || Math.abs(nx) > World.hx || Math.abs(nz) > World.hz) {
+        sight[0] = clamp(nx, -World.hx, World.hx); sight[2] = clamp(nz, -World.hz, World.hz); sight[1] = b ? Math.min(b.maxy, y + 0.3) : 0;
+        return true;
+      }
+      x = nx; y = ny; z = nz;
+    }
+    return false;
   }
   const mz = [0, 0, 0];
   function muzzle(v, kind, dx, dy, dz) {
@@ -231,6 +267,7 @@
     const G = TR.G, T = v.T, kind = slot ? T.gun2 : T.gun;
     if (!kind || !v.aimP || (slot ? v.cd2 : v.cd) > 0) return;
     const g = GUNS[kind], P = v.aimP;
+    if (g.homing) { if (v.msl < 1) return; v.msl -= 1; }   // (only so many missiles; they come back slowly)
     if (slot) v.cd2 = 1 / g.rate; else v.cd = 1 / g.rate;
     // aim from the middle of the vehicle first, then from the muzzle itself
     let dx = P[0] - v.x, dy = P[1] - (v.y + T.h), dz = P[2] - v.z, l = Math.hypot(dx, dy, dz) || 1;
@@ -488,6 +525,7 @@
     // a new round: everything back on its own spot, whole again
     reset() { for (const v of this.list) reset(v); if (TR.G) TR.G.vehNear = null; },
     enter, leave, hurt,
+    sightOf(v) { return bombSight(v) ? sight.slice() : null; },
     ray: rayVeh,
     // is this point inside a vehicle (other than "skip")?
     at(x, y, z, skip) {
@@ -509,6 +547,7 @@
     // the driver's turn: read the controls (or let the bot decide)
     ride(c, dt) {
       const v = c.veh, G = TR.G, q = v.in;
+      if (G.vehPit === undefined) G.vehPit = !!TR.save.data.pit;
       if (!v.alive) { c.veh = null; return; }
       if (G.phase !== 'live') { q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = q.bomb = false; return; }
       if (c.isPlayer && !TR.debug.auto) {
@@ -516,7 +555,9 @@
         c.yaw -= I.mdx * sens; c.pitch = clamp(c.pitch - I.mdy * sens, -1.25, 1.2);
         const side = clamp((k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + (I.ax || 0), -1, 1);
         const fwd = clamp((k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + (I.az || 0), -1, 1);
-        q.thr = fwd; q.steer = -side; q.strafe = side; q.up = (k.Space ? 1 : 0) - (k.ShiftLeft || k.ShiftRight || k.KeyC ? 1 : 0);
+        q.thr = fwd; q.steer = -side; q.strafe = side; q.up = (k.Space ? 1 : 0) - (k.ShiftLeft || k.ShiftRight || (I.touch && k.KeyC) ? 1 : 0);
+        // C (the VIEW button on a phone) swaps between the camera behind the vehicle and the cockpit
+        if ((I.just.KeyC && !I.touch) || I.just.KeyV) { I.just.KeyC = I.just.KeyV = false; G.vehPit = !G.vehPit; TR.save.data.pit = G.vehPit; TR.save.store(); A.play('ui'); }
         q.yaw = c.yaw; q.pitch = c.pitch; q.fire = !!I.L;
         // in the air: E lets bombs go and R (or right click) fires a missile. On the ground E is the second gun.
         const T = v.T; q.fire2 = !!I.R || !!(T.bomb ? k.KeyR : k.KeyE); q.bomb = !!T.bomb && !!k.KeyE;
@@ -543,6 +584,7 @@
         }
         v.cd -= dt; v.cd2 -= dt; v.cd3 -= dt;
         const T = v.T;
+        if (T.bomb) { v.bombs = Math.min(T.bombMax, v.bombs + dt / T.bombFill); v.msl = Math.min(T.mslMax, v.msl + dt / MSL_FILL); }
         if (T.jet) flyJet(v, dt); else if (T.air) flyHeli(v, dt); else driveGround(v, dt);
         if (!v.alive) continue;   // (it crashed just now)
         const c = v.driver;
@@ -633,11 +675,21 @@
     // the camera sits behind and above the vehicle and turns with the mouse
     camera(cam, p, dt) {
       const v = p.veh, T = v.T, cp = Math.cos(p.pitch), fx = -Math.sin(p.yaw) * cp, fy = Math.sin(p.pitch), fz = -Math.cos(p.yaw) * cp;
-      const tx = v.x, ty = v.dy + T.camY, tz = v.z;
-      let dist = T.cam * (T.jet ? 1 + v.spd / 190 : 1);
-      dist = Math.max(1.2, Math.min(dist, World.ray(tx, ty, tz, -fx, -fy, -fz, dist + 0.5) - 0.5));
-      cam.x = tx - fx * dist; cam.y = Math.max(0.3, ty - fy * dist); cam.z = tz - fz * dist; cam.yaw = p.yaw; cam.pitch = p.pitch;
-      const G = TR.G;
+      const tx = v.x, ty = v.dy + T.camY, tz = v.z, G = TR.G;
+      if (G.vehPit) {
+        // the cockpit: your eyes sit where the driver's head is, and you still look around with the mouse
+        const e = v.model.eye, w = world(v, e[0], e[1], e[2]);
+        cam.x = w[0]; cam.y = Math.max(0.3, w[1] + v.dy - v.y); cam.z = w[2];
+      } else {
+        // The camera is lifted along its own "up", not straight up: the vehicle stays low on the screen however far down you look,
+        // so it never hides what the middle of the screen points at (a rival, or where your bombs will land).
+        const sp = Math.sin(p.pitch), ux = Math.sin(p.yaw) * sp, uy = cp, uz = Math.cos(p.yaw) * sp, lift = T.camY - T.h * 0.5;
+        const bx = tx + ux * lift, by = v.dy + T.h * 0.5 + uy * lift, bz = tz + uz * lift;
+        let dist = T.cam * (T.jet ? 1 + v.spd / 190 : 1);
+        dist = Math.max(1.2, Math.min(dist, World.ray(bx, by, bz, -fx, -fy, -fz, dist + 0.5) - 0.5));
+        cam.x = bx - fx * dist; cam.y = Math.max(0.3, by - fy * dist); cam.z = bz - fz * dist;
+      }
+      cam.yaw = p.yaw; cam.pitch = p.pitch;
       if (G.shake > 0) { const s = G.shake * G.shake * 0.04; cam.yaw += (Math.random() - 0.5) * s; cam.pitch += (Math.random() - 0.5) * s; G.shake = Math.max(0, G.shake - dt * 2.6); }
       const want = TR.BASE_FOV * (T.jet ? 1 + clamp((v.spd - 30) / 34, 0, 1) * 0.14 : 1);
       cam.fov += (want - cam.fov) * Math.min(1, 8 * dt); G.adsK = 0;
@@ -655,7 +707,9 @@
           zr.fill(0); zr[0] = c; zr[1] = s; zr[4] = -s; zr[5] = c; zr[10] = 1; zr[15] = 1;
           M.mul(g2, base, zr); base.set(g2);
         }
-        parts(base, md.body, k);
+        const pit = !wreck && G.vehPit && v === G.player.veh;
+        parts(base, pit ? md.pitBody : md.body, k);
+        if (pit) parts(base, md.pit, 1);
         if (md.gear && (!v.air || v.y < 3)) parts(base, md.gear, k);
         if (md.turret) {
           M.trs(m1, md.tp[0], md.tp[1], md.tp[2], 0, wreck ? 0.7 : v.aimYaw - v.yaw, 1, 1, 1); M.mul(g1, base, m1); parts(g1, md.turret, k);
@@ -667,7 +721,7 @@
         }
         if (wreck) continue;
         const c = v.driver;
-        if (c && md.crew) {
+        if (c && md.crew && !pit) {
           const tc = TR.colOf ? TR.colOf(c) : TR.TEAM_COL[c.team], q = md.crew;
           boxAt(base, q[0], q[1] + 0.36, q[2], 0.5, 0.62, 0.3, tc); boxAt(base, q[0], q[1] + 0.86, q[2] - 0.02, 0.32, 0.32, 0.32, SKIN);
           boxAt(base, q[0] - 0.2, q[1] + 0.42, q[2] - 0.34, 0.12, 0.12, 0.5, tc); boxAt(base, q[0] + 0.2, q[1] + 0.42, q[2] - 0.34, 0.12, 0.12, 0.5, tc);
@@ -678,8 +732,20 @@
         }
         if (v.type === 'heli' && c && Math.sin(G.time * 9) > 0.3) boxAt(base, 0, 0.6, 0.9, 0.2, 0.14, 0.2, [1, 0.2, 0.2], 1);
       }
+      const pv = G.player.veh;
+      // the bomb sight: a square on the ground where a bomb would land right now. It turns red when a rival is inside the blast.
+      if (pv && pv.alive && pv.T.bomb && pv.y >= BOMB_MIN_Y && !TR.debug.auto && bombSight(pv)) {
+        const sx = sight[0], sy = sight[1] + 0.07, sz = sight[2], br = GUNS.bomb.blast, me = G.player;
+        let hot = false;
+        for (const e of G.chars) if (e !== me && e.alive && TR.foe(me, e) && Math.hypot(e.x - sx, e.z - sz) < br && Math.abs(e.y - sy) < br) { hot = true; break; }
+        // (solid bright boxes, not glow: glow fades out against snow and sand)
+        const ready = pv.bombs >= 1, cr = ready ? 1 : 0.45, cg = !ready ? 0.45 : hot ? 0.12 : 0.8, cb = !ready ? 0.48 : hot ? 0.1 : 0.05, hs = 2.6 + Math.sin(G.time * 6) * 0.15, w = 0.34;
+        const bar = (x, z, lx, lz) => { M.trs(m1, sx + x, sy, sz + z, 0, 0, lx, 0.08, lz); R.box(m1, cr, cg, cb, 1); };
+        bar(0, -hs, hs * 2 + w, w); bar(0, hs, hs * 2 + w, w); bar(-hs, 0, w, hs * 2 + w); bar(hs, 0, w, hs * 2 + w);
+        bar(0, 0, 1.4, 0.22); bar(0, 0, 0.22, 1.4);
+      }
       // the rival your missile is locked on to: a red marker above them
-      const pv = G.player.veh, lk = pv && pv.alive ? pv.lock : null;
+      const lk = pv && pv.alive ? pv.lock : null;
       if (lk && lk.alive) {
         const ev = lk.veh, lx = ev ? ev.x : lk.x, ly = ev ? ev.y + ev.height + 1.4 : lk.y + 2.7, lz = ev ? ev.z : lk.z;
         const s = clamp(Math.hypot(lx - cam.x, ly - cam.y, lz - cam.z) * 0.014, 0.3, 3) * (1 + Math.sin(G.time * 10) * 0.15);
@@ -702,18 +768,34 @@
       $('hud').classList.toggle('driving', !!v); $('hud').classList.toggle('flying', !!(v && v.T.bomb));
       box.classList.toggle('hidden', !v);
       const tb = $('tDrive'); if (tb) { const s = v ? 'EXIT' : 'DRIVE'; if (tb.textContent !== s) tb.textContent = s; }
+      // the bomb sight: a ring drawn over everything at the place a bomb would land right now (your own vehicle would hide a mark on the ground)
+      const bs = $('bombSight');
+      if (bs) {
+        let cls = 'hidden';
+        if (v && v.T.bomb && v.y >= BOMB_MIN_Y && !TR.debug.auto && bombSight(v) && R.project(sight[0], sight[1], sight[2], spr).ok) {
+          const cam = G.cam, br = GUNS.bomb.blast, d = Math.hypot(sight[0] - cam.x, sight[1] - cam.y, sight[2] - cam.z) || 1;
+          const px = clamp(br * 2 / d * R.height / (2 * Math.tan(cam.fov / 2)), 30, 340);
+          let hot = false;
+          for (const e of G.chars) if (e !== p && e.alive && TR.foe(p, e) && Math.hypot(e.x - sight[0], e.z - sight[2]) < br && Math.abs(e.y - sight[1]) < br) { hot = true; break; }
+          cls = v.bombs < 1 ? 'empty' : hot ? 'hot' : '';
+          bs.style.width = bs.style.height = px.toFixed(0) + 'px';
+          bs.style.transform = 'translate(' + spr.x.toFixed(0) + 'px,' + spr.y.toFixed(0) + 'px) translate(-50%,-50%)';
+        }
+        if (bs.className !== cls) bs.className = cls;
+      }
       if (!v) return;
       const T = v.T, hp = Math.max(0, Math.ceil(v.hp)), f = clamp(v.hp / T.hp, 0, 1);
-      const kE = G.K ? G.K('aim') : 'E', kR = G.K ? G.K('reload') : 'R';
+      const kE = G.K ? G.K('aim') : 'E', kR = G.K ? G.K('reload') : 'R', kC = G.K ? G.K('slide') : 'C';
       const g1n = T.gun ? 'Click ' + GUNS[T.gun].name : '', g2n = T.bomb ? kE + ' drop bombs \u00b7 ' + kR + ' missile' : T.gun2 ? kE + ' ' + GUNS[T.gun2].name : '';
-      const move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.bomb ? ' \u00b7 BOMB drop bombs \u00b7 MISSILE missile' : T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 EXIT get out'
-        : (T.jet ? 'W faster \u00b7 S slower \u00b7 Mouse steers \u00b7 it lifts off by itself' : T.air ? 'WASD fly \u00b7 Space up \u00b7 Shift down \u00b7 Mouse turns' : 'WASD drive \u00b7 Mouse aims') + (g1n ? ' \u00b7 ' + g1n : '') + (g2n ? ' \u00b7 ' + g2n : '') + ' \u00b7 ' + key + ' get out';
+      const move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.bomb ? ' \u00b7 BOMB drop bombs \u00b7 MISSILE missile' : T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 VIEW cockpit \u00b7 EXIT get out'
+        : (T.jet ? 'W faster \u00b7 S slower \u00b7 Mouse steers \u00b7 it lifts off by itself' : T.air ? 'WASD fly \u00b7 Space up \u00b7 Shift down \u00b7 Mouse turns' : 'WASD drive \u00b7 Mouse aims') + (g1n ? ' \u00b7 ' + g1n : '') + (g2n ? ' \u00b7 ' + g2n : '') + ' \u00b7 ' + kC + ' cockpit view \u00b7 ' + key + ' get out';
       const info = (T.jet ? Math.round(v.spd * 9) + ' km/h \u00b7 ' + Math.round(v.y) + ' m up' : T.air ? Math.round(v.y) + ' m up' : Math.round(Math.abs(v.spd) * 3.6) + ' km/h')
         + (v.lock && v.lock.alive ? ' \u00b7 MISSILE LOCKED ON' : T.bomb && v.y < BOMB_MIN_Y ? ' \u00b7 take off to drop bombs' : '');
-      const txt = T.name + '|' + hp + '|' + info + '|' + move;
+      const ammo = T.bomb ? 'BOMBS ' + Math.floor(v.bombs) + '/' + T.bombMax + ' \u00b7 MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '';
+      const txt = T.name + '|' + hp + '|' + info + '|' + move + '|' + ammo;
       if (txt === this.hudTxt) return;
       this.hudTxt = txt;
-      $('vehName').textContent = T.name; $('vehHp').textContent = hp; $('vehInfo').textContent = info; $('vehHelp').textContent = move;
+      $('vehName').textContent = T.name; $('vehHp').textContent = hp; $('vehInfo').textContent = info; $('vehHelp').textContent = move; $('vehAmmo').textContent = ammo;
       const bar = $('vehBar'); bar.style.width = (f * 100).toFixed(1) + '%'; bar.style.background = f < 0.25 ? '#ff5a4d' : f < 0.5 ? '#ffd23f' : '#7ddc6a';
     }
   };

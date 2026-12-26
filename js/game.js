@@ -414,6 +414,7 @@
   function ownerOk(p) { if (typeof p !== 'string' || p.length !== 64) return false; if (!(p in proofSeen)) proofSeen[p] = sha256(p) === OWNER_H2; return proofSeen[p]; }
   const ownsCharm = (id) => (TR.CHARMS[id].owner ? isOwner() : !!(S().owned && S().owned['c_' + id]));
   const crown = (c) => (c.loadout && c.loadout.own ? '\u{1F451} ' : '');   // the owner's name carries a crown
+  const PUBLIC_URL = 'https://maneeshkm.github.io/trigger-rivals/';   // where invite links point when the game runs inside another page
   const ALL_FREE = false;
   const owns = (id) => ALL_FREE || !PRICES[id] || !!(S().owned && S().owned[id]);
   // Emotes always cost money, also while the weapons are free for testing. Wave has no price: everyone starts with it.
@@ -1781,8 +1782,7 @@
         : 'Waiting for ' + ((players.find((p) => p.pid === 1) || {}).name || 'the host') + ' to start the match.';
     show('roomStart', host); $('roomStart').disabled = !!r.playing;
     show('roomHostOnly', !host);
-    let top = false; try { top = window.top === window; } catch (e) { /* inside another page */ }
-    show('roomCopy', top && /^https?:$/.test(location.protocol) && !!navigator.clipboard);
+    show('roomCopy', true);
   }
   // START MATCH (only the player who made the room): work out who plays where, then tell everyone.
   function roomStart() {
@@ -1893,8 +1893,18 @@
     $('roomTeam').onclick = () => { A.init(); A.play('ui'); Net.askSwap(); };
     $('roomWeapons').onclick = () => openLoadout();
     $('roomCopy').onclick = () => {
-      const link = location.origin + location.pathname + '?room=' + Net.code;
-      navigator.clipboard.writeText(link).then(() => roomLine('', 'Invite link copied. Send it to your friends.'), () => roomLine('', 'Could not copy the link. Tell your friends the code ' + Net.code + '.'));
+      // inside another page (itch.io, an app) this window's own address is no use to a friend: the link goes to the public game instead
+      let top = false; try { top = window.top === window; } catch (e) { /* inside another page */ }
+      const link = (top && /^https?:$/.test(location.protocol) ? location.origin + location.pathname : PUBLIC_URL) + '?room=' + Net.code;
+      const shown = () => roomLine('', 'Send this link to your friends: ' + link);
+      const copy = () => {
+        const done = () => roomLine('', 'Invite link copied. Send it to your friends.');
+        const old = () => { const t = document.createElement('textarea'); t.value = link; t.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0'; document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* not allowed here */ } t.remove(); if (ok) done(); else shown(); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, old); else old();
+      };
+      // on a phone: the share sheet (messages, mail and so on); anywhere else: copy it
+      if (I.touch && navigator.share) navigator.share({ title: 'Trigger Rivals', text: 'Join my Trigger Rivals room ' + Net.code, url: link }).catch((e) => { if (!e || e.name !== 'AbortError') copy(); });
+      else copy();
     };
     const send = () => { const inp = $('roomIn'); Net.roomSay(inp.value); inp.value = ''; inp.focus(); };
     $('roomSend').onclick = send;
@@ -2288,7 +2298,7 @@
     enterHub(true); // you spawn in the lobby straight away
     // an invite link (?room=CODE) opens the online screen with the code already typed in
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-    if (/^[A-Z]{5}$/.test(invite)) { toOnline(true); if (!$('online').classList.contains('hidden')) { $('onCode').value = invite; onStatus('Type a name, then press JOIN to enter your friend\'s room.'); } }
+    if (/^[A-Z]{5}$/.test(invite)) { toOnline(true); if (!$('online').classList.contains('hidden')) { $('onCode').value = invite; onStatus($('onName').value ? 'Press JOIN to enter your friend\'s room.' : 'Type a name, then press JOIN to enter your friend\'s room.'); } }
     countOpen();
     requestAnimationFrame(frame);
   }
