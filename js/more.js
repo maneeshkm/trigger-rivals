@@ -577,7 +577,8 @@
     // ---------- the profile screen: your stats and your titles ----------
     tab: 'stats',
     render() {
-      const t = st(), body = $('pfBody');
+      const t = st(), body = $('pfBody'), nm = $('pfName');
+      if (document.activeElement !== nm) nm.value = TR.Net.nick(S().name);
       document.querySelectorAll('#pfTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === this.tab));
       if (this.tab === 'friends') { this.friendsRender(); return; }
       if (this.tab === 'pass') {
@@ -632,6 +633,16 @@
       document.querySelectorAll('#pfTabs button').forEach((b) => { b.onclick = () => { A.play('ui'); this.tab = b.dataset.t; this.render(); }; });
       $('pfDone').onclick = () => { A.play('ui'); done(); };
       this.done = done;
+      // your name: typed here once, used in matches, on the scoreboard, in online rooms and in your friends' lists
+      let was = TR.Net.nick(S().name);
+      const N = TR.Net, nm = $('pfName'), keep = (show) => {
+        const n = N.nick(nm.value);
+        S().name = n; TR.save.store();
+        if (show) { nm.value = n; if (n !== was) A.play('buy'); was = n; }
+        const G = TR.G; if (G.player && !N.live && (G.phase === 'hub' || !G.inMatch)) G.player.name = n || 'You';
+      };
+      nm.oninput = () => keep(false); nm.onchange = () => keep(true);
+      nm.onkeydown = (e) => { if (e.key === 'Enter') nm.blur(); };
       if (S().fshare) setTimeout(() => this.friendsOn(), 1500);   // you have used the friends list: friends can see when you play
     }
   };

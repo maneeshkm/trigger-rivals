@@ -293,8 +293,12 @@
       return String(text == null ? '' : text).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 80).replace(BAD, (w) => '*'.repeat(w.length));
     },
     name(text, pid) {
+      return this.nick(text) || 'Player ' + (pid || 1);
+    },
+    // the name you chose for yourself, tidied up; empty when there is none (or it was not a friendly word)
+    nick(text) {
       const n = this.clean(text, 12).replace(/[^\w \-]/g, '').trim();
-      return n && n.indexOf('*') < 0 ? n : 'Player ' + (pid || 1);
+      return n && n.indexOf('*') < 0 ? n : '';
     },
 
     // ---- making, joining and leaving a room ----

@@ -609,9 +609,12 @@
 
   // ---------- match flow ----------
   function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  // Your name in matches against bots: the one you typed in PROFILE (or on the online screen), or "You".
+  const playerName = () => Net.nick(S().name) || 'You';
+  const botNames = () => { const me = playerName().toLowerCase(); return shuffle(BOT_NAMES.filter((n) => n.toLowerCase() !== me)); };
   function makeRoster(m) {
     const mode = (m && m.n ? m : null) || ALL_MODES.find((x) => x.id === S().mode) || MODES[2];
-    const names = shuffle(BOT_NAMES.slice());
+    const names = botNames();
     G.mode = mode;
     G.roster = { blue: names.splice(0, mode.n[0] - 1), red: names.splice(0, mode.n[1]) };
   }
@@ -741,7 +744,7 @@
     const mode = G.mode, diff = TR.DIFFS[S().diff] || TR.DIFFS.l3;
     if (mode.rule === 'hide') {
       // hide and seek: you take turns, one match you hide and the next one you seek
-      const seek = !!S().seekNext, names = shuffle(BOT_NAMES.slice());
+      const seek = !!S().seekNext, names = botNames();
       S().seekNext = !seek; G.hideTeam = seek ? 1 : 0;
       G.roster = { blue: names.splice(0, seek ? 1 : 3), red: names.splice(0, seek ? 4 : 2) };
     }
@@ -752,7 +755,7 @@
     if (G.rule !== 'ko') findSpots();
     endPodium(); placePows(); TR.More.reset();
     let id = 0;
-    const p = new TR.Char(id++, 'You', 0, true, myLoadout());
+    const p = new TR.Char(id++, playerName(), 0, true, myLoadout());
     if (mode.id === '1v7') { p.hpFixed = SOLO_HP; p.dmgMul = 1.25; }
     Bots.init(p, TR.DIFFS.l3, 'attack', 0); // only used by the ?auto test mode
     G.player = p; G.chars.push(p);
@@ -786,7 +789,7 @@
     if (Net.state !== 'off') Net.leave();   // walking back into the lobby or the range leaves an online room
     World.load(def); FX.clear(); TR.Nades.clear();
     G.rule = 'ko'; G.ffa = false; G.result = null; G.pows = []; endPodium(); TR.More.reset();
-    const p = new TR.Char(0, 'You', 0, true, myLoadout());
+    const p = new TR.Char(0, playerName(), 0, true, myLoadout());
     G.player = p; G.chars = [p]; G.dnums = []; G.teamKills = [0, 0]; G.teamDmg = [0, 0];
     p.spawn(World.spawns[0][0]); p.protectT = 0;
     G.inMatch = true; G.paused = false; G.phase = phase; G.time = 0; G.helpT = 9; G.gateCd = 0;
@@ -804,7 +807,7 @@
     quiet = quiet === true; // (a click event lands here too when this is a button handler)
     enterRoom(TR.HUB, 'hub', quiet);
     // a few bots hang around the lobby so it does not feel empty
-    const names = shuffle(BOT_NAMES.slice()), guns = ['rifle', 'smg', 'shotgun', 'sniper', 'burst', 'lmg', 'dmr'];
+    const names = botNames(), guns = ['rifle', 'smg', 'shotgun', 'sniper', 'burst', 'lmg', 'dmr'];
     NPC_SPOTS.forEach((s, i) => {
       const c = new TR.Char(i + 1, names[i], i % 3 === 2 ? 1 : 0, false, { guns: [guns[i % guns.length], 'pistol'], perk: '' });
       c.npc = { tx: s[0], tz: s[1], wait: 1 + Math.random() * 4, stuck: 0 };
@@ -1993,7 +1996,7 @@
     $('shopInfo').textContent = 'Money: ' + cash(S().money || 0);
     options('optPerk', Object.keys(TR.PERKS).map((id) => ({ id, name: TR.PERKS[id].name, tip: TR.PERKS[id].tip })), 'perk', null, 'left');
     const row = (name, you) => '<div class="pl' + (you ? ' you' : '') + '">' + esc(name) + (you ? '' : '<i>BOT</i>') + '</div>';
-    $('rosterB').innerHTML = row('You', true) + G.roster.blue.map((n) => row(n)).join('');
+    $('rosterB').innerHTML = row(playerName(), true) + G.roster.blue.map((n) => row(n)).join('');
     $('rosterR').innerHTML = G.roster.red.map((n) => row(n)).join('');
     const special = {
       ffa: 'Free-for-all: everyone is your rival on a very big map with vehicles, anti-air guns and supply crates. You come back after a knockout. The first to ' + FFA_GOAL + ' knockouts wins.',
