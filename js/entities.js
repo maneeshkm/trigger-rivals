@@ -722,7 +722,11 @@
     wave: { name: 'Wave', icon: '\u{1F44B}', dur: 2.2, tip: 'A friendly wave' },
     cheer: { name: 'Cheer', icon: '\u{1F64C}', dur: 2.4, tip: 'Arms up and jump' },
     spin: { name: 'Spin', icon: '\u{1F300}', dur: 2.0, tip: 'Whirl around on the spot' },
-    dance: { name: 'Dance', icon: '\u{1F57A}', dur: 3.2, tip: 'Bust a move' }
+    dance: { name: 'Dance', icon: '\u{1F57A}', dur: 3.2, tip: 'Bust a move' },
+    salute: { name: 'Salute', icon: '\u{1FAE1}', dur: 2.0, tip: 'A sharp salute' },
+    flex: { name: 'Flex', icon: '\u{1F4AA}', dur: 2.4, tip: 'Show off those arms' },
+    jacks: { name: 'Jumping Jacks', icon: '\u{1F938}', dur: 2.8, tip: 'Warm up between fights' },
+    robot: { name: 'Robot', icon: '\u{1F916}', dur: 3.0, tip: 'Beep boop' }
   };
 
   // ---------- characters ----------
@@ -1049,6 +1053,7 @@
     damage(v, amt, att, head, wid, how) {
       const G = TR.G;
       if (!v.alive || v.protectT > 0 || v.veh || (G.phase !== 'live' && G.phase !== 'range')) return;   // (inside a vehicle, the vehicle takes the hits)
+      if (G.rule === 'infect' && att && att.infected && att !== v && !v.infected) amt = 99999;   // Infection: one touch tags a survivor
       if (G.adm) { if (v === G.player && G.adm('god')) return; if (att === G.player && v !== att && G.adm('onehit')) amt = 99999; }   // (the owner's admin powers, bot games only)
       if (TR.Net.live && !TR.Net.dmg(v, amt, att, head, wid, how)) return;   // online: every hit counts once, on one computer
       amt *= att.dmgMul * (att.dmg2T > G.time ? 2 : 1) * (v.shieldT > G.time ? 0.4 : 1);   // (power-ups: double damage, shield)
@@ -1663,11 +1668,10 @@
     update(c, dt) {
       const S = TR.save.data, G = TR.G, d = c.wep.def;
       const sens = 0.0023 * S.sens * (G.cam.fov / TR.BASE_FOV);
-      c.yaw -= I.mdx * sens;
-      c.pitch = TR.clamp(c.pitch - I.mdy * sens, -1.5, 1.5);
+      G.emoteKey(c, dt);   // B: tap for your emote, hold for the emote wheel (the mouse then picks from the wheel)
+      if (!(G.ew && G.ew.open)) { c.yaw -= I.mdx * sens; c.pitch = TR.clamp(c.pitch - I.mdy * sens, -1.5, 1.5); }
       if (G.phase !== 'live' && G.phase !== 'hub' && G.phase !== 'range') { c.vx = 0; c.vz = 0; c.ads = false; return; }
       // Emote: B plays it. You stand still while it runs; moving, jumping or clicking stops it.
-      if (I.just.KeyB && !c.emote && c.onGround) G.tryEmote(c);
       if (c.emote) {
         c.emote.t += dt;
         const stop = I.keys.KeyW || I.keys.KeyA || I.keys.KeyS || I.keys.KeyD || I.keys.Space || I.L || I.just.KeyC || I.ax || I.az;
@@ -1692,7 +1696,7 @@
       if (busy && !c.eHeld) c.eAim = false;
       c.ads = (I.R || c.eAim) && !busy && !d.melee && !d.throw;
       c.hornT = (c.hornT || 0) - dt;
-      let sp = 6.4 * (c.loadout.perk === 'runner' ? 1.1 : 1) * (d.move || 1) * (c.hornT > 0 ? TR.HORN_SPEED : 1) * (TR.G.adm && TR.G.adm('fast') ? 1.8 : 1);
+      let sp = 6.4 * (c.loadout.perk === 'runner' ? 1.1 : 1) * (d.move || 1) * (c.hornT > 0 ? TR.HORN_SPEED : 1) * (TR.G.adm && TR.G.adm('fast') ? 1.8 : 1) * (c.spd || 1);
       if (c.ads) sp *= 0.6; else if ((I.keys.ShiftLeft || I.keys.ShiftRight || I.sprint) && mz > 0) sp *= 1.3;
       if (c.slowT > 0) sp *= 0.4;
       const wx = -Math.sin(c.yaw) * mz + Math.cos(c.yaw) * mx, wz = -Math.cos(c.yaw) * mz - Math.sin(c.yaw) * mx;
@@ -1837,7 +1841,7 @@
       // --- move ---
       let wx = 0, wz = 0;
       if (hasWp) { const dx = tx - c.x, dz = tz - c.z, l = Math.hypot(dx, dz) || 1; wx = dx / l; wz = dz / l; }
-      let sp = b.diff.speed * (d.move || 1);
+      let sp = b.diff.speed * (d.move || 1) * (c.spd || 1);
       if (c.slowT > 0) { sp *= 0.4; if (Math.random() < dt * 9) FX.burst(c.x, c.y + 1, c.z, [0.6, 0.9, 1], 1, 1.4, 0.1); } // frozen feet
       if (t) {
         const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1;
@@ -1850,9 +1854,11 @@
         let ax = wx * hold + sx * 0.75, az = wz * hold + sz * 0.75;
         if (dist < d.best * 0.5) { ax -= dx / dist * 0.5; az -= dz / dist * 0.5; }
         if (b.diff.dodge && !d.melee && c.hp < c.maxHp * 0.3) { ax -= dx / dist * 0.7 * b.diff.dodge; az -= dz / dist * 0.7 * b.diff.dodge; }   // badly hurt: back away while shooting
-        if (d.melee) { const direct = dist < 4 || !hasWp; ax = direct ? dx / dist : wx; az = direct ? dz / dist : wz; }   // a blade or fists: run straight in
+        const kite = G.rule === 'infect' && !c.infected && dist < 13;   // Infection: a survivor backs away from a tagger while shooting
+        if (kite) { ax = -dx / dist * 1.5 + sx * 0.5; az = -dz / dist * 1.5 + sz * 0.5; }
+        if (d.melee && !kite) { const direct = dist < 4 || !hasWp; ax = direct ? dx / dist : wx; az = direct ? dz / dist : wz; }   // a blade or fists: run straight in
         const l = Math.hypot(ax, az) || 1;
-        wx = ax / l; wz = az / l; sp *= d.melee ? 1 : 0.8;
+        wx = ax / l; wz = az / l; sp *= d.melee || kite ? 1 : 0.8;
       }
       c.blastT = (c.blastT || 0) - dt;
       const k = Math.min(1, (c.blastT > 0 ? 1.5 : 10) * dt);   // a shove carries a bot for a moment before its legs take over

@@ -279,6 +279,8 @@
     lure(c) {
       const md = TR.Modes.lure(c);   // battle royale: into the zone. Hide and seek: to a hiding place, or wandering about
       if (md) return md;
+      const tm = TR.Team.lure(c);   // Capture the Zones: to a zone
+      if (tm) return tm;
       const h = this.hill;
       if (h && TR.G.rule === 'koth') { const a = c.id * 2.4, r = 1.2 + (c.id % 3) * 1.1; return { x: h.x + Math.cos(a) * r, z: h.z + Math.sin(a) * r }; }   // everybody wants the hill
       let best = null, bd = 70;
@@ -467,7 +469,7 @@
     // crates and air strikes on the small map
     mini(g, X, Z) {
       const t = TR.G.time, hl = this.hill;
-      TR.Modes.mini(g, X, Z);
+      TR.Modes.mini(g, X, Z); TR.Team.mini(g, X, Z);
       if (hl && TR.G.rule === 'koth') { g.strokeStyle = hl.own ? (hl.own === TR.G.player ? '#4be37a' : '#ff5a4d') : '#ffd23f'; g.lineWidth = 2; g.beginPath(); g.arc(X(hl.x), Z(hl.z), 7, 0, 6.3); g.stroke(); }
       for (const k of this.crates) { g.fillStyle = '#ffd23f'; g.fillRect(X(k.x) - 3.5, Z(k.z) - 3.5, 7, 7); g.strokeStyle = '#1a1300'; g.lineWidth = 1; g.strokeRect(X(k.x) - 3.5, Z(k.z) - 3.5, 7, 7); }
       for (const s of this.strikes) { if (s.t < -0.9) continue; g.strokeStyle = Math.sin(t * 14) > 0 ? '#ff4d3d' : '#ffd23f'; g.lineWidth = 2; g.beginPath(); g.arc(X(s.x), Z(s.z), 6, 0, 6.3); g.stroke(); }

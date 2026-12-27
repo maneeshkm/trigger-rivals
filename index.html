@@ -94,6 +94,13 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .arsub{background:var(--c);color:#1a1300;font-weight:900;text-align:center;padding:3px 0;font-size:12px;letter-spacing:2px}
 .arstat{display:flex;justify-content:space-between;gap:12px;padding:5px 16px;font-size:14px;border-top:1px solid rgba(255,255,255,.08)} .arstat span{opacity:.7;font-weight:700} .arstat b{font-weight:900;text-align:right}
 .btn:disabled{opacity:.45;pointer-events:none}
+/* the emote wheel */
+#ewheel{position:fixed;left:50%;top:50%;width:340px;height:340px;margin:-170px 0 0 -170px;border-radius:50%;background:rgba(14,18,34,.92);border:3px solid rgba(255,255,255,.2);z-index:15;pointer-events:none}
+.ewc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:130px;color:#fff} .ewc b{display:block;font-size:17px;font-weight:900;color:var(--gold)} .ewc span{font-size:11px;font-weight:700;opacity:.85}
+.ewi{position:absolute;transform:translate(-50%,-50%);width:76px;height:76px;border-radius:50%;border:3px solid transparent;background:#232b49;color:#fff;font:inherit;pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
+.ewi i{font-style:normal;font-size:26px;line-height:1.1} .ewi span{font-size:9.5px;font-weight:800;line-height:1.05} .ewi.locked{opacity:.42}
+.ewi.on{border-color:var(--gold);background:#4f4318;transform:translate(-50%,-50%) scale(1.16);opacity:1}
+body.touch #ewheel{width:280px;height:280px;margin:-140px 0 0 -140px} body.touch .ewi{width:64px;height:64px}
 /* the owner's admin panel */
 #admin .panel{width:860px;text-align:center;padding:16px 26px;max-height:96vh;overflow:auto} #admin h1{font-size:30px;margin:0 0 4px;color:var(--gold)}
 #admin h2{font-size:12px;letter-spacing:2px;opacity:.8;margin:12px 0 6px;text-transform:uppercase;text-align:left} #admin h2 i{font-style:normal;opacity:.75;letter-spacing:.5px;text-transform:none;margin-left:8px} #admin h2 b{color:var(--gold)}
@@ -384,6 +391,7 @@ body.vehOn #tHook{display:none}
 .gtag{position:absolute;left:0;top:0;white-space:nowrap;text-align:center;transform-origin:50% 100%;text-shadow:0 1px 0 #fff,0 0 4px rgba(255,255,255,.9);will-change:transform;font-size:13px}
 .gtag b{display:block;font-size:30px;font-weight:900;font-style:italic;line-height:1}
 .gtag span{color:#1a2036;font-weight:700}
+.ztag{text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 6px rgba(0,0,0,.5)} .ztag b{font-size:44px} .ztag span{color:#fff;font-size:12px;text-transform:uppercase;letter-spacing:1px}
 #dead{inset:0;display:flex;align-items:center;justify-content:center;background:rgba(60,8,8,.35)}
 #dead div{zoom:var(--s);text-align:center;font-size:20px} #dead b{display:block;font-size:46px;font-style:italic;font-weight:900}
 #specBar{left:50%;bottom:150px;transform:translateX(-50%);zoom:var(--s);pointer-events:auto;white-space:nowrap}
@@ -681,6 +689,8 @@ body.touch .opt{padding:12px 8px}
   </div>
 </div>
 
+<div id="ewheel" class="hidden"></div>
+
 <div id="admin" class="screen hidden">
   <div class="panel">
     <h1 class="big">&#128081; ADMIN PANEL</h1>
@@ -743,15 +753,16 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900032"></script>
-<script src="js/render.js?v=1798900032"></script>
-<script src="js/maps.js?v=1798900032"></script>
-<script src="js/entities.js?v=1798900032"></script>
-<script src="js/net.js?v=1798900032"></script>
-<script src="js/prog.js?v=1798900032"></script>
-<script src="js/veh.js?v=1798900032"></script>
-<script src="js/more.js?v=1798900032"></script>
-<script src="js/modes.js?v=1798900032"></script>
-<script src="js/game.js?v=1798900032"></script>
+<script src="js/core.js?v=1798900033"></script>
+<script src="js/render.js?v=1798900033"></script>
+<script src="js/maps.js?v=1798900033"></script>
+<script src="js/entities.js?v=1798900033"></script>
+<script src="js/net.js?v=1798900033"></script>
+<script src="js/prog.js?v=1798900033"></script>
+<script src="js/veh.js?v=1798900033"></script>
+<script src="js/more.js?v=1798900033"></script>
+<script src="js/modes.js?v=1798900033"></script>
+<script src="js/team.js?v=1798900033"></script>
+<script src="js/game.js?v=1798900033"></script>
 </body>
 </html>

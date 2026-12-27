@@ -15,6 +15,9 @@
     { id: 'gun', name: 'Gun Game', n: [1, 7], tip: 'New gun every knockout', rule: 'gun' },
     { id: 'waves', name: 'Zombies', n: [3, 0], tip: 'Survive the waves', rule: 'waves' },
     { id: 'koth', name: 'King of the Hill', n: [1, 7], tip: 'Hold the middle to score', rule: 'koth' },
+    { id: 'tdm', name: 'Team Deathmatch', n: [5, 5], tip: 'First team to 30 knockouts', rule: 'tdm' },
+    { id: 'zones', name: 'Capture the Zones', n: [4, 4], tip: 'Hold A, B and C to score', rule: 'zones' },
+    { id: 'infect', name: 'Infection', n: [1, 7], tip: 'Do not get tagged', rule: 'infect' },
     { id: 'br', name: 'Battle Royale', n: [1, 11], tip: 'Last one standing wins', rule: 'br' },
     { id: 'boss', name: 'Boss Fight', n: [4, 0], tip: 'Beat the giant robot', rule: 'boss' },
     { id: 'hide', name: 'Hide and Seek', n: [4, 2], tip: 'Hide as a crate', rule: 'hide' }
@@ -397,6 +400,7 @@
       if ((best.hill || 0) >= TR.More.HILL_GOAL) finish(best, 'first to ' + TR.More.HILL_GOAL + ' points'); else if (G.roundT <= 0) finish(best, 'time up');
       return;
     }
+    if (TR.Team.is(G.rule)) { const r = TR.Team.step(dt); if (r) endSpecial(r); return; }
     if (G.rule === 'br' || G.rule === 'boss' || G.rule === 'hide') {
       const r = TR.Modes.step(dt);
       if (r) endSpecial(r);
@@ -418,7 +422,7 @@
   function modeHud() {
     const me = G.player, list = ranked(), top = list[0], pos = list.indexOf(me) + 1, t = Math.max(0, Math.ceil(G.roundT)), clock = ((t / 60) | 0) + ':' + String(t % 60).padStart(2, '0');
     const mine = $('koMine'), theirs = $('koEnemy');
-    const mh = TR.Modes.hud(clock);   // battle royale, boss fight, hide and seek
+    const mh = TR.Modes.hud(clock) || TR.Team.hud(clock);   // battle royale, boss fight, hide and seek, and the team modes
     if (mh) { setText($('topL'), mh.l); setText($('topR'), mh.r); setText($('roundLbl'), mh.lbl); setText($('timer'), mh.t); setText(mine, mh.mine); setText(theirs, mh.theirs); mine.className = mh.mc; theirs.className = mh.tc; return; }
     if (G.rule === 'waves') {
       const left = zombiesAlive() + (G.waveQ ? G.waveQ.length : 0), mates = G.chars.filter((c) => c.team === 0);
@@ -560,10 +564,10 @@
     return '<img class="fi" alt="" title="' + TR.WEAPONS[wid].name + '" src="' + (feedIcons[wid] || (feedIcons[wid] = TR.gunIcon(wid, 132, 44, true))) + '">';
   }
   G.onKill = function (att, v, head, wid, how) {
-    TR.Prog.kill(att, v, head, wid, how); TR.More.kill(att, v, head, wid); TR.Modes.kill(att, v, head, wid, how);
+    TR.Prog.kill(att, v, head, wid, how); TR.More.kill(att, v, head, wid); TR.Modes.kill(att, v, head, wid, how); TR.Team.kill(att, v);
     const kfx = att && att !== v && att.loadout && KOFX[att.loadout.ko]; if (kfx) kfx.play(v.x, v.y, v.z);
     if (att === G.player && v !== att && !v.dummy && G.phase === 'live') { const pay = v.zombie ? ZOMBIE_MONEY : KO_MONEY; S().money = (S().money || 0) + pay; G.earned += pay; }
-    if (G.ffa && G.rule !== 'br') v.respawnT = 3;
+    if (G.respawns) v.respawnT = G.rule === 'infect' && !v.infected ? 5 : 3;   // (somebody who was just tagged sits out a little longer)
     if (G.rule === 'br' && v === G.player && G.phase === 'live') { const n = G.chars.filter((c) => c.alive).length + 1; if (n > 1) toast('YOU CAME ' + place(n).toUpperCase(), 'Out of ' + G.chars.length + '. You can watch the rest' + (I.touch ? '.' : ', or press L to go back to the lobby.'), 5); }
     if (G.rule === 'gun' && att !== v && G.phase === 'live') { att.rung = (att.rung || 0) + 1; if (att.rung >= LADDER.length) { att.rung = LADDER.length - 1; finish(att, 'a knockout with every gun'); } else giveGun(att); }
     const mark = how === 'backstab' ? '<i class="fm">BACKSTAB</i>' : how === 'reflect' ? '<i class="fm">REFLECT</i>' : head ? '<i class="fm">HEADSHOT</i>' : '';
@@ -605,6 +609,63 @@
     myLoadout();
     c.emote = { id: S().emote, t: 0 }; A.play('emote');
   };
+  // ---------- the emote wheel: tap B for your usual emote, hold B and move the mouse to pick another ----------
+  const EW_R = 110;
+  let ewIds = [];
+  function ewMark(ew) {
+    const box = $('ewheel'), id = ewIds[ew.sel], em = TR.EMOTES[id];
+    box.querySelectorAll('.ewi').forEach((b, i) => b.classList.toggle('on', i === ew.sel));
+    setText($('ewName'), em ? em.name.toUpperCase() : 'EMOTES');
+    setText($('ewTip'), em ? (ownsEmote(id) ? em.tip : 'Locked: ' + cash(PRICES['e_' + id]) + ' in WEAPONS') : I.touch ? 'Tap one' : 'Move the mouse, let go of ' + K('emote'));
+  }
+  function ewOpen(ew) {
+    ew.open = true; ew.x = ew.y = 0; ew.sel = -1;
+    ewIds = Object.keys(TR.EMOTES);
+    const box = $('ewheel');
+    box.innerHTML = '<div class="ewc"><b id="ewName"></b><span id="ewTip"></span></div>';
+    ewIds.forEach((id, i) => {
+      const em = TR.EMOTES[id], a = i / ewIds.length * Math.PI * 2 - Math.PI / 2, b = document.createElement('button');
+      b.className = 'ewi' + (ownsEmote(id) ? '' : ' locked');
+      b.style.left = (50 + Math.cos(a) * 37).toFixed(1) + '%'; b.style.top = (50 + Math.sin(a) * 37).toFixed(1) + '%';
+      b.innerHTML = '<i>' + em.icon + '</i><span>' + em.name + '</span>';
+      b.onclick = () => ewPick(i);
+      box.appendChild(b);
+    });
+    show('ewheel', true); A.play('ui'); ewMark(ew);
+  }
+  function ewClose() { G.ew = null; show('ewheel', false); }
+  function ewPick(i) {
+    const id = ewIds[i], p = G.player;
+    ewClose();
+    if (!id) return;
+    if (!ownsEmote(id)) { A.play('empty'); notice(TR.EMOTES[id].name.toUpperCase() + ' IS LOCKED', 'Buy it in WEAPONS, under EXTRAS, for ' + cash(PRICES['e_' + id])); return; }
+    S().emote = id; TR.save.store();   // (it is your tap emote from now on, too)
+    if (p && p.alive && !p.emote && p.onGround) G.tryEmote(p);
+  }
+  G.emoteKey = function (c, dt) {
+    const ok = (G.phase === 'live' || G.phase === 'hub' || G.phase === 'range') && c.alive && !G.paused && !c.veh && !c.prop;
+    let ew = G.ew;
+    if (I.just.KeyB && !ew && ok) ew = G.ew = { t: 0, open: false, x: 0, y: 0, sel: -1, stay: 0 };
+    if (!ew) return;
+    if (!ok) { ewClose(); return; }
+    if (ew.stay > 0) { ew.stay -= dt; if (ew.stay <= 0 || I.just.KeyB) ewClose(); return; }   // (touch: the wheel waits for a tap)
+    if (I.keys.KeyB) {
+      ew.t += dt;
+      if (!ew.open && ew.t > 0.22) ewOpen(ew);
+      if (ew.open) {
+        ew.x = TR.clamp(ew.x + I.mdx, -EW_R, EW_R); ew.y = TR.clamp(ew.y + I.mdy, -EW_R, EW_R);
+        const n = ewIds.length, sel = Math.hypot(ew.x, ew.y) < 26 ? -1 : ((Math.round((Math.atan2(ew.y, ew.x) + Math.PI / 2) / (Math.PI * 2) * n) % n) + n) % n;
+        if (sel !== ew.sel) { ew.sel = sel; ewMark(ew); if (sel >= 0) A.play('beep', 0.25); }
+      }
+      return;
+    }
+    // let go of the key
+    if (!ew.open) { G.ew = null; if (!c.emote && c.onGround) G.tryEmote(c); }
+    else if (ew.sel >= 0) ewPick(ew.sel);
+    else if (I.touch) ew.stay = 6;
+    else ewClose();
+  };
+
   G.onPlayerHit = function (head) { G.hitT = 0.2; G.hitHead = head; A.play(head ? 'head' : 'hit', 0.8); };
 
   // ---------- match flow ----------
@@ -626,7 +687,7 @@
   const PRICES = { smg: 8000, shotgun: 8000, burst: 9000, sniper: 10000, lmg: 10000, launcher: 11000, rpg: 12000, revolver: 6000, uzi: 7000, bat: 5000, katana: 10000, balisong: 10500,
     heavyrifle: 9000, carbine: 9000, minigun: 14000, dbarrel: 9000, autoshot: 11000, dmr: 10000, heavysniper: 12000, crossbow: 9000, laser: 12000, minirockets: 12000, handcannon: 8000, dualies: 8000, hammer: 8000, spear: 8000,
     tommy: 9000, scout: 10000, flamer: 12000, railgun: 13000, bouncer: 11000, plasma: 12000, sawedoff: 7000, zapper: 8000, flare: 7000, axe: 8000, chainsaw: 11000, bow: 10000, daggers: 9000,
-    impact: 6000, sticky: 7000, satchel: 9000, dynamite: 8000, cluster: 10000, molotov: 7000, mine: 8000, flash: 6000, smoke: 5000, freeze: 8000, vortex: 11000, warhorn: 9000, e_cheer: 2000, e_spin: 4000, e_dance: 6000,
+    impact: 6000, sticky: 7000, satchel: 9000, dynamite: 8000, cluster: 10000, molotov: 7000, mine: 8000, flash: 6000, smoke: 5000, freeze: 8000, vortex: 11000, warhorn: 9000, e_cheer: 2000, e_spin: 4000, e_dance: 6000, e_salute: 2000, e_flex: 3000, e_jacks: 4000, e_robot: 5000,
     s_jungle: 10000, s_firework: 12000, s_stars: 9000, s_neon: 10000, s_dragon: 12000, s_blaster: 8000, s_bee: 9000, s_sheriff: 10000, s_ember: 12000, s_candy: 7000, s_mallet: 9000, s_gloves: 6000, s_frost: 11000, s_magma: 10000 }, WIN_MONEY = 2000, KO_MONEY = 1000, ZOMBIE_MONEY = 100, ACE_MONEY = 10000, SOLO_HP = 300000;
   // Every weapon is bought with the money you win. The starter kit (assault rifle, pistol, fists, grenade) is free.
   // How rare a skin is. A new skin's price comes from its rarity, and the Mystery Case picks by the same odds.
@@ -732,7 +793,7 @@
   const pvpOpen = () => ALL_FREE || S().botWins >= PVP_WINS;   // online play opens after 3 wins against bots (open for everyone in test mode)
 
   // PLAY on the main menu: a random mode on a random map, straight into the match.
-  function quickMatch() { A.init(); A.play('ui'); startMatch({ mode: TR.pick(MODES.concat(SPECIAL[0], SPECIAL[1])), def: TR.pick(TR.MAPS) }); }
+  function quickMatch() { A.init(); A.play('ui'); startMatch({ mode: TR.pick(MODES.concat(SPECIAL[0], SPECIAL[1], SPECIAL.filter((m) => m.id === 'tdm' || m.id === 'zones'))), def: TR.pick(TR.MAPS) }); }
   // Free-for-all is played on the very big maps (the ones with vehicles); S().bigmap picks one, or a surprise
   const bigDef = () => TR.BIGMAPS.find((m) => m.id === S().bigmap) || TR.pick(TR.BIGMAPS);
   function startMatch(o) {
@@ -752,6 +813,7 @@
     World.load(def); FX.clear();
     G.chars = []; G.earned = 0;
     G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun' || G.rule === 'koth' || G.rule === 'br'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
+    G.respawns = (G.ffa && G.rule !== 'br') || TR.Team.is(G.rule);   // modes where you come back after a knockout
     if (G.rule !== 'ko') findSpots();
     endPodium(); placePows(); TR.More.reset();
     let id = 0;
@@ -770,7 +832,7 @@
     G.nextId = id;
     if (G.rule === 'gun') for (const c of G.chars) { c.rung = 0; giveGun(c); }
     if (G.rule === 'koth') TR.More.hillSetup();
-    TR.Modes.setup();
+    TR.Modes.setup(); TR.Team.setup();
     G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
     TR.Prog.matchStart();
     $('feed').innerHTML = '';
@@ -778,7 +840,7 @@
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
     startRound();
-    if (!TR.debug.auto && G.rule !== 'gun') openLoadout(true); // choose your guns in the game before the first round starts
+    if (!TR.debug.auto && G.rule !== 'gun' && !G.player.infected) openLoadout(true); // choose your guns in the game before the first round starts
   }
 
   // The walk-in lobby: run around a small room and step on a pad to be teleported into a match.
@@ -788,7 +850,7 @@
     if (!quiet) { A.init(); A.play('ui'); }
     if (Net.state !== 'off') Net.leave();   // walking back into the lobby or the range leaves an online room
     World.load(def); FX.clear(); TR.Nades.clear();
-    G.rule = 'ko'; G.ffa = false; G.result = null; G.pows = []; endPodium(); TR.More.reset();
+    G.rule = 'ko'; G.ffa = false; G.respawns = false; G.result = null; G.pows = []; endPodium(); TR.More.reset();
     const p = new TR.Char(0, playerName(), 0, true, myLoadout());
     G.player = p; G.chars = [p]; G.dnums = []; G.teamKills = [0, 0]; G.teamDmg = [0, 0];
     p.spawn(World.spawns[0][0]); p.protectT = 0;
@@ -893,7 +955,7 @@
     FX.clear(); TR.Nades.clear(); TR.Phys.scatter();
     TR.Veh.reset(); TR.More.roundStart();
     for (const q of G.pows || []) q.t = 0;   // every power-up is back for the new round
-    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = G.ffa ? (World.big ? BIG_TIME : FFA_TIME) : G.rule === 'boss' ? 300 : ROUND_TIME; G.phase = 'countdown'; G.lastCount = 4;
+    G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = TR.Team.TIMES[G.rule] || (G.ffa ? (World.big ? BIG_TIME : FFA_TIME) : G.rule === 'boss' ? 300 : ROUND_TIME); G.phase = 'countdown'; G.lastCount = 4;
     G.phaseT = Net.live && G.round === 1 ? 12.4 : 3.4;   // online, the first round waits a little longer so everyone can pick weapons
     for (let t = 0; t < 2; t++) {
       const pts = World.spawns[t].slice().sort((a, b) => Math.abs(a.z) - Math.abs(b.z));
@@ -916,9 +978,9 @@
     show('dead', false); show('elim', false);
     G.specI = 0; show('specBar', false);
     const goal = G.mode.id === '1v7' && G.player.team === 0 ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
-    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : G.rule === 'koth' ? 'Stand alone in the gold ring in the middle to score a point every second. First to ' + TR.More.HILL_GOAL + ' wins' : G.rule === 'br' ? 'Jump out of the plane when you like. Stay inside the circle: the zone shrinks. Nobody comes back. The last one standing wins' : G.rule === 'boss' ? 'You and your team against MEGA-BOT. Jump over its stomp, run from its rockets and its laser, and aim for the head' : G.rule === 'hide' ? 'Hiders look like the loose things lying around this map' : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
+    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : G.rule === 'koth' ? 'Stand alone in the gold ring in the middle to score a point every second. First to ' + TR.More.HILL_GOAL + ' wins' : G.rule === 'br' ? 'Jump out of the plane when you like. Stay inside the circle: the zone shrinks. Nobody comes back. The last one standing wins' : G.rule === 'boss' ? 'You and your team against MEGA-BOT. Jump over its stomp, run from its rockets and its laser, and aim for the head' : G.rule === 'hide' ? 'Hiders look like the loose things lying around this map' : G.rule === 'tdm' ? 'Two teams. You come back after a knockout. The first team to ' + TR.Team.TDM_GOAL + ' knockouts wins' : G.rule === 'zones' ? 'Stand in the rings A, B and C to capture them. Every zone your team holds scores a point every two seconds. First to ' + TR.Team.ZONE_GOAL + ' wins' : G.rule === 'infect' ? (G.player.infected ? 'YOU are the tagger. You are fast, and one touch infects a survivor. Tag them all before the time is up' : 'One player is infected and glows green. One touch and you join them. Stay alive until the time is up') : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
     else toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + (Net.live ? 'You are on the ' + (G.player.team ? 'RED' : 'BLUE') + ' team.  ' : '') + goal, Net.live && G.round === 1 ? 6 : 3.5);
-    TR.Modes.roundStart();
+    TR.Modes.roundStart(); TR.Team.roundStart();
     if (Net.live) Net.roundStart();
     if (G.round === 1) { chat.queue.length = 0; chat.quiet = 0; $('chatLog').textContent = ''; }
     if (G.round === 1 || Math.random() < 0.3) botSay(anyBot(), 'start', 0.8 + Math.random() * 1.5);
@@ -1049,6 +1111,7 @@
   }
   function setPaused(p) {
     if (!G.inMatch) return;
+    if (p && G.ew) ewClose();
     G.paused = p; show('pause', p); show('loadout', false); show('settings', false); show('admin', false); show('btnAdmin', isOwner()); if (p) closeChat(false);
     $('pauseTitle').textContent = Net.live ? 'MENU' : 'PAUSED';
     show('pauseNet', Net.live); if (Net.live) $('pauseNet').textContent = 'Online: the match keeps going while this menu is open.' + (Net.isHost ? ' You made this room, so QUIT closes it for everyone.' : '');
@@ -1069,8 +1132,9 @@
       if (c.dummy) c.respawnT = Math.min(c.respawnT, 1.5);
       c.respawnT -= dt;
       if (c.dummy && c.respawnT <= 0) { c.spawn(c.dummy); c.protectT = 0; FX.beam(c.x, c.z, TR.TEAM_COL[1], 0.4); }
-      else if (G.ffa && G.rule !== 'br' && G.phase === 'live' && c.respawnT <= 0) {
-        // Free-for-all and Gun Game: you come back somewhere far from the others
+      else if (G.respawns && G.phase === 'live' && c.respawnT <= 0) {
+        // Free-for-all, Gun Game and the team modes: you come back somewhere far from your rivals
+        TR.Team.beforeSpawn(c);
         c.spawn(farSpot(c, 14)); c.yaw = Math.atan2(c.x, c.z); FX.beam(c.x, c.z, TR.colOf(c), 0.5);
         if (Net.live) Net.ev(['sp', c.id, Math.round(c.x * 100) / 100, Math.round(c.z * 100) / 100]);
         if (c === G.player) { show('dead', false); G.flashT = 0.3; A.play('tp'); }
@@ -1146,7 +1210,7 @@
           setText($('specName').lastChild, 'Watching  -  ' + Math.round(G.spec.hp) + ' HP  -  you are out until the ' + (G.rule === 'waves' ? 'wave is cleared' : G.rule === 'br' ? 'match ends' : 'round ends'));
         }
         show('dead', !watching); show('specBar', !!watching);
-        setText($('deadTxt'), 'by ' + (p.outBy || (p.lastAttacker ? p.lastAttacker.name : '?')) + (G.rule === 'br' ? '  -  out for this match' : G.ffa ? '  -  back in ' + Math.max(1, Math.ceil(p.respawnT)) : G.rule === 'waves' ? '  -  out until the wave is cleared' : '  -  out until the round ends'));
+        setText($('deadTxt'), 'by ' + (p.outBy || (p.lastAttacker ? p.lastAttacker.name : '?')) + (G.rule === 'br' ? '  -  out for this match' : G.respawns ? '  -  back in ' + Math.max(1, Math.ceil(p.respawnT)) : G.rule === 'waves' ? '  -  out until the wave is cleared' : '  -  out until the round ends'));
       }
     } else if (G.phase === 'hub' || G.phase === 'range') {
       updateHub(dt);
@@ -1203,7 +1267,7 @@
       cam.fov += (want - cam.fov) * Math.min(1, 14 * dt);
       G.adsK += ((p.ads ? 1 : 0) - G.adsK) * Math.min(1, 14 * dt);
     } else {
-      const mates = G.chars.filter((c) => c !== p && (G.rule === 'br' || c.team === p.team) && c.alive && !c.ride);
+      const mates = G.respawns ? [] : G.chars.filter((c) => c !== p && (G.rule === 'br' || c.team === p.team) && c.alive && !c.ride);   // (no watching when you are back in 3 seconds)
       const t = G.spec = mates.length ? mates[(G.specI || 0) % mates.length] : null;
       if (t && p.respawnT < TR.RESPAWN_TIME - 1.4) {
         // follow a living teammate from behind
@@ -1382,6 +1446,10 @@
       if (em.id === 'wave') armR = Math.PI + Math.sin(t * 11) * 0.45;
       else if (em.id === 'cheer') { armL = armR = Math.PI + Math.sin(t * 16) * 0.15; hop = Math.abs(Math.sin(t * 7)) * 0.4; }
       else if (em.id === 'spin') { turn = t * 11; armL = armR = Math.PI * 0.55; hop = 0.08; }
+      else if (em.id === 'salute') { armR = Math.PI * 0.8; armL = 0.05; }
+      else if (em.id === 'flex') { armL = armR = Math.PI * 0.74 + Math.sin(t * 7) * 0.14; hop = Math.abs(Math.sin(t * 3.5)) * 0.05; }
+      else if (em.id === 'jacks') { const k = (Math.sin(t * 9) + 1) / 2; armL = armR = 0.2 + k * (Math.PI - 0.35); hop = Math.abs(Math.sin(t * 4.5)) * 0.3; sw = 0; }
+      else if (em.id === 'robot') { const s = Math.sin(t * 5) > 0 ? 0.65 : -0.65; turn = Math.round(Math.sin(t * 2.2) * 2) * 0.4; armL = Math.PI / 2 + s; armR = Math.PI / 2 - s; }
       else if (em.id === 'dance') { turn = Math.sin(t * 5) * 0.7; sw = Math.sin(t * 11) * 0.7; armL = Math.PI * 0.6 + Math.sin(t * 11) * 1.2; armR = Math.PI * 0.6 - Math.sin(t * 11) * 1.2; hop = Math.abs(Math.sin(t * 11)) * 0.12; }
     }
     if (bare && !em) { armL = 0.12 - sw * 0.7; armR = 0.12 + sw * 0.7; }
@@ -1595,14 +1663,14 @@
       else if (c.boss) TR.Modes.drawBoss(c);
       else if (!(c === G.player && G.inMatch && !c.emote && !G.replay)) drawChar(c);
     }
-    TR.Veh.draw(); if (G.inMatch) TR.More.draw();
+    TR.Veh.draw(); if (G.inMatch) { TR.More.draw(); TR.Team.draw(); }
     TR.Phys.draw(); FX.draw();
     if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium && !G.replay && !G.player.prop && !G.player.ride) drawViewmodel(); }
     R.render(G.cam, World.def.env);
   }
 
   // ---------- HUD ----------
-  const pr = { x: 0, y: 0, ok: false }, tagPool = [], gateTags = [];
+  const pr = { x: 0, y: 0, ok: false }, tagPool = [], gateTags = [], zoneTags = [];
   function pips(el, n, total) {
     const key = n + '/' + total;
     if (el._v === key) return;
@@ -1730,6 +1798,19 @@
       el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%) scale(' + gk.toFixed(2) + ')';
     });
     for (let i = gates.length; i < gateTags.length; i++) gateTags[i].style.display = 'none';
+    // Capture the Zones: a letter floats over each zone
+    const zl = TR.Team.labels();
+    zl.forEach((z, i) => {
+      let el = zoneTags[i];
+      if (!el) { el = zoneTags[i] = document.createElement('div'); el.className = 'gtag ztag'; el.innerHTML = '<b></b><span></span>'; box.appendChild(el); }
+      R.project(z.x, z.y, z.z, pr);
+      if (!pr.ok) { el.style.display = 'none'; return; }
+      const zd = Math.hypot(z.x - G.player.x, z.z - G.player.z);
+      el.style.display = ''; el.style.color = 'rgb(' + z.col.map((v) => (v * 255) | 0).join(',') + ')';
+      setText(el.firstChild, z.txt); setText(el.lastChild, z.sub + '  ' + Math.round(zd) + ' m');
+      el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%) scale(' + TR.clamp(14 / zd, 0.6, 1).toFixed(2) + ')';
+    });
+    for (let i = zl.length; i < zoneTags.length; i++) zoneTags[i].style.display = 'none';
   }
 
   function minimap() {
@@ -1850,7 +1931,7 @@
         S().money -= PRICES[key]; S().owned = S().owned || {}; S().owned[key] = true; A.play('buy');
       } else A.play('ui');
       S().emote = id; TR.save.store();
-      loMsg(em.name + ' emote picked. ' + (I.touch ? 'Tap EMOTE in the game to play it.' : 'Press B in the game to play it.'));
+      loMsg(em.name + ' emote picked. ' + (I.touch ? 'Tap EMOTE in the game to play it. Hold EMOTE for the emote wheel.' : 'Press B in the game to play it. Hold B for the emote wheel.'));
       renderLoadout(true);
     };
     box.appendChild(b);
@@ -2081,6 +2162,7 @@
   function openLoadout(atStart) {
     loTab(false);
     if (G.rule === 'gun' && G.inMatch && G.phase !== 'hub' && G.phase !== 'range') { notice('GUN GAME', 'This mode picks your weapons: every knockout gives you the next one'); return; }
+    if (G.inMatch && G.player && G.player.infected && G.phase !== 'hub') { notice('YOU ARE INFECTED', 'The infected carry no weapons: one touch tags a survivor'); return; }
     if (atStart !== true && loLocked()) { notice('WEAPONS ARE LOCKED', 'Pick them in the lobby, or in the countdown before a round starts'); return; }
     const ars = !G.inMatch || G.phase === 'hub';   // the lobby gets the catalogue; a match gets the quick picker
     $('loadout').classList.toggle('arsenal', ars); arSel = null;
@@ -2145,6 +2227,9 @@
       koth: 'King of the Hill: everyone is your rival, and you come back after a knockout. Stand alone in the gold ring in the middle of the map to score a point every second. The first to ' + TR.More.HILL_GOAL + ' points wins.',
       br: 'Battle Royale: twelve players drop from a plane onto a very big map with vehicles and supply crates. The safe zone shrinks, and outside it you lose health. Nobody comes back. The last one standing wins.',
       boss: 'Boss Fight: you and three team mates against MEGA-BOT, a giant robot. Jump over its stomp, run from its rockets and its laser, and aim for the head. Team mates who are knocked out come back each time the robot gets angrier. The bot level sets how tough it is.',
+      tdm: 'Team Deathmatch: two teams of five. You come back three seconds after a knockout. The first team to ' + TR.Team.TDM_GOAL + ' knockouts wins.',
+      zones: 'Capture the Zones: three rings, A, B and C. Stand in a ring with no rival in it to raise your flag. Every zone your team holds scores a point every two seconds, so holding more fills your score faster. You come back after a knockout. The first team to ' + TR.Team.ZONE_GOAL + ' points wins.',
+      infect: 'Infection: one player starts infected. The infected are green and fast, have no weapons, and one touch tags a survivor, who then joins them. Survivors win if anyone is still untagged after two and a half minutes. Now and then you are the one who starts infected.',
       hide: 'Hide and Seek: played on its own maze maps. The hiders look like the loose things lying around (crates, plants, chairs, bushes) and have 20 seconds to hide. The seekers then have two minutes or so to find and shoot them all, with a clue every 18 seconds. You take turns: one match you hide, the next one you seek.'
     }[G.mode.rule];
     if (special) $('rules').innerHTML = '<b style="color:var(--gold)">' + special + '</b>' + (G.mode.rule === 'gun' ? '' : ' You choose your weapons in the game when the match starts. After that, M only works in the countdown before a round.') + ' Every knockout pays money.';
