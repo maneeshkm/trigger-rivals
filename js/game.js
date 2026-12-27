@@ -874,7 +874,7 @@
     for (const g of gates) {
       if (g.loadout || Math.hypot(p.x - g.x, p.z - g.z) > 0.85) continue;
       if (g.mode) {
-        S().mode = g.mode; S().bigmap = 'random'; TR.save.store(); makeRoster();
+        S().mode = g.mode; S().bigmap = 'random'; S().hidemap = 'random'; TR.save.store(); makeRoster();
         A.play('tp'); startMatch(); G.flashT = 0.4;
         return;
       }
@@ -1051,7 +1051,7 @@
     G.paused = p; show('pause', p); show('loadout', false); show('settings', false); if (p) closeChat(false);
     $('pauseTitle').textContent = Net.live ? 'MENU' : 'PAUSED';
     show('pauseNet', Net.live); if (Net.live) $('pauseNet').textContent = 'Online: the match keeps going while this menu is open.' + (Net.isHost ? ' You made this room, so QUIT closes it for everyone.' : '');
-    if (p) { $('sens').value = S().sens; $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); }
+    if (p) { $('sens').value = S().sens; $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); const lk = loLocked() || (G.rule === 'gun' && G.phase !== 'hub' && G.phase !== 'range'); $('btnLoadout').disabled = lk; $('btnLoadout').textContent = lk ? 'LOADOUT (LOCKED)' : 'LOADOUT'; }
   }
   document.addEventListener('pointerlockchange', () => {
     if (TR.debug.nolock || I.touch) return;
@@ -1719,7 +1719,11 @@
       el.style.display = ''; el.style.color = 'rgb(' + g.col.map((v) => (v * 255) | 0).join(',') + ')';
       setText(el.firstChild, g.loadout ? 'LOADOUT' : g.range ? 'RANGE' : g.exit ? 'LOBBY' : g.pvp ? (locked ? 'PVP (locked)' : 'PLAY ONLINE') : g.label || g.mode);
       setText(el.lastChild, g.pvp ? (locked ? S().botWins + ' / ' + PVP_WINS + ' bot wins' : 'Rooms with friends') : g.tip);
-      el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%)';
+      // far labels are smaller and lose their second line, so a room full of gates stays readable
+      const gd = Math.hypot(g.x - G.player.x, g.z - G.player.z), gk = TR.clamp(7.5 / gd, 0.5, 1);
+      el.lastChild.style.display = gd > 9 ? 'none' : '';
+      el.style.zIndex = String(100 - Math.round(gd));
+      el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%) scale(' + gk.toFixed(2) + ')';
     });
     for (let i = gates.length; i < gateTags.length; i++) gateTags[i].style.display = 'none';
   }
@@ -1758,20 +1762,76 @@
   function weaponTile(box, id, slotKey, tag) {
     const fixed = !slotKey, mine = owns(id), b = document.createElement(fixed ? 'div' : 'button');
     b.className = 'tile' + (fixed || S()[slotKey] === id ? ' on' : '') + (mine ? '' : ' locked');
+    // in the lobby the weapons menu is a catalogue: big pictures, and a click opens that weapon's own page
+    if (!fixed && $('loadout').classList.contains('arsenal')) {
+      const w = TR.WEAPONS[id], on = S()[slotKey] === id, key = 'L' + id;
+      b.style.setProperty('--tc', TIERS[tierOf(id)].col);
+      b.innerHTML = '<img alt="" src="' + (ICONS[key] || (ICONS[key] = TR.gunIcon(id, 144, 72))) + '"><b>' + esc(w.kind) + '</b><small>' + esc(w.name) + '</small>' + (on ? '<i class="eq">EQUIPPED</i>' : '') + (mine ? '' : '<i class="price">' + cash(PRICES[id]) + '</i>');
+      b.onclick = () => { A.init(); A.play('ui'); arSel = { id, slot: slotKey }; renderLoadout(true); loMsg(on ? 'The ' + w.kind + ' is in your loadout now.' : mine ? 'EQUIP puts the ' + w.kind + ' in your ' + SLOTS[slotKey].name.toLowerCase() + ' slot.' : 'BUY takes ' + cash(PRICES[id]) + ' from the money you have won, and equips it.'); };
+      box.appendChild(b);
+      return;
+    }
     b.innerHTML = gunTile(id) + (tag ? '<i class="slot">' + tag + '</i>' : '') + (mine ? '' : '<i class="price">' + cash(PRICES[id]) + '</i>');
-    if (!fixed) b.onclick = () => {
-      A.init();
-      if (!owns(id)) {
-        const need = PRICES[id] - (S().money || 0);
-        if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more to buy the ' + TR.WEAPONS[id].kind + '. ' + EARN, true); return; }
-        S().money -= PRICES[id]; S().owned[id] = true; A.play('buy');
-      } else A.play('ui');
-      S()[slotKey] = id; TR.save.store();
-      loMsg(TR.WEAPONS[id].kind + ': ' + TR.WEAPONS[id].tip + '.');
-      renderLoadout(true);
-      const p = G.player; if (p && G.inMatch) { p.loadout = myLoadout(); p.equip(); p.cur = { primary: 0, secondary: 1, melee: 2, util: 3 }[slotKey]; if (Net.live) Net.setLoadout(p.loadout); }
-    };
+    if (!fixed) b.onclick = () => pickWeapon(id, slotKey);
     box.appendChild(b);
+  }
+  // Use a weapon in its slot, buying it first if it is not yours yet.
+  function pickWeapon(id, slotKey) {
+    A.init();
+    if (!owns(id)) {
+      const need = PRICES[id] - (S().money || 0);
+      if (need > 0) { A.play('empty'); loMsg('You need ' + cash(need) + ' more to buy the ' + TR.WEAPONS[id].kind + '. ' + EARN, true); return; }
+      S().money -= PRICES[id]; S().owned[id] = true; A.play('buy');
+    } else A.play('ui');
+    S()[slotKey] = id; TR.save.store();
+    loMsg(TR.WEAPONS[id].kind + ': ' + TR.WEAPONS[id].tip + '.');
+    renderLoadout(true);
+    const p = G.player; if (p && G.inMatch) { p.loadout = myLoadout(); p.equip(); p.cur = { primary: 0, secondary: 1, melee: 2, util: 3 }[slotKey]; if (Net.live) Net.setLoadout(p.loadout); }
+  }
+  // ---------- the lobby's weapons menu: a catalogue with a page for every weapon ----------
+  let arSel = null;   // the weapon whose page is open: { id, slot }
+  const TIERS = [{ name: 'Starter', col: '#c9d2e6' }, { name: 'Standard', col: '#ffd23f' }, { name: 'Elite', col: '#c9a0ff' }], tierOf = (id) => (!PRICES[id] ? 0 : PRICES[id] >= 11000 ? 2 : 1);
+  const SLOTS = { primary: { name: 'Primary', col: '#ffd23f' }, secondary: { name: 'Secondary', col: '#6db3ff' }, melee: { name: 'Melee', col: '#ff7b6e' }, util: { name: 'Utility', col: '#6fdc55' } };
+  // The numbers on a weapon's page, read straight from what the game uses.
+  function wepStats(id) {
+    const w = TR.WEAPONS[id], rows = [['Cost', PRICES[id] ? cash(PRICES[id]) : 'Free']], num = (v) => String(Math.round(v * 100) / 100);
+    if (w.slot === 'grenade') {
+      if (w.dmg) rows.push(['Damage', w.dmg]);
+      if (w.blast) rows.push(['Blast size', num(w.blast) + ' m']);
+      if (w.fuse) rows.push(['Fuse', num(w.fuse) + ' s']);
+      rows.push(['Throw', 'Hold, then let go']);
+    } else if (w.melee) {
+      rows.push(['Damage', w.dmg], ['Swings', num(w.rate) + ' a second'], ['Reach', num(w.range) + ' m']);
+      if (w.doubleJump) rows.push(['Special', 'Double jump']);
+      if (w.reflect) rows.push(['Special', 'E reflects shots']);
+      if (w.backstab) rows.push(['Special', 'E backstab']);
+    } else {
+      rows.push(['Damage', w.pellets > 1 ? w.dmg + ' x ' + w.pellets : w.dmg]);
+      if (w.head > 1) rows.push(['Headshot', num(w.dmg * w.head) + (w.pellets > 1 ? ' x ' + w.pellets : '')]);
+      rows.push(['Fire rate', num(w.rate) + ' a second' + (w.burst ? ', in bursts of ' + w.burst : '')], ['Magazine', w.mag], ['Reload', num(w.reload) + ' s'], ['Range', num(w.range) + ' m']);
+      if (w.blast) rows.push(['Blast size', num(w.blast) + ' m']);
+      if (w.zoom > 1.05) rows.push(['Aim zoom', num(w.zoom) + 'x']);
+      if (w.doubleJump) rows.push(['Special', 'Double jump']);
+    }
+    if (w.move && w.move !== 1) rows.push(['Move speed', (w.move > 1 ? '+' : '') + Math.round((w.move - 1) * 100) + '%']);
+    return rows;
+  }
+  function arDetail() {
+    const id = arSel.id, slot = arSel.slot, w = TR.WEAPONS[id], mine = owns(id), on = S()[slot] === id, t = TIERS[tierOf(id)], sl = SLOTS[slot], box = $('arDetail');
+    const sk = (S().wskins || {})[id], model = sk && TR.SKINS[sk] && ownsSkin(sk) ? TR.SKINS[sk].model : id, key = 'D' + model;
+    const skins = Object.keys(TR.SKINS).filter((s) => TR.SKINS[s].wep === id);
+    box.style.setProperty('--c', sl.col);
+    box.innerHTML = '<div class="ardL"><button class="arBack" id="arBack">\u25C0 ALL WEAPONS</button>'
+      + '<h3>' + esc(w.kind) + '<small>' + esc(w.name) + '</small></h3>'
+      + '<div class="artag"><b style="color:' + t.col + '">' + t.name + '</b> ' + sl.name + (mine ? '' : ' \u00B7 not bought yet') + '</div>'
+      + '<p class="arquote">\u201C' + esc(w.tip) + '.\u201D</p>'
+      + '<button class="btn' + (on ? ' alt' : '') + '" id="arEquip">' + (on ? 'EQUIPPED \u2713' : mine ? 'EQUIP' : 'BUY ' + cash(PRICES[id])) + '</button>'
+      + '<div class="arh">Skins for this weapon</div>' + (skins.length ? '<div class="grid g4" id="arSkins"></div>' : '<div class="arnone">No skins for this weapon yet.</div>')
+      + '</div><div class="ardR"><div class="arhead">' + esc(w.kind) + '</div><div class="arpic"><img alt="" src="' + (ICONS[key] || (ICONS[key] = TR.gunIcon(model, 320, 160))) + '"></div><div class="arsub">WEAPON STATS</div>'
+      + wepStats(id).map((r) => '<div class="arstat"><span>' + r[0] + '</span><b>' + esc(String(r[1])) + '</b></div>').join('') + '</div>';
+    $('arBack').onclick = () => { A.init(); A.play('ui'); arSel = null; renderLoadout(); };
+    $('arEquip').onclick = () => { if (on) { A.init(); A.play('ui'); loMsg('The ' + w.kind + ' is already in your ' + sl.name.toLowerCase() + ' slot.'); return; } pickWeapon(id, slot); };
+    if (skins.length) { const sb = $('arSkins'); for (const s of skins) skinTile(sb, s); }
   }
   // One emote tile: buy it with money, then B plays the one you picked.
   function emoteTile(box, id) {
@@ -1940,12 +2000,20 @@
     for (const id in OUTFITS) if (!OUTFITS[id].hidden && (!OUTFITS[id].owner || isOwner())) lookTile(fb, 'fit', id);
     show('loCodeRow', !ALL_FREE);
     $('loMoney').textContent = cash(S().money || 0);
-    if (!keepMsg) loMsg(ALL_FREE ? 'Test mode: every weapon is free.' : 'Click a weapon to use it. Weapons with a price are bought with the money you win. ' + EARN);
+    const ars = $('loadout').classList.contains('arsenal'), page = ars && !!arSel;
+    show('arList', !page); show('arDetail', page);
+    if (page) arDetail();
+    if (!keepMsg) loMsg(ALL_FREE ? 'Test mode: every weapon is free.' : page ? TR.WEAPONS[arSel.id].kind + ': ' + TR.WEAPONS[arSel.id].tip + '.' : ars ? 'Click a weapon to see its page, then equip or buy it there. ' + EARN : 'Click a weapon to use it. Weapons with a price are bought with the money you win. ' + EARN);
   }
+  // Weapons are picked in the lobby, on the range, and in the countdown before a round (or between zombie waves). Not in the middle of a fight.
+  const loLocked = () => G.inMatch && (G.phase === 'live' || G.phase === 'roundEnd') && !(G.rule === 'waves' && G.waveBreak > 0);
   function openLoadout(atStart) {
     loTab(false);
     if (G.rule === 'gun' && G.inMatch && G.phase !== 'hub' && G.phase !== 'range') { notice('GUN GAME', 'This mode picks your weapons: every knockout gives you the next one'); return; }
-    $('loTitle').textContent = atStart === true ? 'CHOOSE YOUR LOADOUT' : 'LOADOUT & SHOP';
+    if (atStart !== true && loLocked()) { notice('WEAPONS ARE LOCKED', 'Pick them in the lobby, or in the countdown before a round starts'); return; }
+    const ars = !G.inMatch || G.phase === 'hub';   // the lobby gets the catalogue; a match gets the quick picker
+    $('loadout').classList.toggle('arsenal', ars); arSel = null;
+    $('loTitle').textContent = atStart === true ? 'CHOOSE YOUR LOADOUT' : ars ? 'WEAPONS' : 'LOADOUT & SHOP';
     $('btnLoDone').textContent = atStart === true ? 'START' : 'DONE';
     I.keys = {}; I.L = I.R = false;
     if (G.inMatch) { G.paused = true; show('pause', false); unlock(); }
@@ -2008,9 +2076,9 @@
       boss: 'Boss Fight: you and three team mates against MEGA-BOT, a giant robot. Jump over its stomp, run from its rockets and its laser, and aim for the head. Team mates who are knocked out come back each time the robot gets angrier. The bot level sets how tough it is.',
       hide: 'Hide and Seek: played on its own maze maps. The hiders look like the loose things lying around (crates, plants, chairs, bushes) and have 20 seconds to hide. The seekers then have two minutes or so to find and shoot them all, with a clue every 18 seconds. You take turns: one match you hide, the next one you seek.'
     }[G.mode.rule];
-    if (special) $('rules').innerHTML = '<b style="color:var(--gold)">' + special + '</b>' + (G.mode.rule === 'gun' ? '' : ' You choose your weapons in the game when the match starts, and M opens the loadout and shop again.') + ' Every knockout pays money.';
+    if (special) $('rules').innerHTML = '<b style="color:var(--gold)">' + special + '</b>' + (G.mode.rule === 'gun' ? '' : ' You choose your weapons in the game when the match starts. After that, M only works in the countdown before a round.') + ' Every knockout pays money.';
     else $('rules').innerHTML = 'Team knockout: when you are knocked out you stay out until the round ends, and so does everyone else. Knock out the whole rival team to win the round. The first team to win ' + WIN_ROUNDS + ' rounds wins the match.'
-      + ' PLAY on the main menu picks a random mode and map for you. You win ' + cash(WIN_MONEY) + ' for every round you win. You choose your weapons in the game when the match starts, and M opens the loadout and shop again.' + (G.mode.id === '1v7' ? ' <b style="color:var(--gold)">1v7: you fight alone with 300,000 health and extra damage.</b>' : '');
+      + ' PLAY on the main menu picks a random mode and map for you. You win ' + cash(WIN_MONEY) + ' for every round you win. You choose your weapons in the game when the match starts. After that, M only works in the countdown before a round.' + (G.mode.id === '1v7' ? ' <b style="color:var(--gold)">1v7: you fight alone with 300,000 health and extra damage.</b>' : '');
     const w = S().botWins, open = pvpOpen(), pvp = $('btnPvp');
     pvp.className = 'btn ' + (open ? 'pvp' : 'locked');
     pvp.innerHTML = open ? 'PLAY ONLINE' : '&#128274; PVP';

@@ -67,6 +67,33 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #loadout h2{font-size:11px;letter-spacing:2px;opacity:.8;margin:4px 0 2px;text-transform:uppercase;text-align:left} #loadout h2 i{font-style:normal;opacity:.65;letter-spacing:.5px;text-transform:none;margin-left:8px} #loadout .grid{gap:5px}
 #loadout .tile{height:52px;border-width:2px;border-radius:9px} #loadout .tile img{height:25px;top:2px} #loadout .lotip{margin-top:6px;font-size:14px} #loadout .row{margin-top:8px} #loadout .lomoney{font-size:17px;margin-top:0} #loadout .tile b{font-size:11px;bottom:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px} #loadout .tile small{font-size:9px;bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px} #loadout .tile .emo{font-size:22px;top:2px} #loadout .tile .price{font-size:11px;top:3px;right:3px;padding:0 5px}
 .lotip{font-size:15px;font-weight:600;opacity:.8;margin-top:14px}
+/* the lobby's weapons menu: a catalogue with a page for every weapon */
+#loTabA h2.c1{--c:#ffd23f} #loTabA h2.c2{--c:#6db3ff} #loTabA h2.c3{--c:#ff7b6e} #loTabA h2.c4{--c:#6fdc55}
+#loadout.arsenal #arList{max-height:486px;overflow-y:auto;padding-right:6px;scrollbar-width:thin}
+#loadout.arsenal #loTabA h2{font-size:15px;letter-spacing:1px;opacity:1;text-align:center;color:#1a1300;background:var(--c);border-radius:8px;padding:4px 0;margin:8px 0 7px;font-weight:900}
+#loadout.arsenal #loTabA h2:first-child{margin-top:2px} #loadout.arsenal #loTabA h2 i{display:none}
+#loadout.arsenal #arList .grid{grid-template-columns:repeat(7,1fr);gap:8px}
+#loadout.arsenal #arList .tile{height:112px;border-radius:11px;background:linear-gradient(#232b49,#141a30);border-color:rgba(255,255,255,.07)}
+#loadout.arsenal #arList .tile.on{border-color:var(--gold);background:linear-gradient(#4f4318,#1c190d)}
+#loadout.arsenal #arList .tile.locked{background:linear-gradient(#1c2136,#10131f)}
+#loadout.arsenal #arList .tile img{height:66px;top:7px}
+#loadout.arsenal #arList .tile b{font-size:13px;bottom:19px;color:var(--tc,#fff)} #loadout.arsenal #arList .tile small{font-size:10px;bottom:5px}
+#loadout.arsenal #arList .tile .price{font-size:11px;top:4px;right:4px}
+.tile .eq{position:absolute;left:4px;top:4px;background:var(--gold);color:#1a1300;border-radius:6px;font-style:normal;font-size:9px;font-weight:900;letter-spacing:.5px;padding:1px 6px}
+#arDetail{display:flex;gap:20px;text-align:left;align-items:flex-start;margin-top:8px;min-height:440px}
+.ardL{flex:1;min-width:0} .ardR{width:420px;background:#141a30;border:2px solid rgba(255,255,255,.14);border-radius:12px;overflow:hidden}
+.arBack{border:0;font:inherit;font-size:12px;font-weight:900;letter-spacing:.5px;color:#fff;background:#2a3350;border-radius:9px;padding:6px 14px}
+.arBack:hover{filter:brightness(1.2)}
+.ardL h3{font-size:38px;font-weight:900;font-style:italic;margin:10px 0 0;line-height:1.05} .ardL h3 small{font-size:16px;opacity:.6;font-style:normal;font-weight:700;margin-left:12px}
+.artag{font-size:14px;font-weight:800;margin:6px 0 0} .arquote{font-size:16px;font-style:italic;opacity:.85;margin:8px 0 14px}
+#arDetail .btn{font-size:20px;padding:9px 34px;border-radius:12px;min-width:210px}
+.arh{font-size:11px;letter-spacing:2px;opacity:.7;margin:18px 0 6px;text-transform:uppercase;font-weight:800} .arnone{font-size:13px;opacity:.55}
+#loadout #arSkins .tile{height:78px} #loadout #arSkins .tile b{bottom:15px} #loadout #arSkins .tile img{height:36px}
+.arhead{background:var(--c);color:#1a1300;font-weight:900;text-align:center;padding:6px 0;font-size:18px}
+.arpic{height:176px;display:flex;align-items:center;justify-content:center;background:radial-gradient(#33407a,#0f1426 75%)} .arpic img{width:320px;height:160px;image-rendering:pixelated}
+.arsub{background:var(--c);color:#1a1300;font-weight:900;text-align:center;padding:3px 0;font-size:12px;letter-spacing:2px}
+.arstat{display:flex;justify-content:space-between;gap:12px;padding:5px 16px;font-size:14px;border-top:1px solid rgba(255,255,255,.08)} .arstat span{opacity:.7;font-weight:700} .arstat b{font-weight:900;text-align:right}
+.btn:disabled{opacity:.45;pointer-events:none}
 .tile small{position:absolute;left:0;right:0;bottom:3px;font-size:10px;font-weight:700;opacity:.8}
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .team{border-radius:12px;padding:10px;min-height:250px}
@@ -343,7 +370,7 @@ body.vehOn #tHook{display:none}
 .dnum.head{color:var(--gold)} .dnum.purple{color:#cf96ff;font-size:30px}
 #rangeInfo{display:none;top:10px;left:50%;zoom:var(--s);transform:translateX(-50%);background:rgba(10,14,26,.72);border-radius:14px;padding:8px 18px;text-align:center;white-space:nowrap}
 #hud.range #rangeInfo{display:block} #rangeInfo b{display:block;font-size:18px;font-style:italic;letter-spacing:2px;color:var(--gold)} #rangeInfo span{font-size:13px;font-weight:700}
-.gtag{position:absolute;left:0;top:0;white-space:nowrap;text-align:center;text-shadow:0 1px 0 #fff,0 0 4px rgba(255,255,255,.9);will-change:transform;font-size:13px}
+.gtag{position:absolute;left:0;top:0;white-space:nowrap;text-align:center;transform-origin:50% 100%;text-shadow:0 1px 0 #fff,0 0 4px rgba(255,255,255,.9);will-change:transform;font-size:13px}
 .gtag b{display:block;font-size:30px;font-weight:900;font-style:italic;line-height:1}
 .gtag span{color:#1a2036;font-weight:700}
 #dead{inset:0;display:flex;align-items:center;justify-content:center;background:rgba(60,8,8,.35)}
@@ -416,6 +443,8 @@ body.touch #menu .panel{min-width:560px;padding:20px 26px} body.touch .logo{font
 body.touch #loadout .panel{width:760px;padding:8px 16px 0}
 body.touch #loadout .g8{grid-template-columns:repeat(6,1fr)}
 body.touch #loadout .tile{height:62px} body.touch #loadout .tile img{height:32px}
+body.touch #loadout.arsenal #arList{max-height:none;overflow:visible;padding-right:0} body.touch #loadout.arsenal #arList .grid{grid-template-columns:repeat(5,1fr)} body.touch #loadout.arsenal #arList .tile{height:104px} body.touch #loadout.arsenal #arList .tile img{height:60px}
+body.touch #arSkins{grid-template-columns:repeat(2,1fr)} body.touch #arDetail{gap:12px;min-height:0} body.touch .ardR{width:330px} body.touch .arpic{height:120px} body.touch .arpic img{width:220px;height:110px} body.touch .ardL h3{font-size:26px;margin-top:6px} body.touch .ardL h3 small{font-size:13px;margin-left:8px} body.touch .arquote{font-size:13px;margin:5px 0 8px} body.touch .arstat{padding:3px 12px;font-size:12px} body.touch .arh{margin:10px 0 4px} body.touch #arDetail .btn{font-size:17px;padding:8px 22px;min-width:170px}
 body.touch #loadout .row{position:sticky;bottom:0;margin:6px -16px 0;padding:8px 0 10px;background:rgba(16,22,40,.96);border-top:2px solid rgba(255,255,255,.12)}
 body.touch #loadout .locode{margin:0;padding:8px 0 12px}
 body.touch #loadout .row .btn{font-size:20px;padding:9px 40px;border-radius:12px} body.touch #loadout .row{padding:6px 0 9px}
@@ -613,10 +642,13 @@ body.touch .opt{padding:12px 8px}
     <div class="lomoney">Money: <b id="loMoney">$0</b></div>
     <div class="lotabs"><button id="loTabW" class="on">WEAPONS</button><button id="loTabK">SKINS</button><button id="loTabS">STYLE: wraps, outfits, emotes</button><button id="loTabX">EXTRAS: charms, knockout effects</button></div>
     <div id="loTabA">
-    <h2>Primary <i class="kb">key 1</i></h2><div class="grid g8" id="loPrimary"></div>
-    <h2>Secondary <i class="kb">key 2</i></h2><div class="grid g8" id="loOther"></div>
-    <h2>Melee <i class="kb">key 3</i></h2><div class="grid g8" id="loMelee"></div>
-    <h2>Utilities <i class="kb">key 4: hold click to wind up, let go to throw</i><i class="tpi">hold the button to wind up, let go to throw</i></h2><div class="grid g8" id="loUtil"></div>
+    <div id="arDetail" class="hidden"></div>
+    <div id="arList">
+    <h2 class="c1">Primary <i class="kb">key 1</i></h2><div class="grid g8" id="loPrimary"></div>
+    <h2 class="c2">Secondary <i class="kb">key 2</i></h2><div class="grid g8" id="loOther"></div>
+    <h2 class="c3">Melee <i class="kb">key 3</i></h2><div class="grid g8" id="loMelee"></div>
+    <h2 class="c4">Utilities <i class="kb">key 4: hold click to wind up, let go to throw</i><i class="tpi">hold the button to wind up, let go to throw</i></h2><div class="grid g8" id="loUtil"></div>
+    </div>
     </div>
     <div id="loTabD" class="hidden">
     <h2>Charms <i>a trinket that hangs from the weapon you hold. Click again to take it off</i></h2><div class="grid g8" id="loCharm"></div>
@@ -683,15 +715,15 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900028"></script>
-<script src="js/render.js?v=1798900028"></script>
-<script src="js/maps.js?v=1798900028"></script>
-<script src="js/entities.js?v=1798900028"></script>
-<script src="js/net.js?v=1798900028"></script>
-<script src="js/prog.js?v=1798900028"></script>
-<script src="js/veh.js?v=1798900028"></script>
-<script src="js/more.js?v=1798900028"></script>
-<script src="js/modes.js?v=1798900028"></script>
-<script src="js/game.js?v=1798900028"></script>
+<script src="js/core.js?v=1798900031"></script>
+<script src="js/render.js?v=1798900031"></script>
+<script src="js/maps.js?v=1798900031"></script>
+<script src="js/entities.js?v=1798900031"></script>
+<script src="js/net.js?v=1798900031"></script>
+<script src="js/prog.js?v=1798900031"></script>
+<script src="js/veh.js?v=1798900031"></script>
+<script src="js/more.js?v=1798900031"></script>
+<script src="js/modes.js?v=1798900031"></script>
+<script src="js/game.js?v=1798900031"></script>
 </body>
 </html>
