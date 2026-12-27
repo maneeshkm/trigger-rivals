@@ -271,7 +271,7 @@
 
   // ---------- daily reward and lucky spin ----------
   // Come back every day: the reward grows for seven days in a row, and there is one free spin of the wheel a day.
-  const DAY_PAY = [1000, 1500, 2000, 2500, 3000, 4000, 7500];
+  const DAY_PAY = [1000, 1500, 2000, 2500, 3000, 4000, 10000];   // day 7 also gives a free skin
   const SPIN = [{ m: 500, w: 22 }, { m: 2000, w: 14 }, { m: 1000, w: 20 }, { m: 5000, w: 6 }, { m: 750, w: 18 }, { skin: 1, w: 5 }, { m: 1500, w: 12 }, { m: 10000, w: 3 }];
   const today = () => TR.debug.day || Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
   const daily = () => S().daily || (S().daily = { last: 0, streak: 0, spin: 0 });
@@ -281,9 +281,10 @@
   function dayMsg(text, good) { const el = $('dayMsg'); el.textContent = text || ''; el.className = good ? 'good' : ''; }
   function renderDaily() {
     const d = daily(), t = today(), claimed = d.last === t, n = claimed ? d.streak : dayNext(), at = (n - 1) % 7;
-    $('dayRow').innerHTML = DAY_PAY.map((m, i) => '<div class="day' + (i < at || (i === at && claimed) ? ' done' : i === at ? ' now' : '') + '"><small>DAY ' + (i + 1) + '</small><b>' + cash(m) + '</b><i>' + (i < at || (i === at && claimed) ? '\u2714' : i === at ? 'TODAY' : '') + '</i></div>').join('');
+    $('dayRow').innerHTML = DAY_PAY.map((m, i) => '<div class="day' + (i < at || (i === at && claimed) ? ' done' : i === at ? ' now' : '') + (i === 6 ? ' big' : '') + '"><small>DAY ' + (i + 1) + '</small><b>' + cash(m) + (i === 6 ? '<u>+ SKIN</u>' : '') + '</b><i>' + (i < at || (i === at && claimed) ? '\u2714' : i === at ? 'TODAY' : '') + '</i></div>').join('');
     $('dayClaim').disabled = claimed; $('dayClaim').textContent = claimed ? 'COME BACK TOMORROW' : 'CLAIM ' + cash(DAY_PAY[at]);
-    $('dayStreak').textContent = claimed ? 'Day ' + n + ' in a row. Come back tomorrow to keep it going.' : n > 1 ? 'Day ' + n + ' in a row!' : 'Come back every day: the reward grows for seven days.';
+    $('dayStreak').textContent = claimed ? 'Day ' + n + ' in a row. Come back tomorrow to keep it going.' : n > 1 ? 'Day ' + n + ' in a row!' : 'Come back every day: the reward grows for seven days, and day 7 gives a free skin.';
+    if (d.max > 1) $('dayStreak').textContent += '  Your longest streak: ' + d.max + ' days.';
     $('spinBtn').disabled = spinBusy || d.spin === t; $('spinBtn').textContent = d.spin === t && !spinBusy ? 'SPIN AGAIN TOMORROW' : 'SPIN';
     $('dayMoney').textContent = 'You have ' + cash(S().money || 0);
     $('hubDaily').classList.toggle('ready', dayReady());
@@ -297,8 +298,10 @@
   function claimDay() {
     const d = daily(), t = today(); if (d.last === t) return;
     const n = dayNext(), pay = DAY_PAY[(n - 1) % 7];
-    d.streak = n; d.last = t; S().money = (S().money || 0) + pay; TR.save.store();
-    A.init(); A.play('buy'); dayMsg('+' + cash(pay) + '  for day ' + n + ' in a row!', true); renderDaily();
+    d.streak = n; d.last = t; d.max = Math.max(d.max || 0, n); S().money = (S().money || 0) + pay;
+    const gift = (n - 1) % 7 === 6 ? skinGift() : '';   // the big prize on day 7
+    TR.save.store();
+    A.init(); A.play(gift ? 'level' : 'buy'); dayMsg('+' + cash(pay) + (gift ? ' and a free skin: ' + gift : '') + '  for day ' + n + ' in a row!', true); renderDaily();
   }
   // a random skin you do not own yet; rarer ones come up less often (null when you own them all)
   function rollSkin() {
@@ -481,7 +484,8 @@
     const k = TR.SKINS[r.id]; S().owned = S().owned || {}; S().owned['s_' + r.id] = true; (S().wskins = S().wskins || {})[k.wep] = r.id;
     return RARITY[r.tier].name + ' skin: ' + k.name;
   }
-  G.ui = { toast, notice, feed, nameHtml, skinGift, joinRoom: (code) => joinRoom(code), say: (c, text) => say(c, text) };   // for the progress code (levels, missions, call-outs)
+  G.ui = { toast, notice, feed, nameHtml, skinGift, joinRoom: (code) => joinRoom(code), say: (c, text) => say(c, text), duel: (c) => startDuel(c), pauseToggle: () => { if (G.inMatch && G.phase !== 'hub') setPaused(!G.paused); } };
+  G.rules = {};   // for the progress code (levels, missions, call-outs)
 
   // ---------- chat ----------
   // A chat box like the ones in online games: press Y (or tap CHAT), type, press Enter.
@@ -570,6 +574,7 @@
     return '<img class="fi" alt="" title="' + TR.WEAPONS[wid].name + '" src="' + (feedIcons[wid] || (feedIcons[wid] = TR.gunIcon(wid, 132, 44, true))) + '">';
   }
   G.onKill = function (att, v, head, wid, how) {
+    TR.Fun.kill(att, v, head);
     TR.Prog.kill(att, v, head, wid, how); TR.More.kill(att, v, head, wid); TR.Modes.kill(att, v, head, wid, how); TR.Team.kill(att, v); TR.Extra.kill(att, v, head, wid); TR.Plus.kill(att, v, head, wid);
     // the killcam (matches against bots): show how you were knocked out
     if (v === G.player && att && att !== v && !Net.live && S().killcam !== false && !att.veh && !att.ride && G.rule !== 'hide' && G.inMatch && G.phase === 'live' && !TR.debug.auto) G.kcPend = { att: att.id, vic: v.id, name: att.name, wid, head, t: G.time, vx: v.x, vy: v.y, vz: v.z };
@@ -602,6 +607,7 @@
   // Floating damage numbers over whatever you hit. Hits that land together (shotgun pellets) add up into one number.
   G.dnums = [];
   G.onDamage = function (v, amt, head) {
+    if (G.phase === 'range') TR.Fun.drillHit(amt, head);
     const p = G.player, stab = !!G.backstab, purple = stab || (p.wep && p.wep.def.fx && Math.hypot(v.x - p.x, v.z - p.z) < 4);
     let d = G.dnums[G.dnums.length - 1];
     if (d && d.v === v && G.time - d.t < 0.02 && !stab) { d.amt += amt; if (head) d.cls = 'head'; }
@@ -750,6 +756,7 @@
   const ownsCharm = (id) => (TR.CHARMS[id].owner ? isOwner() : !!(S().owned && S().owned['c_' + id]));
   const crown = (c) => (c.loadout && c.loadout.own ? '\u{1F451} ' : '');   // the owner's name carries a crown
   const PUBLIC_URL = 'https://maneeshkm.github.io/trigger-rivals/';   // where invite links point when the game runs inside another page
+  G.publicUrl = PUBLIC_URL;
   const ALL_FREE = false;
   const owns = (id) => ALL_FREE || !PRICES[id] || !!(S().owned && S().owned[id]);
   // Emotes always cost money, also while the weapons are free for testing. Wave has no price: everyone starts with it.
@@ -786,7 +793,7 @@
     const pool = (level || S().diff) === 'l1' ? ['rifle', 'smg', 'shotgun', 'tommy'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper', 'tommy', 'heavyrifle'];
     const lv = level || S().diff, util = lv === 'l3' ? TR.pick(['grenade', 'grenade', 'impact', 'molotov', 'flash']) : 'grenade';   // the better bots throw these
     // some bots dress up and carry a coloured weapon, so a match has some variety
-    const fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden && !OUTFITS[k].owner), fins = Object.keys(FINISHES).filter((k) => k), charms = Object.keys(TR.CHARMS).filter((k) => !TR.CHARMS[k].owner);
+    const fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden && !OUTFITS[k].owner), fins = Object.keys(FINISHES).filter((k) => k && !FINISHES[k].season), charms = Object.keys(TR.CHARMS).filter((k) => !TR.CHARMS[k].owner);
     return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.4 ? botSkins() : {}, ko: Math.random() < 0.3 ? TR.pick(Object.keys(KOFX)) : '', charm: Math.random() < 0.3 ? TR.pick(charms) : '', vp: Math.random() < 0.3 ? TR.pick(Object.keys(TR.VPAINTS)) : '', title: TR.More.botTitle(), pet: TR.Plus.botPet() };
   }
 
@@ -821,7 +828,7 @@
     }
     const def = voted ? voted : mode.moon ? TR.MAPS.find((m) => m.id === 'moonbase') : mode.rule === 'ffa' || mode.rule === 'br' ? (o ? TR.pick(TR.BIGMAPS) : bigDef()) : mode.rule === 'hide' ? TR.HIDEMAPS.find((m) => m.id === S().hidemap) || TR.pick(TR.HIDEMAPS) : o ? o.def : (S().map === 'custom' && TR.Extra.mapDef()) || TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);   // ('custom': the map from the map maker)
     World.load(def); FX.clear();
-    World.grav = mode.moon ? MOON_G : 0; G.env = TR.Plus.skyFor(def); G.envDef = def; G.pings = []; G.fixed = !!mode.moon;
+    World.grav = mode.moon ? MOON_G : 0; G.env = TR.Plus.skyFor(def); G.envDef = def; G.pings = []; G.rules = TR.Fun.takeRules(); G.fixed = !!mode.moon || !!G.rules.snipe; TR.Fun.matchStart();
     G.chars = []; G.earned = 0;
     G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun' || G.rule === 'koth' || G.rule === 'br'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
     G.respawns = (G.ffa && G.rule !== 'br') || TR.Team.is(G.rule);   // modes where you come back after a knockout
@@ -842,7 +849,9 @@
     });
     G.nextId = id;
     if (G.rule === 'gun') for (const c of G.chars) { c.rung = 0; giveGun(c); }
-    if (mode.moon) for (const c of G.chars) moonGuns(c);
+    if (mode.moon || G.rules.snipe) for (const c of G.chars) moonGuns(c);
+    TR.Fun.applyRules();
+    if (TR.Fun.rulesText(G.rules)) setTimeout(() => { if (G.inMatch) notice('SPECIAL RULES', TR.Fun.rulesText(G.rules)); }, 1200);
     if (G.rule === 'koth') TR.More.hillSetup();
     TR.Modes.setup(); TR.Team.setup(); TR.Extra.matchStart();
     G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
@@ -862,7 +871,7 @@
     if (!quiet) { A.init(); A.play('ui'); }
     if (Net.state !== 'off') Net.leave();   // walking back into the lobby or the range leaves an online room
     World.load(def); FX.clear(); TR.Nades.clear(); TR.Plus.voteClose();
-    World.grav = 0; G.env = null; G.sky = null; G.pings = []; G.fixed = false;
+    World.grav = 0; G.env = null; G.sky = null; G.pings = []; G.fixed = false; G.rules = {}; G.drill = null; G.course = null; G.bounty = null; G.duel = null;
     G.rule = 'ko'; G.ffa = false; G.respawns = false; G.result = null; G.pows = []; endPodium(); TR.More.reset();
     const p = new TR.Char(0, playerName(), 0, true, myLoadout());
     G.player = p; G.chars = [p]; G.dnums = []; G.teamKills = [0, 0]; G.teamDmg = [0, 0];
@@ -920,6 +929,19 @@
     c.yaw += TR.angDiff(Math.atan2(-dx, -dz), c.yaw) * Math.min(1, 8 * dt); c.pitch = 0;
     function d0() { n.wait = 1.5 + Math.random() * 5; c.vx = c.vz = 0; }
   }
+  // the obstacle course: a timed run (it uses the range's rules: no rivals, your own weapons)
+  function enterCourse() {
+    enterRoom(TR.COURSE, 'range');
+    G.rangeStat = null; G.course = { run: false, fin: false, t: 0, cp: -1, falls: 0 }; G.player.yaw = -Math.PI / 2;
+    toast('OBSTACLE COURSE', 'Run, jump, dash and climb to the gold finish. Touch the red floor and you go back to the last green checkpoint.', 6);
+  }
+  // a lobby duel: you challenged one of the players standing around to a 1v1
+  function startDuel(c) {
+    S().mode = '1v1'; S().bigmap = 'random'; S().hidemap = 'random'; TR.save.store(); makeRoster();
+    G.roster.red = [c.name]; G.duelNext = { name: c.name };
+    A.play('tp'); startMatch(); G.flashT = 0.4;
+    notice('DUEL: YOU vs ' + String(c.name).toUpperCase(), 'First to win 5 rounds');
+  }
   function enterRange(tut) {
     tut = tut === true;
     enterRoom(TR.RANGE, 'range');
@@ -954,6 +976,9 @@
         A.play('tp'); startMatch(); G.flashT = 0.4;
         return;
       }
+      if (g.course) { enterCourse(); A.play('tp'); G.flashT = 0.4; return; }
+      if (g.restart) { TR.Fun.courseReset(G, p); A.play('tp'); G.flashT = 0.3; return; }
+      if (g.drill) { if (G.gateCd <= 0) { G.gateCd = 2.5; TR.Fun.drill(g.drill); } continue; }
       if (g.range || g.exit) { if (g.range) enterRange(); else enterHub(); A.play('tp'); G.flashT = 0.4; return; }
       if (G.gateCd <= 0) {
         const w = S().botWins;
@@ -1054,6 +1079,7 @@
     const ghost = !!G.player.ghost, me = ghost ? 0 : G.player.team, res = G.result, won = ghost || (res ? res.won : G.wins[me] > G.wins[1 - me]), before = S().botWins, online = Net.live;   // (ghost: you only watched)
     if (online) { Net.matchEnd(); voiceUi(); }
     if (!ghost) { TR.More.matchEnd(won); TR.Extra.matchEnd(won); }
+    if (!ghost) TR.Fun.matchEnd(won, modeName(G.mode)); else show('btnShare', false);   // (match history, and the share card after a win)
     const nb = ghost ? '' : TR.Plus.matchEnd(won);   // (new best scores, and the trophies this match earned)
     const rk = G.mode && G.mode.ranked && !online ? TR.Extra.rankedEnd(won) : '';
     G.inMatch = false; G.paused = false; G.phase = '';
@@ -1249,10 +1275,11 @@
       else if (G.matchOver && !G.podiumDone && G.phaseT <= 1.5) { G.podiumDone = true; if (startPodium()) G.phaseT = POD_TIME; }   // the winners take a bow first
       if (G.phaseT <= 0) { if (G.matchOver) { endPodium(); endMatch(); return; } if (!Net.live || Net.isHost) { G.round++; startRound(); } }
     }
-    TR.Plus.step(dt);
+    TR.Plus.step(dt); TR.Fun.step(dt);
     FX.update(dt); TR.Nades.update(dt); TR.Phys.update(dt); chatStep();
     // camera
     const cam = G.cam, d = p.wep ? p.wep.def : null;
+    cam.roll = 0;
     if (World.big) { R.shadowC = R.shadowC || [0, 0]; R.shadowC[0] = Math.round(cam.x / 16) * 16; R.shadowC[1] = Math.round(cam.z / 16) * 16; }
     if (G.replay) TR.Modes.replayCam(cam, dt);
     else if (G.podium) {
@@ -1268,7 +1295,7 @@
       cam.x = p.x + fx * dist; cam.y = p.y + 1.75; cam.z = p.z + fz * dist; cam.yaw = p.yaw + Math.PI; cam.pitch = -0.12;
       cam.fov += (TR.BASE_FOV - cam.fov) * Math.min(1, 14 * dt); G.adsK = 0;
     } else if (p.alive) {
-      cam.x = p.x; cam.y = p.y + 1.62 - (p.slideK || 0) * 0.62; cam.z = p.z; cam.yaw = p.yaw; cam.pitch = p.pitch;
+      cam.x = p.x + (p.lx || 0); cam.y = p.y + (1.62 - (p.slideK || 0) * 0.62) * (p.sz || 1) - Math.abs(p.lean || 0) * 0.07; cam.z = p.z + (p.lz || 0); cam.yaw = p.yaw; cam.pitch = p.pitch; cam.roll = (p.lean || 0) * 0.13;
       // ---- body feel: the weapon lags behind when you turn, your head bobs as you walk and dips when you land ----
       const F = G.feel, q = Math.min(1, 9 * dt), sp = Math.hypot(p.vx, p.vz), sliding = (p.slideK || 0) > 0.3;
       if (dt > 0) {
@@ -1281,7 +1308,7 @@
         F.bob += ((p.onGround && !sliding ? p.walkAmt : 0) - F.bob) * q;
         // footsteps: one soft tick each time a foot comes down
         const st = Math.floor(p.walkPhase / Math.PI);
-        if (st !== F.step) { F.step = st; if (p.onGround && !sliding && sp > 2.5) A.play('step', sp > 7.5 ? 1 : 0.7); }
+        if (st !== F.step) { F.step = st; if (p.onGround && !sliding && !p.leanOn && sp > 2.5) A.play('step', sp > 7.5 ? 1 : 0.45); }
       }
       F.yaw = p.yaw; F.pitch = p.pitch; F.ground = p.onGround; F.vy = p.vy;
       cam.y += Math.abs(Math.cos(p.walkPhase)) * 0.034 * F.bob * (1 - G.adsK * 0.7) - F.dip * 0.24;
@@ -1375,6 +1402,7 @@
     galaxy: { name: 'Galaxy', col: [0.4, 0.2, 0.8], price: 9000, pat: (a, t) => { const h = spot(a[0], a[1], a[2]); return h > 0.86 ? mix3(STARS, 0.5 + 0.5 * Math.sin(t * 3 + h * 40)) : h > 0.4 ? GAL1 : GAL2; }, css: 'radial-gradient(circle at 30% 40%,#fff 0 2px,transparent 3px),radial-gradient(circle at 70% 60%,#9fe8ff 0 2px,transparent 3px),linear-gradient(90deg,#2a1466,#6a2bc8,#1b2a80)' },
     flame: { name: 'Flame', col: [1, 0.4, 0.1], price: 10000, pat: (a, t) => mix3(FIRE, 0.5 + 0.5 * Math.sin(t * 5 + a[2] * 9 + a[1] * 14)), css: 'linear-gradient(90deg,#d81e1e,#ff7a18,#ffd83a,#ff7a18,#d81e1e)' }
   };
+  TR.Fun.seasonWraps(FINISHES);   // (two more for every season of the battle pass; you win them, you cannot buy them)
   const CAMO = [[0.36, 0.45, 0.24], [0.2, 0.27, 0.15], [0.55, 0.48, 0.32], [0.15, 0.18, 0.11]], CANDY = [0.94, 0.16, 0.2], TIGER = [1, 0.55, 0.1], GAL1 = [0.42, 0.18, 0.8], GAL2 = [0.14, 0.14, 0.5];
   const SUNSET = [[0.42, 0.2, 0.85], [1, 0.3, 0.55], [1, 0.6, 0.18], [1, 0.9, 0.3]], STARS = [[0.42, 0.18, 0.8], [0.6, 0.9, 1], [1, 1, 1]], FIRE = [[0.85, 0.1, 0.1], [1, 0.48, 0.1], [1, 0.88, 0.25]];
   // a number from 0 to 1 that is always the same for one block, and stripes that run across the weapon
@@ -1409,7 +1437,7 @@
     zombie: { name: 'Zombie', hat: 'none', skin: [0.52, 0.72, 0.42], hidden: true }
   };
   const lookPrice = (kind, id) => ((kind === 'skin' ? FINISHES[id] : OUTFITS[id]) || {}).price || 0;
-  const ownsLook = (kind, id) => !lookPrice(kind, id) || !!(S().owned && S().owned[(kind === 'skin' ? 'f_' : 'o_') + id]);
+  const ownsLook = (kind, id) => (!lookPrice(kind, id) && !(kind === 'skin' && FINISHES[id] && FINISHES[id].season)) || !!(S().owned && S().owned[(kind === 'skin' ? 'f_' : 'o_') + id]);
   const fcol = [0, 0, 0];
   // the colour of one block of a weapon once the skin is on it: the skin's colour, as light or dark as the block was
   function finish3(id, c, a) {
@@ -1487,7 +1515,8 @@
     if (mk) { legL = sw * 0.6 + 0.3 * still; legR = -sw * 0.6 - 0.26 * still; }   // front foot forward, back foot back
     const by = c.y + hop - drop;
     // ---- the body: legs, hips and chest ----
-    M.trs(base, c.x, by, c.z, 0, c.yaw + turn + bt, 1, 1, 1);
+    const sz = c.sz || 1;
+    M.trs(base, c.x, by, c.z, 0, c.yaw + turn + bt, sz, sz, sz);
     const hp = em ? 0 : c.pitch * 0.5;
     part(-0.15, 0.8, 0, legL, 0, -0.4, 0, 0.24, 0.8, 0.26, lg[0], lg[1], lg[2], e);
     part(0.15, 0.8, 0, legR, 0, -0.4, 0, 0.24, 0.8, 0.26, lg[0], lg[1], lg[2], e);
@@ -1509,7 +1538,7 @@
       for (let i = -1; i <= 1; i++) part(0, 1.44, 0.33, cr, i * 0.1, -0.34 + (i ? 0 : 0.03), 0.024, 0.06, i ? 0.1 : 0.16, 0.01, GOLDC[0], GOLDC[1], GOLDC[2], 0.7);
     }
     // ---- everything that follows the aim: head, arms and the gun ----
-    if (mk) M.trs(base, c.x, by, c.z, 0, c.yaw + turn, 1, 1, 1);
+    if (mk) M.trs(base, c.x, by, c.z, 0, c.yaw + turn, sz, sz, sz);
     const hx0 = mk ? 0.05 : 0, hz0 = mk ? -0.05 : 0, hd = hp - (mk ? 0.07 : 0);   // a marksman leans the head onto the stock
     part(hx0, 1.46, hz0, hd, 0, 0.21, 0, 0.4, 0.4, 0.4, sk[0], sk[1], sk[2], e);
     if (fit.hat) hat(fit.hat, hx0, hz0, hd, tc, e);
@@ -1695,7 +1724,7 @@
       else if (!(c === G.player && G.inMatch && !c.emote && !G.replay)) drawChar(c);
     }
     TR.Veh.draw(); if (G.inMatch) { TR.More.draw(); TR.Team.draw(); }
-    TR.Plus.draw();
+    TR.Plus.draw(); TR.Fun.draw();
     TR.Phys.draw(); FX.draw();
     if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium && !G.replay && !G.player.prop && !G.player.ride) drawViewmodel(); }
     R.render(G.cam, TR.Plus.env(envNow(), G.paused ? 0 : G.dt || 0));
@@ -1712,7 +1741,9 @@
     el.innerHTML = h;
   }
   function rangeHud() {
-    const s = G.rangeStat;
+    const s = G.rangeStat, ft = TR.Fun.rangeText();
+    setText($('rangeTitle'), ft ? ft.title : 'SHOOTING RANGE');
+    if (ft) { setText($('rangeTxt'), ft.text); return; }
     if (!s) return;
     while (s.hits.length && G.time - s.hits[0].t > 3) s.hits.shift();
     let sum = 0;
@@ -1721,7 +1752,7 @@
   }
   function hud(dt) {
     const p = G.player, w = p.wep;
-    TR.Veh.hud(); powHud(p); TR.More.hud();
+    TR.Veh.hud(); powHud(p); TR.More.hud(); TR.Fun.hud();
     const hub = G.phase === 'hub' || G.phase === 'range';
     if (hub) { hudBody(dt, p, w); if (G.phase === 'range') rangeHud(); return; }
     $('top').classList.toggle('alt', G.rule !== 'ko');
@@ -1763,7 +1794,7 @@
     G.hurtT = Math.max(0, G.hurtT - dt); G.hitT = Math.max(0, G.hitT - dt); G.flashT = Math.max(0, G.flashT - dt);
     $('hurt').style.opacity = Math.min(1, G.hurtT * 2 + (hpK < 0.3 && p.alive ? 0.35 : 0));
     $('dmgdir').style.opacity = Math.min(1, G.hurtT * 2.5); $('dmgdir').style.transform = 'rotate(' + (-G.hurtYaw).toFixed(3) + 'rad)';
-    const hm = $('hitm'); hm.style.opacity = Math.min(1, G.hitT * 8); hm.className = G.hitHead ? 'head' : '';
+    const hm = $('hitm'); hm.style.opacity = Math.min(1, G.hitT * 8); hm.className = G.koT > G.time ? 'ko' : G.hitHead ? 'head' : ''; if (G.koT > G.time) hm.style.opacity = 1;
     $('flash').style.opacity = G.flashT * 2;
     if (G.toastT > 0) { G.toastT -= dt; if (G.toastT <= 0) $('toast').style.opacity = 0; }
     const cd = G.phase === 'countdown' && G.phaseT <= 3 && G.phaseT > 0;
@@ -1821,7 +1852,7 @@
       if (!pr.ok) { el.style.display = 'none'; return; }
       const locked = g.pvp && !pvpOpen();
       el.style.display = ''; el.style.color = 'rgb(' + g.col.map((v) => (v * 255) | 0).join(',') + ')';
-      setText(el.firstChild, g.loadout ? 'LOADOUT' : g.range ? 'RANGE' : g.exit ? 'LOBBY' : g.pvp ? (locked ? 'PVP (locked)' : 'PLAY ONLINE') : g.label || g.mode);
+      setText(el.firstChild, g.loadout ? 'LOADOUT' : g.range ? 'RANGE' : g.exit ? 'LOBBY' : g.pvp ? (locked ? 'PVP (locked)' : 'PLAY ONLINE') : g.drill ? TR.Fun.drillLabel(g.drill) : g.label || g.mode);
       setText(el.lastChild, g.pvp ? (locked ? S().botWins + ' / ' + PVP_WINS + ' bot wins' : 'Rooms with friends') : g.tip);
       // far labels are smaller and lose their second line, so a room full of gates stays readable
       const gd = Math.hypot(g.x - G.player.x, g.z - G.player.z), gk = TR.clamp(7.5 / gd, 0.5, 1);
@@ -1843,7 +1874,7 @@
       el.style.transform = 'translate(' + pr.x.toFixed(0) + 'px,' + pr.y.toFixed(0) + 'px) translate(-50%,-100%) scale(' + TR.clamp(14 / zd, 0.6, 1).toFixed(2) + ')';
     });
     for (let i = zl.length; i < zoneTags.length; i++) zoneTags[i].style.display = 'none';
-    TR.Plus.tags();
+    TR.Plus.tags(); TR.Fun.tags();
   }
 
   function minimap() {
@@ -1855,13 +1886,13 @@
     // vehicles: a white square is free, a coloured one has somebody in it (aircraft are diamonds)
     for (const v of TR.Veh.list) {
       if (!v.alive) continue;
-      g.fillStyle = !v.driver ? 'rgba(255,255,255,.85)' : v.driver === G.player ? '#ffd23f' : '#ff7a70';
+      g.fillStyle = !v.driver ? 'rgba(255,255,255,.85)' : v.driver === G.player ? '#ffd23f' : TR.Fun.foeCss;
       if (v.T.air) { g.save(); g.translate(X(v.x), Z(v.z)); g.rotate(0.785); g.fillRect(-2.5, -2.5, 5, 5); g.restore(); } else g.fillRect(X(v.x) - 2, Z(v.z) - 2, 4, 4);
     }
     for (const c of G.chars) {
       if (!c.alive || c === G.player || c.veh || c.ride) continue;
       if (TR.foe(G.player, c) && c.fireT < -1.5 && !c.zombie && !c.boss && !(G.player.radarT > G.time && !c.prop)) continue; // enemies only show up briefly after shooting (zombies always show)
-      g.fillStyle = c.zombie ? '#7ddc6a' : c.team === 0 ? '#8fbcff' : '#ff7a70';
+      g.fillStyle = c.zombie ? '#7ddc6a' : c.team === 0 ? '#8fbcff' : TR.Fun.foeCss;
       g.beginPath(); g.arc(X(c.x), Z(c.z), 3, 0, 6.3); g.fill();
     }
     TR.More.mini(g, X, Z); TR.Plus.mini(g, X, Z);
@@ -2121,8 +2152,9 @@
   function loTab(t) { const k = !t ? 'A' : t === 'k' ? 'C' : t === 'x' ? 'D' : 'B', btn = { A: 'loTabW', C: 'loTabK', B: 'loTabS', D: 'loTabX' }; for (const x in btn) { show('loTab' + x, x === k); $(btn[x]).classList.toggle('on', x === k); } }
   function loMsg(text, warn) { const el = $('loTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); }
   // The loadout picker and shop. It opens over the game when a match starts, with the L key, or from the pause screen.
+  function lookBtns() { $('setCb').textContent = 'COLOUR-BLIND: ' + (S().cb ? 'ON' : 'OFF'); $('setBig').textContent = 'BIG TEXT: ' + (S().big ? 'ON' : 'OFF'); }
   function renderLoadout(keepMsg) {
-    myLoadout();
+    myLoadout(); $('loPre').innerHTML = TR.Fun.presetsHtml();
     const pb = $('loPrimary'), ob = $('loOther');
     pb.innerHTML = ''; ob.innerHTML = '';
     const mb = $('loMelee'); mb.innerHTML = '';
@@ -2144,7 +2176,7 @@
     for (const id in TR.Plus.PETS) petTile(pt, id);
     const cb = $('loCharm'); cb.innerHTML = '';
     for (const id in TR.CHARMS) if (!TR.CHARMS[id].owner || isOwner()) charmTile(cb, id);
-    for (const id in FINISHES) lookTile(sb, 'skin', id);
+    for (const id in FINISHES) if (!FINISHES[id].season || ownsLook('skin', id)) lookTile(sb, 'skin', id);
     const vb = $('loVp'); vb.innerHTML = '';
     for (const id in TR.VPAINTS) vpTile(vb, id);
     for (const id in OUTFITS) if (!OUTFITS[id].hidden && (!OUTFITS[id].owner || isOwner())) lookTile(fb, 'fit', id);
@@ -2470,6 +2502,8 @@
     options('optDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
     options('optSky', TR.Plus.SKIES.map((q) => ({ id: q[0], name: q[1] })).concat({ id: 'random', name: 'Surprise' }), 'sky', null, 'mini');
     options('optWx', TR.Plus.WXS.map((q) => ({ id: q[0], name: q[1] })).concat({ id: 'random', name: 'Surprise' }), 'wx', null, 'mini');
+    if (!S().rules || typeof S().rules !== 'object') S().rules = {};
+    TR.Fun.ruleBtns($('optRules'), S().rules, true, () => TR.save.store());
     myLoadout();
     myLoadout();
     $('shopInfo').textContent = 'Money: ' + cash(S().money || 0);
@@ -2614,6 +2648,8 @@
     $('roomB').previousElementSibling.textContent = big ? 'PLAYERS' : 'BLUE TEAM'; $('roomR').parentNode.style.display = big ? 'none' : '';
     roomOpts('roomBots', [{ id: true, name: 'Fill with bots', tip: 'Bots take the empty places' }, { id: false, name: 'No bots', tip: 'Players only' }], 'bots');
     roomOpts('roomDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
+    if (host && (!r.rules || typeof r.rules !== 'object')) r.rules = {};
+    TR.Fun.ruleBtns($('roomRules'), r.rules || {}, host, () => Net.changed());
     const players = Array.isArray(r.players) ? r.players : [], watchers = players.filter((p) => p.spec), iWatch = Net.isSpec();
     roomRoster();
     show('roomSpec', watchers.length > 0); setText($('roomSpec'), 'Watching: ' + watchers.map((p) => p.name + (p.pid === Net.pid ? ' (you)' : '')).join(', '));
@@ -2646,7 +2682,7 @@
     }
     if (!ffa && (!chars.some((c) => c.team === 0) || !chars.some((c) => c.team === 1))) { A.play('empty'); roomLine('', 'Each team needs at least one player. Pick "Fill with bots", or ask a friend to switch team.'); return; }
     chars.forEach((c, i) => { c.id = i; if (mode.id === '1v7' && c.team === 0) { c.hp = SOLO_HP; c.dm = 1.25; } });
-    Net.begin({ map: def.id, mode: mode.id, diff, chars });
+    Net.begin({ map: def.id, mode: mode.id, diff, chars, rules: TR.Fun.cleanRules(r.rules) });
   }
   // An online match begins: the same list of players and bots is built on every computer in the room.
   function netMatch(cfg) {
@@ -2657,7 +2693,7 @@
     const diff = TR.DIFFS[cfg.diff] || TR.DIFFS.l3, lane = [0, 0];
     G.mode = mode; G.quick = false; TR.Plus.voteClose();
     World.load(def); FX.clear();
-    World.grav = 0; G.env = null; G.sky = null; G.pings = []; G.fixed = false;
+    World.grav = 0; G.env = null; G.sky = null; G.pings = []; G.rules = TR.Fun.cleanRules(cfg.rules); G.rulesNext = null; G.fixed = !!G.rules.snipe; TR.Fun.matchStart();
     G.chars = []; G.earned = 0;
     list.forEach((e, i) => {
       e = e || {};
@@ -2671,6 +2707,8 @@
       else c.puppet = true;
       G.chars.push(c);
     });
+    if (G.rules.snipe) for (const c of G.chars) moonGuns(c);
+    TR.Fun.applyRules();
     if (spec) {
       // you only watch: you are nobody in the match (not in the list of fighters), and your view follows the players
       const g = new TR.Char(list.length, 'Spectator', 2, true, cleanLoadout({ guns: [0, 0, 0, 0] }));
@@ -2801,11 +2839,12 @@
     const w = window.innerWidth, h = window.innerHeight, st = document.documentElement.style, set = (k, v) => st.setProperty(k, v.toFixed(3));
     const s = TR.clamp(Math.min(w / 1280, h / 720), 0.4, 1.5);
     set('--pm', TR.clamp(Math.min(w / 1030, h / 610), 0.3, 1.5));   // the map maker
-    if (!I.touch) { set('--s', s); set('--p', s); set('--pw', s); set('--pl', s); set('--pr', TR.clamp(Math.min(w / 1280, h / 830), 0.4, 1.5)); return; }   // --pr: the online room, a taller panel
+    const bt = TR.Fun.textScale();   // (the BIG TEXT setting)
+    if (!I.touch) { set('--s', s * bt); set('--p', s); set('--pw', s); set('--pl', s); set('--pr', TR.clamp(Math.min(w / 1280, h / 830), 0.4, 1.5)); return; }   // --pr: the online room, a taller panel
     // on a phone everything is drawn bigger, and the big menus fit the width and scroll up and down
     tScale = TR.clamp(Math.min(w, h) / 390, 0.8, 1.7);
     set('--t', tScale);
-    set('--s', TR.clamp(Math.min(w / 1000, h / 470), 0.5, 1.4));
+    set('--s', TR.clamp(Math.min(w / 1000, h / 470), 0.5, 1.4) * bt);
     set('--p', TR.clamp(Math.min(w / 700, h / 400), 0.45, 1.4));
     set('--pw', TR.clamp(w / 1240, 0.3, 1.3)); set('--pl', TR.clamp(w / 800, 0.3, 1.3)); set('--pr', TR.clamp(w / 1240, 0.3, 1.3));
     if (h > w && G.inMatch && !G.paused && G.phase !== 'hub') setPaused(true);   // phone turned upright in the middle of a match
@@ -2831,7 +2870,7 @@
   const K = (a) => keyName(keyOf(a));
   const moveKeys = () => { const l = ['fwd', 'left', 'back', 'right'].map(K); return l.every((x) => x.length === 1) ? l.join('') : l.join(' '); };
   function keyHelp() {
-    return [moveKeys() + ' move', 'Mouse look', K('aim') + ' aim or blade move', 'Click shoot', K('reload') + ' reload', '1-4 swap weapon', K('jump') + ' jump', K('slide') + ' slide', 'V dash', 'X hook', 'Z ping',
+    return [moveKeys() + ' move', 'Mouse look', K('aim') + ' aim or blade move', 'Click shoot', K('reload') + ' reload', '1-4 swap weapon', K('jump') + ' jump', K('slide') + ' slide', 'V dash', 'X hook', 'Z ping', 'Q + A / D peek',
       K('sprint') + ' sprint', K('use') + ' vehicle', K('emote') + ' emote', K('weapons') + ' weapons', K('chat') + ' chat', K('pause') + ' pause'].join(' \u00b7 ');
   }
   // Turn the chosen keys into the table the keyboard reader uses, and show them in the hints.
@@ -2862,7 +2901,7 @@
     $('setSens').value = S().sens; $('setSensN').textContent = (+S().sens).toFixed(2) + 'x';
     $('setSensLbl').textContent = I.touch ? 'Look speed' : 'Mouse speed';
     show('setKeysBox', !I.touch);
-    TR.Plus.renderCross();
+    TR.Plus.renderCross(); lookBtns();
     show('setTut', G.inMatch && (G.phase === 'hub' || G.phase === 'range') && !Net.live);
     const box = $('setKeys'); box.innerHTML = '';
     for (const b of BINDS) {
@@ -3064,6 +3103,7 @@
         else if (avg > 0.0235) { if (!R.low) R.low = true; else if (R.shadows) R.shadows = false; perf.skip = 1; }
       }
     }
+    TR.Fun.pad(dt);   // a controller, if one is plugged in
     freeAim(dt);
     bgLast = performance.now();
     // An online match cannot stop for one player: with a menu open the game keeps going and only your controls rest.
@@ -3125,7 +3165,7 @@
     window.addEventListener('pointerdown', wake); window.addEventListener('keydown', wake);
     $('btnSetup').onclick = () => { A.init(); A.play('ui'); openLobby(); };
     $('btnBack').onclick = enterHub;
-    $('btnBots').onclick = startMatch;
+    $('btnBots').onclick = () => { G.rulesNext = S().rules; startMatch(); };
     $('btnHub').onclick = enterHub;
     $('btnPvp').onclick = () => {
       A.init(); A.play('ui');
@@ -3151,7 +3191,7 @@
     $('sens').oninput = (e) => { S().sens = parseFloat(e.target.value) || 1; TR.save.store(); };
     $('btnAgain').onclick = () => {
       const vd = Net.on ? null : TR.Plus.votePick(); TR.Plus.voteClose();
-      if (Net.on) openRoom(); else if (vd && G.quick) { G.voteDef = vd; startMatch({ mode: G.mode, def: vd }); } else if (G.quick) quickMatch(); else { G.voteDef = vd; makeRoster(); startMatch(); }
+      if (Net.on) openRoom(); else if (vd && G.quick) { G.voteDef = vd; startMatch({ mode: G.mode, def: vd }); } else if (G.quick) quickMatch(); else { G.voteDef = vd; G.rulesNext = G.rules; makeRoster(); startMatch(); }
     };
     $('btnLobby').onclick = enterHub;
     $('gl').addEventListener('click', () => { if (G.inMatch && !G.paused && !I.locked) lock(); });
@@ -3195,7 +3235,20 @@
     A.setMusic(S().music >= 0 ? S().music : 0.5);
     hubBtn('tutNo', () => { S().tut = 1; TR.save.store(); show('tutCard', false); });
     A.vol = S().vol >= 0 ? S().vol : 1; Net.voice.setVol(S().voiceVol >= 0 ? S().voiceVol : 1);
-    applyKeys(); applyGfx(); TR.Plus.applyCross();
+    applyKeys(); applyGfx(); TR.Plus.applyCross(); TR.Fun.applyLook(); fit();
+    $('menuTip').textContent = 'Tip: ' + TR.Fun.tip();
+    $('setCb').onclick = () => { S().cb = !S().cb; TR.save.store(); A.init(); A.play('ui'); TR.Fun.applyLook(); lookBtns(); };
+    $('setBig').onclick = () => { S().big = !S().big; TR.save.store(); A.init(); A.play('ui'); TR.Fun.applyLook(); fit(); lookBtns(); };
+    $('btnShare').onclick = () => { A.init(); A.play('ui'); TR.Fun.share(); };
+    $('shareSave').onclick = () => TR.Fun.shareSave(); $('shareLink').onclick = () => TR.Fun.shareLink(); $('shareClose').onclick = () => show('share', false);
+    $('loPre').onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      A.init();
+      if (b.dataset.save !== undefined) { TR.Fun.presetSave(+b.dataset.save); loMsg('Saved as loadout ' + (+b.dataset.save + 1) + '.'); }
+      else if (G.fixed && G.inMatch) { A.play('empty'); loMsg('This match gives everyone the same weapons.', true); return; }
+      else if (TR.Fun.presetUse(+b.dataset.pre)) loMsg('Loadout ' + (+b.dataset.pre + 1) + ' is on.');
+      renderLoadout(true);
+    };
     initChat(); initOnline();
     enterHub(true); // you spawn in the lobby straight away
     // an invite link (?room=CODE) opens the online screen with the code already typed in

@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const TR = window.TR, M = Math;
-  const VERSION = 3;                               // players on different versions cannot share a room
+  const VERSION = 4;                               // players on different versions cannot share a room
   const SIG = 'wss://0.peerjs.com/peerjs?key=peerjs&version=1.5.4', PRE = 'trv1-';
   // how two browsers find a path to each other (the same public helpers the PeerJS library uses)
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };

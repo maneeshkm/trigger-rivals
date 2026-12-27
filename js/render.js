@@ -361,6 +361,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.viewport(0, 0, canvas.width, canvas.height);
     M.perspective(proj, cam.fov, aspect, R.near, R.far);
     M.view(view, cam.x, cam.y, cam.z, cam.yaw, cam.pitch);
+    if (cam.roll) { const rc = Math.cos(cam.roll), rs = Math.sin(cam.roll); for (let j = 0; j < 16; j += 4) { const a = view[j], b = view[j + 1]; view[j] = rc * a + rs * b; view[j + 1] = rc * b - rs * a; } }   // (the tilt when you peek)
     M.mul(vp, proj, view);
     M.perspective(vmProj, 1.05, aspect, 0.02, 10);
 

@@ -887,9 +887,9 @@
       let best = null, bd = d.range;
       for (const e of TR.G.chars) {
         if (!e.alive || !TR.foe(c, e)) continue;
-        const dx = e.x - c.x, dy = e.y + 1.1 - (c.y + 1.62), dz = e.z - c.z, dist = Math.hypot(dx, dy, dz);
+        const dx = e.x - c.x, dy = e.y + 1.1 * (e.sz || 1) - (c.y + 1.62 * (c.sz || 1)), dz = e.z - c.z, dist = Math.hypot(dx, dy, dz);
         if (dist >= bd || (dx * fx + dy * fy + dz * fz) / (dist || 1) < 0.72) continue;
-        if (!World.clear(c.x, c.y + 1.62, c.z, e.x, e.y + 1.1, e.z)) continue;
+        if (!World.clear(c.x, c.y + 1.62 * (c.sz || 1), c.z, e.x, e.y + 1.1 * (e.sz || 1), e.z)) continue;
         best = e; bd = dist;
       }
       if (c === TR.G.player) A.play(d.snd);
@@ -988,7 +988,7 @@
       const cp = Math.cos(pitch), fx = -Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(yaw) * cp;
       const rx = Math.cos(yaw), rz = -Math.sin(yaw);
       const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
-      const ox = c.x, oy = c.y + 1.62, oz = c.z;
+      const ox = c.x + (c.lx || 0), oy = c.y + 1.62 * (c.sz || 1), oz = c.z + (c.lz || 0);   // (peeking moves your eyes out to the side)
       const md = c === G.player ? 2.2 : 0.7; // your own tracer starts further out so it does not fill the screen
       const mx = ox + rx * 0.2 - ux * 0.16 + fx * md, my = oy - uy * 0.16 + fy * md, mz = oz + rz * 0.2 - uz * 0.16 + fz * md;
       const tc = TR.TEAM_COL[c.team], col = d.tracer || [0.6 + tc[0] * 0.4, 0.6 + tc[1] * 0.4, 0.5 + tc[2] * 0.4];
@@ -1002,7 +1002,8 @@
           if (!e.alive || e.veh || !TR.foe(c, e)) continue;
           const bw = e.bw || 0.36, bh = e.bh || 1.42, hw = e.hw || 0.25, hh = e.hh || 1.9;   // (the boss is bigger, a hider's crate is smaller)
           const tb = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - bw, e.y, e.z - bw, e.x + bw, e.y + bh, e.z + bw);
-          const th = TR.rayBox(ox, oy, oz, dx, dy, dz, e.x - hw, e.y + bh, e.z - hw, e.x + hw, e.y + hh, e.z + hw);
+          const hx2 = e.x + (e.lx || 0), hz2 = e.z + (e.lz || 0);   // (a head that peeks out can be hit)
+          const th = TR.rayBox(ox, oy, oz, dx, dy, dz, hx2 - hw, e.y + bh, hz2 - hw, hx2 + hw, e.y + hh, hz2 + hw);
           if (through) { if (Math.min(tb, th) < wallT) through.push([e, th < tb, Math.min(tb, th)]); continue; }
           if (tb < t) { t = tb; victim = e; head = false; }
           if (th < t) { t = th; victim = e; head = true; }
@@ -1058,6 +1059,7 @@
       if (!v.alive || v.protectT > 0 || v.veh || (G.phase !== 'live' && G.phase !== 'range')) return;   // (inside a vehicle, the vehicle takes the hits)
       if (G.rule === 'infect' && att && att.infected && att !== v && !v.infected) amt = 99999;   // Infection: one touch tags a survivor
       if (G.adm) { if (v === G.player && G.adm('god')) return; if (att === G.player && v !== att && G.adm('onehit')) amt = 99999; }   // (the owner's admin powers, bot games only)
+      if (G.rules && G.rules.onehit && att && att !== v && !v.dummy) amt = 99999;   // special rule: one-hit knockouts
       if (TR.Net.live && !TR.Net.dmg(v, amt, att, head, wid, how)) return;   // online: every hit counts once, on one computer
       amt *= att.dmgMul * (att.dmg2T > G.time ? 2 : 1) * (v.shieldT > G.time ? 0.4 : 1);   // (power-ups: double damage, shield)
       v.hp -= amt; v.lastHitT = G.time; v.lastAttacker = att;
@@ -1684,6 +1686,7 @@
       }
       // keys, plus the move stick on a touch screen (the stick can also walk slowly)
       let mx = (I.keys.KeyD || I.keys.ArrowRight ? 1 : 0) - (I.keys.KeyA || I.keys.ArrowLeft ? 1 : 0) + I.ax;
+      if (c.leanOn) mx = 0;   // peeking: A and D lean, they do not walk
       let mz = (I.keys.KeyW || I.keys.ArrowUp ? 1 : 0) - (I.keys.KeyS || I.keys.ArrowDown ? 1 : 0) + I.az;
       const len = Math.hypot(mx, mz);
       if (len > 1) { mx /= len; mz /= len; }
@@ -1849,8 +1852,9 @@
           if (dist > b.diff.see) continue;
           const facing = Math.abs(TR.angDiff(Math.atan2(-dx, -dz), c.yaw));
           if (facing > 1.75 && dist > 5 && !(b.alertT > 0 && b.alert === e)) continue;
-          if (!World.clear(c.x, c.y + 1.62, c.z, e.x, e.y + 1.15, e.z)) continue;
-          if (TR.Nades.smoked(c.x, c.y + 1.62, c.z, e.x, e.y + 1.15, e.z)) continue;
+          const ex2 = e.x + (e.lx || 0), ez2 = e.z + (e.lz || 0), ey2 = e.y + 1.15 * (e.sz || 1), cy2 = c.y + 1.62 * (c.sz || 1);
+          if (!World.clear(c.x, cy2, c.z, ex2, ey2, ez2)) continue;
+          if (TR.Nades.smoked(c.x, cy2, c.z, ex2, ey2, ez2)) continue;
           if (e.prop && !TR.Modes.spotted(c, e, dist)) continue;   // hide and seek: a crate that keeps still fools a seeker
           const score = dist * (b.target === e ? 0.8 : 1);
           if (score < bestScore) { bestScore = score; best = e; }
@@ -1934,10 +1938,10 @@
       // --- aim and shoot ---
       let wantYaw = c.yaw, wantPitch = 0;
       if (t) {
-        const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz);
+        const dx = t.x + (t.lx || 0) - c.x, dz = t.z + (t.lz || 0) - c.z, dist = Math.hypot(dx, dz);
         b.targetDist = dist;
         wantYaw = Math.atan2(-dx, -dz);
-        wantPitch = Math.atan2(t.y + 1.2 - (c.y + 1.62), dist);
+        wantPitch = Math.atan2(t.y + (t.lx || t.lz ? 1.6 : 1.2) * (t.sz || 1) - (c.y + 1.62 * (c.sz || 1)), dist);
       } else if (b.alertT > 0 && b.alert && b.alert.alive) {
         wantYaw = Math.atan2(-(b.alert.x - c.x), -(b.alert.z - c.z));
       } else if (Math.hypot(c.vx, c.vz) > 0.8) wantYaw = Math.atan2(-c.vx, -c.vz);

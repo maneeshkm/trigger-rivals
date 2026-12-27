@@ -1215,7 +1215,8 @@
       { mode: 'moon', label: 'MOON SNIPERS', tip: 'Low gravity, snipers only', x: -7.5, z: 2.9, col: [0.75, 0.8, 1.0] },
       { pvp: true, tip: 'Player vs player', x: 10.5, z: 0.5, col: [0.95, 0.7, 0.05] },
       { loadout: true, tip: 'Pick your weapons', x: -8.5, z: -6.5, col: [0.25, 0.25, 0.35] },
-      { range: true, tip: 'Target practice', x: -8.5, z: 6.5, col: [0.9, 0.15, 0.2] }
+      { range: true, tip: 'Target practice', x: -8.5, z: 6.5, col: [0.9, 0.15, 0.2] },
+      { course: true, label: 'OBSTACLE COURSE', tip: 'Beat the clock', x: -4, z: 3.5, col: [1.0, 0.55, 0.15] }
     ],
     build(b) {
       b.sym(-6, -7, 1.4, 1.4, 5, WHITE, { flat: true }); b.sym(-6, 7, 1.4, 1.4, 5, WHITE, { flat: true });
@@ -1242,7 +1243,10 @@
     pal: SKY_PAL, env: SKY_ENV,
     gates: [
       { exit: true, tip: 'Back to the lobby', x: -20, z: -6.5, col: [0.95, 0.7, 0.05] },
-      { loadout: true, tip: 'Change weapons', x: -20, z: 6.5, col: [0.25, 0.25, 0.35] }
+      { loadout: true, tip: 'Change weapons', x: -20, z: 6.5, col: [0.25, 0.25, 0.35] },
+      { drill: 'six', tip: 'Knock out 6 targets, fast', x: -20.3, z: -3, col: [0.3, 0.9, 0.5] },
+      { drill: 'heads', tip: 'Land 8 headshots, fast', x: -20.3, z: 0, col: [1.0, 0.82, 0.25] },
+      { drill: 'rush', tip: 'Most damage in 20 seconds', x: -20.3, z: 3, col: [1.0, 0.45, 0.3] }
     ],
     dummies: [
       { name: 'Close', x: -15, z: -3.5 }, { name: '5 m', x: -9, z: -6 }, { name: '10 m', x: -4, z: -2.5 },
@@ -1259,6 +1263,42 @@
       b.box(-13.2, -7.6, 2.6, 2.6, 3.0, BLACK, { flat: true });
       present(b, 0, -6, 2, 1.2, RED, GREEN);
       present(b, 9, 6.5, 2.2, 1.5, GREEN, RED);
+    }
+  };
+
+  // The obstacle course: a timed parkour run. Touch the floor between the start line and the finish and you go back to the last checkpoint.
+  const COURSE_PLATS = [
+    // x, z, size x, size z, height, checkpoint?
+    [-30, 0, 3, 3, 1.0], [-25.2, 0, 2.6, 2.6, 1.0], [-20.4, 1.6, 2.6, 2.6, 1.3], [-15.6, -1.2, 2.6, 2.6, 1.6, 1], [-11.5, 0, 2.4, 3, 2.3],
+    [-4.2, 0, 3, 3, 1.7, 1], [-0.9, 0, 2.4, 3, 3.1], [5.1, 0, 9.8, 0.8, 3.1], [11.5, 0, 3, 3, 3.1, 1], [15.5, -1.2, 1.5, 1.5, 3.1],
+    [19.5, 0, 3, 3, 3.1, 1], [24, 1.5, 2.6, 2.6, 2.2], [28.3, -1, 2.6, 2.6, 1.3]
+  ];
+  TR.COURSE = {
+    id: 'course', name: 'Obstacle course', hx: 40, hz: 8, seed: 11, bases: null, pads: [], course: true,
+    spawns: [[{ x: -36.5, z: 0 }], [{ x: 36.5, z: 0 }]],
+    pal: SKY_PAL, env: SKY_ENV,
+    startX: -31.7, endX: 32, medals: [35, 22, 15],
+    cps: COURSE_PLATS.filter((q) => q[5]).map((q) => ({ x: q[0], z: q[1], y: q[4], r: Math.min(q[2], q[3]) / 2 + 0.1 })),
+    gates: [
+      { exit: true, tip: 'Back to the lobby', x: -37.5, z: -5.5, col: [0.95, 0.7, 0.05] },
+      { loadout: true, tip: 'Change weapons', x: -37.5, z: 5.5, col: [0.25, 0.25, 0.35] },
+      { restart: true, label: 'RUN AGAIN', tip: 'Back to the start line', x: 36.5, z: 4, col: [0.2, 0.9, 0.45] },
+      { exit: true, tip: 'Back to the lobby', x: 36.5, z: -4, col: [0.95, 0.7, 0.05] }
+    ],
+    build(b) {
+      const lava = [0.95, 0.32, 0.12], cpc = [0.25, 0.95, 0.5];
+      b.box(0.1, 0, 63.6, 16, 0.03, lava, { e: 0.35, solid: false, flat: true });                  // the floor you must not touch
+      b.box(-31.85, 0, 0.3, 16, 0.05, GOLD, { e: 0.6, solid: false, flat: true });                // start line, right at the first block
+      b.box(35.5, 0, 7, 16, 0.05, GOLD, { e: 0.5, solid: false, flat: true });                    // the finish
+      b.box(0, -7.6, 78, 0.3, 0.16, SKYB, { y: 3.8, e: 0.8, solid: false, flat: true });
+      b.box(0, 7.6, 78, 0.3, 0.16, SKYB, { y: 3.8, e: 0.8, solid: false, flat: true });
+      COURSE_PLATS.forEach((q, i) => {
+        b.box(q[0], q[1], q[2], q[3], q[4], i % 2 ? WHITE : BLACK, { flat: true });
+        b.box(q[0], q[1], q[2] + 0.12, q[3] + 0.12, 0.1, q[5] ? cpc : SKYB, { y: q[4] - 0.1, e: q[5] ? 0.7 : 0.25, solid: false, flat: true });   // a bright rim (green = checkpoint)
+      });
+      // finish arch
+      b.box(32.2, -6.5, 0.5, 0.5, 5, WHITE, { flat: true }); b.box(32.2, 6.5, 0.5, 0.5, 5, WHITE, { flat: true });
+      b.box(32.2, 0, 0.5, 13.5, 0.6, GOLD, { y: 5, e: 0.7, solid: false, flat: true });
     }
   };
 

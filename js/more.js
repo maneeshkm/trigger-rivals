@@ -51,7 +51,7 @@
   const PASS_STEP = 400, PASS_MAX = 30;
   const PASS_CASH = [0, 1000, 1500, 2000, 2500, 2000, 3000, 3000, 3500, 4000, 0, 4000, 4500, 5000, 5000, 0, 5500, 6000, 6000, 6500, 0, 7000, 7000, 7500, 8000, 0, 8000, 9000, 9000, 10000, 25000];
   const PASS_ITEM = {
-    5: { title: 'trail' }, 10: { own: 'v_neon', name: 'Neon vehicle paint' }, 15: { skin: 1 },
+    5: { title: 'trail' }, 12: { wrap: 'ss' }, 24: { wrap: 'sp' }, 10: { own: 'v_neon', name: 'Neon vehicle paint' }, 15: { skin: 1 },
     20: { own: 'v_lava', name: 'Lava vehicle paint', title: 'elite' }, 25: { skin: 1 }, 30: { own: 'v_galaxy', name: 'Galaxy vehicle paint', title: 'master' }
   };
   function bp() {
@@ -60,6 +60,10 @@
     if (!(s.bp.xp >= 0)) s.bp.xp = 0;
     if (!(s.bp.got >= 0)) s.bp.got = 0;
     s.bp.got = Math.min(PASS_MAX, Math.floor(s.bp.got));
+    // seasons: a new month starts the pass again (what you won stays yours)
+    const sn = TR.Fun.seasonId();
+    if (s.bp.season === undefined) s.bp.season = sn;
+    else if (s.bp.season !== sn) { s.bp.season = sn; s.bp.xp = 0; s.bp.got = 0; s.bp.fresh = 1; }
     return s.bp;
   }
   const passLevel = () => Math.min(PASS_MAX, Math.floor(bp().xp / PASS_STEP));
@@ -68,6 +72,7 @@
     const out = [], it = PASS_ITEM[lv];
     if (it && it.own) out.push(it.name);
     if (it && it.skin) out.push('Mystery skin');
+    if (it && it.wrap) out.push(TR.Fun.seasonWrap(it.wrap).name);
     if (it && it.title) out.push('Title: ' + TITLES[it.title].name);
     if (PASS_CASH[lv]) out.push('$' + num(PASS_CASH[lv]));
     return out;
@@ -75,6 +80,7 @@
   function passGrant(lv) {
     const s = S(), it = PASS_ITEM[lv], G = TR.G, got = [];
     if (it && it.own) { s.owned = s.owned || {}; s.owned[it.own] = true; got.push(it.name); }
+    if (it && it.wrap) { const w = TR.Fun.seasonWrap(it.wrap); s.owned = s.owned || {}; s.owned['f_' + w.id] = true; got.push(w.name); }
     if (it && it.skin) { const t = G && G.ui && G.ui.skinGift ? G.ui.skinGift() : ''; if (t) got.push(t); else { s.money = (s.money || 0) + 6000; got.push('$6,000'); } }
     if (it && it.title) got.push('Title: ' + TITLES[it.title].name);
     if (PASS_CASH[lv]) { s.money = (s.money || 0) + PASS_CASH[lv]; if (G) G.earned = (G.earned || 0) + PASS_CASH[lv]; got.push('+$' + num(PASS_CASH[lv])); }
@@ -586,9 +592,10 @@
       if (this.tab === 'friends') { this.friendsRender(); return; }
       if (this.tab === 'tro') { body.innerHTML = TR.Plus.trophiesHtml(); return; }
       if (this.tab === 'best') { body.innerHTML = TR.Plus.bestsHtml(); return; }
+      if (this.tab === 'hist') { body.innerHTML = TR.Fun.histHtml(); return; }
       if (this.tab === 'pass') {
         const b = bp(), lv = b.got, into = lv >= PASS_MAX ? PASS_STEP : b.xp - lv * PASS_STEP;
-        let h = '<div class="bphead"><b>LEVEL ' + lv + ' / ' + PASS_MAX + '</b><div class="xpbar"><i style="width:' + Math.round(100 * Math.min(1, into / PASS_STEP)) + '%"></i></div><span>' +
+        let h = TR.Fun.seasonHtml() + '<div class="bphead"><b>LEVEL ' + lv + ' / ' + PASS_MAX + '</b><div class="xpbar"><i style="width:' + Math.round(100 * Math.min(1, into / PASS_STEP)) + '%"></i></div><span>' +
           (lv >= PASS_MAX ? 'PASS COMPLETE' : num(into) + ' / ' + PASS_STEP + ' XP to level ' + (lv + 1)) + '</span></div>' +
           '<div class="pfhint">Free for everyone. Knockouts, rounds, wins and missions all give pass XP, and every level hands you its reward straight away.</div><div class="bpgrid">';
         for (let i = 1; i <= PASS_MAX; i++) {

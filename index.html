@@ -523,6 +523,28 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
 #mslWarn{position:absolute;top:24%;left:50%;transform:translateX(-50%);zoom:var(--s);background:rgba(190,20,20,.88);color:#fff;border-radius:10px;padding:6px 18px;font-size:20px;font-weight:900;letter-spacing:1px;white-space:nowrap;animation:mslb .35s steps(2) infinite}
 @keyframes mslb{50%{background:rgba(255,200,40,.92);color:#200}}
 @media (max-height:620px){.vopt small,.vopt i{display:none} #setXh{gap:8px} #xhPrev{height:48px}}
+
+/* fun.js: knockout marker, tips, duels, bounty, presets, history, seasons, share card, special rules */
+#hitm.ko{filter:drop-shadow(0 0 4px #ff3b30) sepia(1) saturate(12) hue-rotate(-40deg);transform:scale(1.6)}
+#tipLine{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);zoom:var(--s);background:rgba(10,14,26,.8);border-radius:12px;padding:8px 18px;font-size:15px;font-weight:700;max-width:660px;text-align:center}
+#tipLine b{color:var(--gold);letter-spacing:2px;margin-right:8px}
+#funHint{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);zoom:var(--s);background:rgba(10,14,26,.82);border-radius:12px;padding:8px 16px;font-size:15px;font-weight:700;white-space:nowrap} #funHint b{color:var(--gold)} body.touch #funHint{bottom:auto;top:112px}
+#bountyMe{position:absolute;left:50%;top:96px;transform:translateX(-50%);zoom:var(--s);background:rgba(255,210,63,.94);color:#1a1300;border-radius:10px;padding:4px 14px;font-size:13px;font-weight:900;letter-spacing:1px;white-space:nowrap}
+.gtag.btag{color:#ffd23f;text-shadow:0 1px 0 #000,0 0 5px rgba(0,0,0,.95)} .btag b{display:block;font-size:14px;letter-spacing:1px} .btag span{font-size:11px;font-weight:700}
+#tDuel{display:none;width:calc(var(--t)*74px);height:calc(var(--t)*46px);left:50%;bottom:calc(var(--t)*118px);margin-left:calc(var(--t)*-37px);font-size:calc(var(--t)*13px);background:rgba(255,210,63,.75);color:#1a1300} body.duelOn #tDuel{display:flex}
+#loPre{display:flex;gap:8px;justify-content:center;margin:4px 0 8px;flex-wrap:wrap}
+.pre{display:flex;border-radius:10px;overflow:hidden;border:2px solid transparent;background:#1b2238} .pre.on{border-color:var(--gold)}
+.pre button{font:inherit;border:0;color:#fff;cursor:pointer;background:transparent;padding:5px 12px}
+.pre .puse b{display:block;font-size:12px;letter-spacing:1px} .pre .puse small{font-size:10px;opacity:.75;display:block;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pre .puse:disabled{opacity:.5;cursor:default} .pre .psave{background:#2a3355;font-size:11px;font-weight:900;letter-spacing:1px} .pre .psave:hover{background:var(--blue)}
+.hist{max-height:430px;overflow:auto;text-align:left;padding:0 4px} .hsum{font-size:13px;opacity:.85;margin:2px 0 8px;text-align:center} .hnone{opacity:.7;text-align:center;padding:30px 0}
+.hrow{display:grid;grid-template-columns:54px 1.6fr 1.2fr 1fr 84px;gap:10px;align-items:center;background:rgba(255,255,255,.06);border-radius:8px;padding:6px 10px;margin-bottom:4px;font-size:13px;border-left:4px solid var(--red)}
+.hrow.w{border-left-color:#3ddc84} .hrow>b{font-size:12px;letter-spacing:1px;color:var(--red)} .hrow.w>b{color:#3ddc84}
+.hm small{display:block;opacity:.65;font-size:11px} .hm i{font-style:normal;font-size:10px;background:#2a3355;border-radius:5px;padding:1px 5px;margin-left:4px} .hs{font-weight:800} .hk{opacity:.85} .ht{opacity:.6;font-size:11px;text-align:right}
+.bpseason{border:2px solid;border-radius:10px;padding:6px 12px;margin-bottom:8px;display:flex;gap:12px;align-items:center;text-align:left} .bpseason b{font-size:15px;letter-spacing:2px;white-space:nowrap} .bpseason span{font-size:12px;opacity:.8}
+.day.big{box-shadow:0 0 0 2px var(--gold) inset} .day.big b u{display:block;text-decoration:none;font-size:10px;color:var(--gold);letter-spacing:1px}
+#share .panel{width:760px;max-width:94vw;text-align:center} #shareImg{width:100%;border-radius:12px;display:block;margin:8px 0;box-shadow:0 6px 30px rgba(0,0,0,.5)} #shareMsg{min-height:18px;font-size:13px;opacity:.85;margin-bottom:6px}
+#menuTip{opacity:.7;margin-top:-14px}
 </style>
 </head>
 <body>
@@ -551,6 +573,7 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
   <div id="count" class="hidden"></div>
   <div id="elim" class="hidden"></div>
   <div id="vehTip" class="hidden"></div><div id="mslWarn" class="hidden"></div>
+  <div id="tipLine" class="hidden"></div><div id="funHint" class="hidden"></div><div id="bountyMe" class="hidden">★ YOU HAVE THE BOUNTY</div>
   <div id="vehHud" class="hidden"><div class="vr"><b id="vehName"></b><b id="vehHp"></b></div><div class="vb"><i id="vehBar"></i></div><span id="vehInfo"></span><span id="vehAmmo"></span><span id="vehHelp"></span></div>
   <div id="callout" class="hidden"></div>
   <div id="progCard"></div>
@@ -559,7 +582,7 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
   <div id="dmgdir"></div>
   <div id="reloadBar" class="hidden"><i></i></div>
   <div id="cash">$0</div>
-  <div id="rangeInfo"><b>SHOOTING RANGE</b><span id="rangeTxt"></span></div>
+  <div id="rangeInfo"><b id="rangeTitle">SHOOTING RANGE</b><span id="rangeTxt"></span></div>
   <div id="hp"><div id="hpNum">100</div><div id="hpBar"><div id="hpFill"></div></div></div>
   <div id="ammo"><span id="ammoNum">30</span><span id="ammoMag"> / 30</span><div id="wepName"></div><div id="slots"></div></div>
   <div id="help"></div>
@@ -595,6 +618,7 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
     <button class="tb" id="tStrike" data-k="KeyQ">STRIKE</button>
     <button class="tb" id="tHook" data-k="KeyX">HOOK</button>
     <button class="tb" id="tDash" data-k="KeyV">DASH</button>
+    <button class="tb" id="tDuel" data-k="KeyF">DUEL</button>
     <button class="tb" id="tFlare" data-k="KeyG">FLARE</button>
     <div id="tSlots"></div>
     <div id="tTop"><button class="tb s" id="tView" data-k="KeyV">VIEW</button><button class="tb s" id="tPing" data-k="KeyZ">PING</button><button class="tb s" id="tGuns">WEAPONS</button><button class="tb s" id="tPause">PAUSE</button><button class="tb s" id="tEmote" data-k="KeyB">EMOTE</button><button class="tb s" id="tScore" data-k="Tab">SCORES</button><button class="tb s" id="tChat">CHAT</button></div>
@@ -608,6 +632,7 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
     <div class="tag">Knock out your rivals. First team to win 5 rounds takes the match.</div>
     <div class="row"><button class="btn" id="btnPlay">PLAY</button><button class="btn alt" id="btnSetup">CUSTOM MATCH</button></div>
     <div class="tag small">PLAY takes you to the lobby. Press PLAY there to jump into a random match.</div>
+    <div class="tag small" id="menuTip"></div>
     <div class="keys"><kbd data-key="fwd">W</kbd><kbd data-key="left">A</kbd><kbd data-key="back">S</kbd><kbd data-key="right">D</kbd> move <kbd>Mouse</kbd> look <kbd data-key="aim">E</kbd> aim <kbd>Click</kbd> shoot <kbd data-key="reload">R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd data-key="jump">Space</kbd> jump <kbd data-key="slide">C</kbd> slide <kbd data-key="emote">B</kbd> emote <kbd data-key="weapons">M</kbd> weapons <kbd data-key="sprint">Shift</kbd> sprint <kbd>Y</kbd> chat <kbd>Tab</kbd> scores <kbd>P</kbd> or <kbd>Esc</kbd> pause</div>
     <div class="tp">Left thumb moves. Drag the right side of the screen to look around.<br>Buttons on the right shoot, aim, jump, reload and slide. Push the stick far up to sprint.</div>
   </div>
@@ -632,6 +657,7 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
         <h2>Perk</h2><div class="grid g2" id="optPerk"></div>
         <h2>Time of day <i>matches against bots</i></h2><div class="grid g5" id="optSky"></div>
         <h2>Weather</h2><div class="grid g4" id="optWx"></div>
+        <h2>Special rules <i>pick any, or none</i></h2><div class="grid g4" id="optRules"></div>
       </div>
     </div>
     <div class="lfoot">
@@ -682,6 +708,7 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
         <h2>Map</h2><div class="grid g3" id="roomMap"></div>
         <h2>Empty places</h2><div class="grid g2" id="roomBots"></div>
         <h2>Bot level</h2><div class="grid g3" id="roomDiff"></div>
+        <h2>Special rules</h2><div class="grid g4" id="roomRules"></div>
         <div class="rules hidden" id="roomHostOnly">Only the player who made the room can change these.</div>
       </div>
       <div class="col">
@@ -726,14 +753,23 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
     <div id="resUnlock"></div>
     <div id="resMoney" style="margin-top:8px;font-size:16px;font-weight:700"></div>
     <div id="resVote" class="hidden"></div>
-    <div class="row"><button class="btn" id="btnAgain">PLAY AGAIN</button><button class="btn alt" id="btnLobby">LOBBY</button></div>
+    <div class="row"><button class="btn" id="btnAgain">PLAY AGAIN</button><button class="btn alt" id="btnLobby">LOBBY</button><button class="btn alt hidden" id="btnShare">SHARE CARD</button></div>
   </div>
 </div>
 
+<div id="share" class="screen hidden">
+  <div class="panel">
+    <h1 class="big">YOUR WIN</h1>
+    <img id="shareImg" alt="A picture of your win, with your name, the score and the game link">
+    <div id="shareMsg"></div>
+    <div class="row"><button class="btn" id="shareSave">SAVE PICTURE</button><button class="btn alt" id="shareLink">COPY GAME LINK</button><button class="btn alt" id="shareClose">CLOSE</button></div>
+  </div>
+</div>
 <div id="loadout" class="screen hidden">
   <div class="panel">
     <h1 class="big" id="loTitle">LOADOUT</h1>
     <div class="lomoney">Money: <b id="loMoney">$0</b></div>
+    <div id="loPre"></div>
     <div class="lotabs"><button id="loTabW" class="on">WEAPONS</button><button id="loTabK">SKINS</button><button id="loTabS">STYLE: wraps, outfits, emotes</button><button id="loTabX">EXTRAS: pets, charms, knockout effects</button></div>
     <div id="loTabA">
     <div id="arDetail" class="hidden"></div>
@@ -795,7 +831,7 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
 <div id="profile" class="screen hidden">
   <div class="panel">
     <h1 class="big">PROFILE</h1>
-    <div id="pfTabs"><label class="pfname"><span>NAME</span><input id="pfName" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="You" aria-label="Your name in the game"></label><label class="pfname pfclan"><span>CLAN</span><input id="pfClan" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="TAG" aria-label="Your clan tag, two to four letters"></label><button data-t="stats">STATS</button><button data-t="titles">TITLES</button><button data-t="pass">BATTLE PASS</button><button data-t="tro">TROPHIES</button><button data-t="best">BEST SCORES</button><button data-t="friends">FRIENDS</button></div>
+    <div id="pfTabs"><label class="pfname"><span>NAME</span><input id="pfName" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="You" aria-label="Your name in the game"></label><label class="pfname pfclan"><span>CLAN</span><input id="pfClan" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="TAG" aria-label="Your clan tag, two to four letters"></label><button data-t="stats">STATS</button><button data-t="titles">TITLES</button><button data-t="pass">BATTLE PASS</button><button data-t="tro">TROPHIES</button><button data-t="best">BEST SCORES</button><button data-t="hist">HISTORY</button><button data-t="friends">FRIENDS</button></div>
     <div id="pfBody"></div>
     <div class="row"><button class="btn small" id="pfDone">DONE</button></div>
   </div>
@@ -814,6 +850,7 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
     <h2>Crosshair</h2><div id="setXh"></div>
     <div id="setKeysBox"><h2>Keys <i>click one, then press the new key</i></h2><div id="setKeys"></div></div>
     <div id="setMsg"></div>
+    <div class="row"><button class="btn alt small" id="setCb">COLOUR-BLIND: OFF</button><button class="btn alt small" id="setBig">BIG TEXT: OFF</button></div>
     <div class="row"><button class="btn alt small" id="setKc">KILLCAM: ON</button><button class="btn alt small" id="setKeysReset">RESET KEYS</button><button class="btn alt small" id="setTut">PLAY TUTORIAL</button><button class="btn small" id="setDone">DONE</button></div>
   </div>
 </div>
@@ -822,18 +859,19 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900037"></script>
-<script src="js/render.js?v=1798900037"></script>
-<script src="js/maps.js?v=1798900037"></script>
-<script src="js/entities.js?v=1798900037"></script>
-<script src="js/net.js?v=1798900037"></script>
-<script src="js/prog.js?v=1798900037"></script>
-<script src="js/veh.js?v=1798900037"></script>
-<script src="js/more.js?v=1798900037"></script>
-<script src="js/modes.js?v=1798900037"></script>
-<script src="js/team.js?v=1798900037"></script>
-<script src="js/extra.js?v=1798900037"></script>
-<script src="js/plus.js?v=1798900037"></script>
-<script src="js/game.js?v=1798900037"></script>
+<script src="js/core.js?v=1798900038"></script>
+<script src="js/render.js?v=1798900038"></script>
+<script src="js/maps.js?v=1798900038"></script>
+<script src="js/entities.js?v=1798900038"></script>
+<script src="js/net.js?v=1798900038"></script>
+<script src="js/prog.js?v=1798900038"></script>
+<script src="js/veh.js?v=1798900038"></script>
+<script src="js/more.js?v=1798900038"></script>
+<script src="js/modes.js?v=1798900038"></script>
+<script src="js/team.js?v=1798900038"></script>
+<script src="js/extra.js?v=1798900038"></script>
+<script src="js/plus.js?v=1798900038"></script>
+<script src="js/fun.js?v=1798900038"></script>
+<script src="js/game.js?v=1798900038"></script>
 </body>
 </html>
