@@ -748,7 +748,7 @@
     get wep() { return this.weapons[this.cur]; }
     // Put the loadout's guns in hand, fully loaded.
     equip() {
-      this.weapons = (this.loadout.guns || [this.loadout.primary, this.loadout.secondary]).map((id) => ({ id, def: TR.WEAPONS[id], ammo: TR.WEAPONS[id].mag, cd: 0, reloadT: 0, reloadMax: 1 }));
+      this.weapons = (this.loadout.guns || [this.loadout.primary, this.loadout.secondary]).map((id) => { const def = TR.Extra ? TR.Extra.def(id, this.loadout.att && this.loadout.att[id]) : TR.WEAPONS[id]; return { id, def, ammo: def.mag, cd: 0, reloadT: 0, reloadMax: 1 }; });   // (def: the weapon with its attachments on)
       this.cur = this.isPlayer && this.cur < this.weapons.length ? this.cur : 0; // you keep the weapon slot you had in hand
       this.ads = false; this.eAim = false; this.charge = 0; this.burstN = 0;
     }
@@ -1044,7 +1044,7 @@
       if (!d.tracer && !d.flame && (c === G.player || Math.random() < 0.5)) FX.casing(c);
       // (no recoil: shooting never moves your view, it stays exactly where you aim)
       const ear = G.player;
-      const vol = c === ear ? 1 : TR.clamp(1 - Math.hypot(c.x - ear.x, c.z - ear.z) / 55, 0, 1) * 0.55;
+      const vol = (c === ear ? 1 : TR.clamp(1 - Math.hypot(c.x - ear.x, c.z - ear.z) / 55, 0, 1) * 0.55) * (d.sil ? 0.35 : 1);   // (a silencer is quiet)
       A.play(d.snd, vol);
       if (w.ammo <= 0) this.reload(c);
       return true;

@@ -293,7 +293,9 @@
       return String(text == null ? '' : text).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 80).replace(BAD, (w) => '*'.repeat(w.length));
     },
     name(text, pid) {
-      return this.nick(text) || 'Player ' + (pid || 1);
+      // a clan tag in front, like [TRV], stays on
+      const m = /^\[([A-Z0-9]{2,4})\] /.exec(String(text == null ? '' : text)), n = this.nick(m ? String(text).slice(m[0].length) : text) || 'Player ' + (pid || 1);
+      return m && this.clean(m[1], 4).indexOf('*') < 0 ? '[' + m[1] + '] ' + n : n;
     },
     // the name you chose for yourself, tidied up; empty when there is none (or it was not a friendly word)
     nick(text) {

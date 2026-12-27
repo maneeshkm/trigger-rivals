@@ -641,8 +641,15 @@
         const n = N.nick(nm.value);
         S().name = n; TR.save.store();
         if (show) { nm.value = n; if (n !== was) A.play('buy'); was = n; }
-        const G = TR.G; if (G.player && !N.live && (G.phase === 'hub' || !G.inMatch)) G.player.name = n || 'You';
+        const G = TR.G; if (G.player && !N.live && (G.phase === 'hub' || !G.inMatch)) G.player.name = TR.Extra.tagged(n || 'You');
       };
+      // your clan tag: two to four letters or numbers, shown in front of your name like [TRV]
+      const cl = $('pfClan');
+      if (cl) {
+        cl.value = TR.Extra.clan();
+        cl.oninput = () => { cl.value = cl.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); S().clan = cl.value; TR.save.store(); keep(false); };
+        cl.onchange = () => { cl.value = TR.Extra.clan(); S().clan = cl.value; TR.save.store(); A.play('buy'); keep(false); };
+      }
       nm.oninput = () => keep(false); nm.onchange = () => keep(true);
       nm.onkeydown = (e) => { if (e.key === 'Enter') nm.blur(); };
       if (S().fshare) setTimeout(() => this.friendsOn(), 1500);   // you have used the friends list: friends can see when you play

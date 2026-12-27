@@ -94,6 +94,13 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .arsub{background:var(--c);color:#1a1300;font-weight:900;text-align:center;padding:3px 0;font-size:12px;letter-spacing:2px}
 .arstat{display:flex;justify-content:space-between;gap:12px;padding:5px 16px;font-size:14px;border-top:1px solid rgba(255,255,255,.08)} .arstat span{opacity:.7;font-weight:700} .arstat b{font-weight:900;text-align:right}
 .btn:disabled{opacity:.45;pointer-events:none}
+/* rank badges, attachments, clan tag */
+.rkb{display:inline-block;font-style:normal;font-size:10px;font-weight:900;letter-spacing:.5px;color:#12162a;border-radius:5px;padding:1px 5px;margin-left:5px;vertical-align:middle}
+.rkline{font-size:15px;font-weight:800;margin:0 0 8px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.07);text-align:left} .rkline em{font-style:normal;font-weight:900;margin-left:4px} .rkline em.up{color:#6fdc55} .rkline em.dn{color:var(--red)} .rkline small{opacity:.75;font-weight:700}
+#arAtt{display:flex;gap:7px;margin-bottom:4px} .arh small{font-weight:700;opacity:.7;text-transform:none;letter-spacing:0;margin-left:6px}
+.aratt{flex:1 1 0;min-width:0;position:relative;border:2px solid transparent;font:inherit;color:#fff;background:#232b49;border-radius:10px;padding:6px 8px 20px;text-align:left} .aratt b{display:block;font-size:12.5px;font-weight:900} .aratt small{display:block;font-size:10.5px;opacity:.72;font-weight:600;line-height:1.15}
+.aratt i{position:absolute;left:8px;bottom:4px;font-style:normal;font-size:10.5px;font-weight:900;opacity:.7} .aratt.on{border-color:var(--gold);background:#4f4318} .aratt.on i{color:var(--gold);opacity:1} .aratt.locked{opacity:.6}
+.pfclan input{width:74px;text-transform:uppercase}
 /* the emote wheel */
 #ewheel{position:fixed;left:50%;top:50%;width:340px;height:340px;margin:-170px 0 0 -170px;border-radius:50%;background:rgba(14,18,34,.92);border:3px solid rgba(255,255,255,.2);z-index:15;pointer-events:none}
 .ewc{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;width:130px;color:#fff} .ewc b{display:block;font-size:17px;font-weight:900;color:var(--gold)} .ewc span{font-size:11px;font-weight:700;opacity:.85}
@@ -727,7 +734,7 @@ body.touch .opt{padding:12px 8px}
 <div id="profile" class="screen hidden">
   <div class="panel">
     <h1 class="big">PROFILE</h1>
-    <div id="pfTabs"><label class="pfname"><span>NAME</span><input id="pfName" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="You" aria-label="Your name in the game"></label><button data-t="stats">STATS</button><button data-t="titles">TITLES</button><button data-t="pass">BATTLE PASS</button><button data-t="friends">FRIENDS</button></div>
+    <div id="pfTabs"><label class="pfname"><span>NAME</span><input id="pfName" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="You" aria-label="Your name in the game"></label><label class="pfname pfclan"><span>CLAN</span><input id="pfClan" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="TAG" aria-label="Your clan tag, two to four letters"></label><button data-t="stats">STATS</button><button data-t="titles">TITLES</button><button data-t="pass">BATTLE PASS</button><button data-t="friends">FRIENDS</button></div>
     <div id="pfBody"></div>
     <div class="row"><button class="btn small" id="pfDone">DONE</button></div>
   </div>
@@ -753,16 +760,17 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900033"></script>
-<script src="js/render.js?v=1798900033"></script>
-<script src="js/maps.js?v=1798900033"></script>
-<script src="js/entities.js?v=1798900033"></script>
-<script src="js/net.js?v=1798900033"></script>
-<script src="js/prog.js?v=1798900033"></script>
-<script src="js/veh.js?v=1798900033"></script>
-<script src="js/more.js?v=1798900033"></script>
-<script src="js/modes.js?v=1798900033"></script>
-<script src="js/team.js?v=1798900033"></script>
-<script src="js/game.js?v=1798900033"></script>
+<script src="js/core.js?v=1798900034"></script>
+<script src="js/render.js?v=1798900034"></script>
+<script src="js/maps.js?v=1798900034"></script>
+<script src="js/entities.js?v=1798900034"></script>
+<script src="js/net.js?v=1798900034"></script>
+<script src="js/prog.js?v=1798900034"></script>
+<script src="js/veh.js?v=1798900034"></script>
+<script src="js/more.js?v=1798900034"></script>
+<script src="js/modes.js?v=1798900034"></script>
+<script src="js/team.js?v=1798900034"></script>
+<script src="js/extra.js?v=1798900034"></script>
+<script src="js/game.js?v=1798900034"></script>
 </body>
 </html>

@@ -912,8 +912,9 @@
       { mode: 'br', label: 'BATTLE ROYALE', tip: 'Last one standing wins', x: 11.8, z: -3.9, col: [0.45, 0.85, 1.0] },
       { mode: 'boss', label: 'BOSS FIGHT', tip: 'Beat the giant robot', x: 11.8, z: 4.9, col: [0.8, 0.25, 0.9] },
       { mode: 'tdm', label: 'TEAM DEATHMATCH', tip: 'First team to 30 knockouts', x: -0.5, z: -7.9, col: [0.3, 0.5, 1.0] },
-      { mode: 'zones', label: 'CAPTURE THE ZONES', tip: 'Hold A, B and C to score', x: -11, z: -2.4, col: [0.95, 0.6, 0.15] },
-      { mode: 'infect', label: 'INFECTION', tip: 'Do not get tagged', x: -11, z: 2.4, col: [0.3, 0.8, 0.25] },
+      { mode: 'zones', label: 'CAPTURE THE ZONES', tip: 'Hold A, B and C to score', x: -11, z: -3.6, col: [0.95, 0.6, 0.15] },
+      { mode: 'ranked', label: 'RANKED 1V1', tip: 'Climb from Bronze to Champion', x: -12.3, z: 7.2, col: [1.0, 0.42, 0.84] },
+      { mode: 'infect', label: 'INFECTION', tip: 'Do not get tagged', x: -11, z: 3.6, col: [0.3, 0.8, 0.25] },
       { pvp: true, tip: 'Player vs player', x: 10.5, z: 0.5, col: [0.95, 0.7, 0.05] },
       { loadout: true, tip: 'Pick your weapons', x: -8.5, z: -6.5, col: [0.25, 0.25, 0.35] },
       { range: true, tip: 'Target practice', x: -8.5, z: 6.5, col: [0.9, 0.15, 0.2] }
