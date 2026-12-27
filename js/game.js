@@ -2024,18 +2024,22 @@
   function onStatus(text, warn) {
     const el = $('onMsg'); el.textContent = text || ''; el.className = 'lotip' + (warn ? ' warn' : '');
     const busy = Net.state === 'opening';
-    $('onCreate').disabled = busy; $('onJoin').disabled = busy;
+    $('onCreate').disabled = busy || !!G.guest; $('onJoin').disabled = busy;
+    $('onCreate').textContent = G.guest ? 'LOCKED: ' + S().botWins + ' / ' + PVP_WINS + ' BOT WINS' : 'CREATE ROOM';
   }
   // JOIN in the friends list: the online screen with your friend's room code already typed in
   function joinRoom(code) {
-    toOnline(true);
-    if ($('online').classList.contains('hidden')) return;   // (online play is still locked: the message says why)
+    toOnline(true, true);
+    if ($('online').classList.contains('hidden')) return;   // (this browser cannot connect players: the message says why)
     $('onCode').value = code;
     if ($('onName').value) $('onJoin').click(); else onStatus('Type a name, then press JOIN to enter your friend\'s room.');
   }
-  function toOnline(quiet) {
+  // guest: you were invited (an invite link, or JOIN in the friends list). A guest may join a friend's room before
+  // beating the bots 3 times, but cannot start a room of their own until then.
+  function toOnline(quiet, guest) {
     if (quiet !== true) { A.init(); A.play('ui'); }
-    if (!pvpOpen()) { const w = S().botWins; modal('PVP LOCKED', 'Win ' + (PVP_WINS - w) + ' more ' + (PVP_WINS - w === 1 ? 'game' : 'games') + ' against bots to unlock online play.'); return; }
+    G.guest = !pvpOpen() && guest === true;
+    if (!pvpOpen() && !G.guest) { const w = S().botWins; modal('PVP LOCKED', 'Win ' + (PVP_WINS - w) + ' more ' + (PVP_WINS - w === 1 ? 'game' : 'games') + ' against bots to unlock online play.'); return; }
     if (!window.RTCPeerConnection || !window.WebSocket) { modal('PLAY ONLINE', 'This browser cannot connect players to each other. Try a recent version of Chrome, Edge, Firefox or Safari.'); return; }
     G.inMatch = false; G.paused = false; G.phase = '';
     unlock();
@@ -2234,6 +2238,7 @@
   function initOnline() {
     $('onBack').onclick = () => enterHub();
     $('onCreate').onclick = () => {
+      if (G.guest) return;
       A.init(); A.play('ui');
       const mode = MODES.find((m) => m.id === S().mode && m.id !== '1v7') || MODES[2];
       Net.create(myName(), { mode: mode.id, cap: mode.n.slice(), map: 'random', diff: TR.DIFFS[S().diff] ? S().diff : 'l3', bots: true });
@@ -2669,7 +2674,7 @@
     enterHub(true); // you spawn in the lobby straight away
     // an invite link (?room=CODE) opens the online screen with the code already typed in
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
-    if (/^[A-Z]{5}$/.test(invite)) { toOnline(true); if (!$('online').classList.contains('hidden')) { $('onCode').value = invite; onStatus($('onName').value ? 'Press JOIN to enter your friend\'s room.' : 'Type a name, then press JOIN to enter your friend\'s room.'); } }
+    if (/^[A-Z]{5}$/.test(invite)) { toOnline(true, true); if (!$('online').classList.contains('hidden')) { $('onCode').value = invite; onStatus($('onName').value ? 'Press JOIN to enter your friend\'s room.' : 'Type a name, then press JOIN to enter your friend\'s room.'); } }
     countOpen();
     requestAnimationFrame(frame);
   }
