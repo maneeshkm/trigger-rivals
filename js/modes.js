@@ -476,22 +476,24 @@
       p.frames = this.rec.filter((f) => f.t >= p.t - 3.4);
       if (p.frames.length >= 8 && (!this.clip || p.score > this.clip.score)) this.clip = p;
     },
-    replayStart() {
+    replayStart() { if (this.pend) this.keep(); return this.play(this.clip, false); },
+    // the killcam: the last moments before you were knocked out, seen over the shoulder of the one who did it
+    killcamStart(k) { k.frames = this.rec.filter((f) => f.t >= k.t - 2.8); return k.frames.length >= 8 && this.play(k, true); },
+    play(k, kc) {
       const G = TR.G;
-      if (this.pend) this.keep();
-      const k = this.clip;
-      if (!k || G.rule === 'hide' && false) return false;
+      if (!k) return false;
       const by = {};
       for (const c of G.chars) by[c.id] = c;
       if (!by[k.att]) return false;
       const saved = G.chars.map((c) => ({ c, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: c.pitch, alive: c.alive, wp: c.walkPhase, wa: c.walkAmt, fireT: c.fireT, emote: c.emote }));
       for (const c of G.chars) c.emote = null;
-      G.replay = { t: 0, clip: k, by, saved, i: 0, t0: k.frames[0].t, end: k.frames[k.frames.length - 1].t, boom: false, cam: false };
+      G.replay = { t: 0, clip: k, by, saved, i: 0, t0: k.frames[0].t, end: k.frames[k.frames.length - 1].t, boom: false, cam: false, kc: !!kc };
       const w = TR.WEAPONS[k.wid], how = TR.VEH_WEP[k.wid] || (w ? w.name : '');
-      $('potmWho').textContent = k.name + (how ? '  \u00b7  ' + how : '') + (k.head ? '  \u00b7  HEADSHOT' : '');
+      $('potm').firstChild.textContent = kc ? 'KILLCAM' : 'PLAY OF THE MATCH';
+      $('potmWho').textContent = (kc ? k.name + ' knocked you out' : k.name) + (how ? '  \u00b7  ' + how : '') + (k.head ? '  \u00b7  HEADSHOT' : '');
       $('potmSkip').textContent = I.touch ? 'tap to skip' : 'Enter to skip';
       show('potm', true); $('hud').classList.add('podium'); show('dead', false); show('specBar', false);
-      A.play('level', 0.6);
+      if (!kc) A.play('level', 0.6);
       return true;
     },
     replayEnd() {
@@ -506,7 +508,7 @@
       const now = r.t0 + r.t, slow = now > k.t - 0.35 && now < k.t + 0.12;
       r.t += dt * (slow ? 0.3 : 1);
       const time = r.t0 + r.t;
-      if (time >= r.end + 0.9) { this.replayEnd(); return; }
+      if (time >= r.end + (r.kc ? 0.55 : 0.9)) { this.replayEnd(); return; }
       while (r.i < fr.length - 2 && fr[r.i + 1].t <= time) r.i++;
       const a = fr[r.i], b = fr[Math.min(fr.length - 1, r.i + 1)], q = clamp(b.t > a.t ? (time - a.t) / (b.t - a.t) : 0, 0, 1), seen = {};
       for (let j = 0; j < a.s.length; j += 10) {
@@ -529,6 +531,7 @@
         }
       }
       for (const c of G.chars) if (!seen[c.id]) c.alive = false;
+      if (r.kc && r.boom && r.by[k.vic]) r.by[k.vic].alive = false;
       if (!r.boom && time >= k.t) { r.boom = true; FX.burst(k.vx, k.vy + 1, k.vz, [1, 0.85, 0.3], 22, 6, 0.16); A.play('kill'); }
     },
     // the camera of the replay: over the shoulder of whoever made the play, looking at the one they knocked out

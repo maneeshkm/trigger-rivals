@@ -11,7 +11,7 @@
   // how two browsers find a path to each other (the same public helpers the PeerJS library uses)
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };
   const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';          // room codes: no I or O, they look like 1 and 0
-  const MAX_PLAYERS = 10, DELAY = 0.1;             // other players are drawn a tenth of a second behind, so they move smoothly
+  const MAX_PLAYERS = 10, MAX_SPEC = 4, DELAY = 0.1;             // other players are drawn a tenth of a second behind, so they move smoothly
   const rid = () => M.random().toString(36).slice(2, 12);
   const now = () => performance.now() / 1000;
   const r2 = (v) => M.round(v * 100) / 100, r3 = (v) => M.round(v * 1000) / 1000;
@@ -23,6 +23,7 @@
   // Only on this computer's test server with ?fakenet in the address: game windows in the same browser talk through
   // the browser itself instead of the internet, so the syncing can be tested where direct connections are blocked.
   const FAKE = location.hostname === 'localhost' && /[?&]fakenet\b/.test(location.search) && !!window.BroadcastChannel;
+  const LOST = FAKE ? 900 : 15;   // seconds of silence before a connection counts as lost (the test set-up pauses windows that are not in front)
   function fakeSignal(id, on) {
     const bc = new BroadcastChannel('trv-sig');
     let shut = false;
@@ -324,7 +325,9 @@
       };
       tryCode(0);
     },
-    join(code, name, lo) {
+    // Are you only watching in this room?
+    isSpec() { const r = this.room, me = r && Array.isArray(r.players) ? r.players.find((p) => p && p.pid === this.pid) : null; return !!(me && me.spec); },
+    join(code, name, lo, spec) {
       this.leave();
       this.state = 'opening'; this.isHost = false; joined = false;
       Voice.open(false);
@@ -332,7 +335,7 @@
       sig = signal(PRE + 'p-' + rid(), {
         open: () => {
           this.host = link(sig, PRE + code, 'dc_' + rid(), true, {
-            open: (L) => { lastHost = now(); L.send([['hello', VERSION, name, lo, TR.Prog.level()]]); },
+            open: (L) => { lastHost = now(); L.send([['hello', VERSION, name, lo, TR.Prog.level(), spec ? 1 : 0]]); },
             data: (L, m) => { if (this.host === L) this.fromHost(m); },
             close: (L) => { if (this.host !== L) return; if (joined) this.lost('The connection to the room was lost.'); else fail('Could not connect to that room. Check the code and try again.'); }
           });
@@ -365,7 +368,7 @@
     introduce(m) {
       const p = this.peers.find((q) => q.link.other === m.src);
       if (m.type === 'OFFER' && m.payload && m.payload.sdp && !p) {
-        if (this.peers.length >= MAX_PLAYERS - 1) return;
+        if (this.peers.length >= MAX_PLAYERS - 1 + MAX_SPEC) return;
         const peer = { pid: 0, name: '', lo: null, cid: -1, playing: false, q: [], last: now(), link: null };
         peer.link = link(sig, m.src, String(m.payload.connectionId || ''), m.payload.sdp, { open: () => { peer.last = now(); }, data: (L, msg) => { if (this.peers.includes(peer)) this.fromPeer(peer, msg); }, close: () => this.drop(peer) });
         this.peers.push(peer);
@@ -394,6 +397,12 @@
     swap(pid) {
       const r = this.room, pl = r.players.find((p) => p.pid === pid);
       if (!pl || r.playing) return;
+      if (pl.spec) {
+        // someone who was watching takes a free place on a team
+        const a = this.teamSize(0), b = this.teamSize(1), t = a < r.cap[0] && (a <= b || b >= r.cap[1]) ? 0 : b < r.cap[1] ? 1 : -1, q = this.peers.find((x) => x.pid === pid);
+        if (t >= 0) { pl.team = t; delete pl.spec; if (q) q.spec = false; this.changed(); }
+        return;
+      }
       if (this.teamSize(1 - pl.team) < r.cap[1 - pl.team]) { pl.team = 1 - pl.team; this.changed(); }
     },
     // After the mode changes: nobody may sit on a team that is now too small.
@@ -426,15 +435,15 @@
       if (!this.isHost || this.live) return;
       for (const p of this.peers) {
         const e = cfg.chars.find((c) => c.pid === p.pid && p.pid);
-        p.cid = e ? e.id : -1; p.playing = !!e; p.q = [];
-        if (e) p.link.send([['start', cfg]]);
+        p.cid = e ? e.id : -1; p.playing = !!e || !!(p.spec && p.pid); p.q = [];   // (watchers get the match too)
+        if (p.playing) p.link.send([['start', cfg]]);
       }
       this.room.playing = true; this.changed();
-      this.live = true; this.seq = 0; evq = [];
+      this.live = true; this.seq = 0; evq = []; this.cfg = cfg;
       this.ui.start(cfg);
     },
     matchEnd() {
-      this.live = false; evq = [];
+      this.live = false; evq = []; this.cfg = null;
       if (this.isHost && this.room) { for (const p of this.peers) { p.playing = false; p.cid = -1; p.q = []; } this.room.playing = false; this.changed(); }
     },
     roundStart() {
@@ -461,11 +470,11 @@
       if (this.isHost) {
         for (const p of this.peers.slice()) {
           if (p.q.length) { p.link.send(p.q); p.q = []; }
-          if ((!p.link.up && t - p.link.t0 > 25) || (p.link.up && t - p.last > 15)) this.drop(p);
+          if ((!p.link.up && t - p.link.t0 > 25) || (p.link.up && t - p.last > LOST)) this.drop(p);
         }
       } else if (this.host && this.host.up) {
         if (evq.length) { this.host.send(evq); evq = []; }
-        if (t - lastHost > 15) { this.lost('The connection to the room was lost.'); return; }
+        if (t - lastHost > LOST) { this.lost('The connection to the room was lost.'); return; }
       }
       if (t - pingT > 2) { pingT = t; if (this.isHost) { for (const p of this.peers) if (p.pid) p.link.send([['ping']]); } else if (this.host) this.host.send([['ping']]); }
       if (!this.live || !G.player) return;
@@ -479,7 +488,7 @@
             for (let i = 0; i < vs.length; i += 8) { const part = vs.slice(i, i + 8); for (const p of this.peers) if (p.playing) p.link.fast(['V', this.seq, part]); }
           }
         } else {
-          this.host.fast(['s', this.seq, stateOf(G.player)]);
+          if (!G.player.ghost) this.host.fast(['s', this.seq, stateOf(G.player)]);
           const pv = G.player.veh;
           if (pv && pv.alive) this.host.fast(['v', this.seq, TR.Veh.state(pv)]);   // the vehicle you drive is worked out on your computer
         }
@@ -530,16 +539,25 @@
         const t = e[0], r = this.room;
         if (!peer.pid) {
           if (t !== 'hello') continue;
-          if (e[1] !== VERSION || r.players.length >= M.min(MAX_PLAYERS, r.cap[0] + r.cap[1])) { peer.link.send([['no', e[1] !== VERSION ? 'version' : 'full']]); setTimeout(() => this.drop(peer), 500); return; }
+          const spec = !!e[5], nSpec = r.players.filter((p) => p.spec).length;   // (someone who only watches takes no place on a team)
+          if (e[1] !== VERSION || (spec ? nSpec >= MAX_SPEC : r.players.length - nSpec >= M.min(MAX_PLAYERS, r.cap[0] + r.cap[1]))) { peer.link.send([['no', e[1] !== VERSION ? 'version' : 'full']]); setTimeout(() => this.drop(peer), 500); return; }
           peer.pid = nextPid++; peer.name = this.name(e[2], peer.pid); peer.lo = this.ui.loadout(e[3]);
           while (r.players.some((p) => p.name === peer.name)) peer.name = (peer.name.slice(0, 10) + ' ' + peer.pid).slice(0, 12);
-          const t0 = this.teamSize(0), t1 = this.teamSize(1), team = t1 < r.cap[1] && (t1 < t0 || t0 >= r.cap[0]) ? 1 : 0;
-          r.players.push({ pid: peer.pid, name: peer.name, team, lv: M.max(1, M.min(100, e[4] | 0)) });
+          const t0 = this.teamSize(0), t1 = this.teamSize(1), team = spec ? 2 : t1 < r.cap[1] && (t1 < t0 || t0 >= r.cap[0]) ? 1 : 0, pl = { pid: peer.pid, name: peer.name, team, lv: M.max(1, M.min(100, e[4] | 0)) };
+          if (spec) pl.spec = true;
+          peer.spec = spec; r.players.push(pl);
           peer.link.send([['welcome', peer.pid, r]]);
           for (const id in Voice.talking) peer.link.send([['vt', +id, 1]]);
-          this.ui.note(peer.name + ' joined the room');
-          for (const q of this.peers) if (q.pid && q !== peer) q.link.send([['note', peer.name + ' joined the room']]);
+          const hi = peer.name + (spec ? ' is watching' : ' joined the room');
+          this.ui.note(hi);
+          for (const q of this.peers) if (q.pid && q !== peer) q.link.send([['note', hi]]);
           this.changed();
+          if (spec && this.live && this.cfg) {
+            // a match is on: the watcher drops straight in
+            const G = TR.G;
+            peer.playing = true; peer.cid = -1; peer.q = [];
+            peer.link.send([['start', this.cfg], ['sync', G.round, G.wins, this.seq, G.phase, G.chars.filter((c) => !c.alive).map((c) => c.id), r2(G.roundT)]]);
+          }
         } else if (t === 'bye') { this.drop(peer); return; }
         else if (t === 'team') this.swap(peer.pid);
         else if (t === 'rsay') {
@@ -644,6 +662,7 @@
       else if (t === 'vr') { const v = TR.Veh.list[m[1]]; if (v) TR.Veh.netReset(v); }
       else if (t === 'fin') this.ui.fin(m[1], m[2]);
       else if (t === 'round') { this.seq = m[3]; this.ui.round(m[1], m[2]); }
+      else if (t === 'sync') { this.seq = m[3]; this.ui.sync(m); }
       else if (t === 'live') this.ui.go();
       else if (t === 'rend') this.ui.rend(m[1], m[2], m[3]);
       else if (t === 'st') {

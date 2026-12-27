@@ -49,8 +49,190 @@
     return true;
   }
 
+  // ---------- the map maker: a grid of 16 x 10 squares of 3 metres. The first and the last column are the two bases. ----------
+  const MW = 16, MH = 10, CELL = 3, MHX = MW * CELL / 2, MHZ = MH * CELL / 2;
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const THEMES = [{ name: 'Sunny yard', from: 'crateyard' }, { name: 'Neon night', from: 'neonruins' }, { name: 'Snow', from: 'frostoutpost' }];
+  // what a square can hold: 0 nothing, 1 wall, 2 crate, 3 platform, 4-7 a ramp going up to the east, south, west, north
+  const TOOLS = [{ v: 1, name: 'WALL', tip: 'Tall: nobody gets over it' }, { v: 2, name: 'CRATE', tip: 'Low cover you can jump on' }, { v: 3, name: 'PLATFORM', tip: 'High ground: reach it with a ramp' }, { v: 4, name: 'RAMP', tip: 'Stairs up. Click it again to turn it' }, { v: 0, name: 'ERASE', tip: 'Clear a square' }];
+  const MK_MODES = [['1v1', '1v1'], ['2v2', '2v2'], ['3v3', '3v3'], ['4v4', '4v4'], ['5v5', '5v5'], ['tdm', 'Team Deathmatch']];
+  const ARROW = ['\u25B6', '\u25BC', '\u25C0', '\u25B2'];
+  const blank = () => new Array(MW * MH).fill(0);
+  function starter() {
+    const g = blank(), put = (c, r, v) => { g[r * MW + c] = v; g[(MH - 1 - r) * MW + (MW - 1 - c)] = v >= 4 ? 4 + ((v - 4 + 2) % 4) : v; };
+    put(7, 2, 1); put(7, 3, 1); put(7, 4, 3); put(6, 4, 4); put(4, 1, 2); put(4, 6, 2); put(3, 4, 1); put(5, 8, 2); put(2, 8, 1);
+    return g;
+  }
+  function encode(m) {
+    let s = 'M' + (m.t | 0);
+    const e = [];
+    for (let r = 0; r < MH; r++) for (let c = 1; c < MW - 1; c++) e.push(m.g[r * MW + c] & 7);
+    for (let i = 0; i < e.length; i += 2) s += B64[e[i] * 8 + (e[i + 1] || 0)];
+    return s;
+  }
+  function decode(code) {
+    code = String(code || '').trim();
+    const n = (MW - 2) * MH / 2;
+    if (code.length !== n + 2 || code[0] !== 'M' || !THEMES[+code[1]] || !/^[0-9]$/.test(code[1])) return null;
+    const g = blank();
+    let k = 0;
+    for (let i = 0; i < n; i++) {
+      const v = B64.indexOf(code[i + 2]);
+      if (v < 0) return null;
+      for (const x of [v >> 3, v & 7]) { const r = (k / (MW - 2)) | 0, c = 1 + (k % (MW - 2)); g[r * MW + c] = x; k++; }
+    }
+    return { t: +code[1], g };
+  }
+  // is there open ground all the way from the blue side to the red side?
+  function connected(g) {
+    const seen = new Uint8Array(MW * MH), q = [];
+    for (let r = 0; r < MH; r++) { seen[r * MW] = 1; q.push(r * MW); }
+    while (q.length) {
+      const i = q.pop(), r = (i / MW) | 0, c = i % MW;
+      if (c === MW - 1) return true;
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const rr = r + dr, cc = c + dc, j = rr * MW + cc;
+        if (rr < 0 || rr >= MH || cc < 0 || cc >= MW || seen[j] || g[j]) continue;
+        seen[j] = 1; q.push(j);
+      }
+    }
+    return false;
+  }
+  let mk = null;   // the map on the drawing table
+
   const Extra = TR.Extra = {
     TIERS, ATT,
+
+    // ---- the copy bot: it has your weapons and your look, does what you do, and gets sharper every time you beat it ----
+    copyLv() { const v = S().copyLv; return typeof v === 'number' && v >= 0 && v <= 1 ? v : 0.4; },
+    copyDiff() {
+      const k = this.copyLv(), D = TR.DIFFS, a = k < 0.5 ? D.l1 : D.l2, b = k < 0.5 ? D.l2 : D.l3, u = k < 0.5 ? k * 2 : (k - 0.5) * 2, o = { name: 'Copy', tip: '' };
+      for (const f of ['react', 'aim', 'turn', 'dmg', 'speed', 'pause', 'see', 'nade', 'dodge']) o[f] = a[f] + (b[f] - a[f]) * u;
+      return o;
+    },
+    copyPct() { return Math.round(40 + this.copyLv() * 60); },
+    copyName() { return 'Copy ' + (TR.Net.nick(S().name) || 'You'); },
+    // a round is over: your copy learns from it
+    copyRound(won) {
+      S().copyLv = Math.max(0, Math.min(1, this.copyLv() + (won ? 0.07 : -0.05))); TR.save.store();
+      const d = this.copyDiff();
+      for (const c of TR.G.chars) if (c.copy && c.bot) { c.bot.diff = d; c.dmgMul = d.dmg; }
+      return 'Your copy ' + (won ? 'learned from that' : 'takes it easier now') + ': skill ' + this.copyPct() + '%';
+    },
+    matchStart() { this.q = []; this.mem = {}; },
+    // what you do, your copy does a moment later: jump, swap between your two guns, dance
+    step(dt) {
+      const G = TR.G, p = G.player;
+      if (!G.mode || !G.mode.copy || !p) return;
+      const q = this.q || (this.q = []), m = this.mem || (this.mem = {});
+      if (p.alive) {
+        const up = p.vy > 6 && !p.onGround, em = p.emote ? p.emote.id : '';
+        if (up && !m.up) q.push([G.time + 0.3, 'jump']);
+        if (p.cur !== m.cur && p.cur < 2) q.push([G.time + 0.45, 'swap', p.cur]);
+        if (em && em !== m.em) q.push([G.time + 0.5, 'emote', em]);
+        m.up = up; m.cur = p.cur; m.em = em;
+      }
+      for (const c of G.chars) {
+        if (!c.copy) continue;
+        if (c.emote && (!c.alive || (c.emote.t || 0) > 2.6 || (c.bot && c.bot.target))) c.emote = null;
+        if (!c.alive) continue;
+        while (q.length && q[0][0] <= G.time) {
+          const e = q.shift();
+          if (e[1] === 'jump') { if (c.onGround) c.vy = 7.4; }
+          else if (e[1] === 'swap') { if (c.swapT <= 0 || c.swapT === undefined) TR.Combat.swap(c, e[2]); }
+          else if (e[1] === 'emote' && TR.EMOTES[e[2]] && !(c.bot && c.bot.target)) c.emote = { id: e[2], t: 0 };
+        }
+      }
+      if (q.length > 40) q.length = 0;
+    },
+
+    // ---- the map maker ----
+    MW, MH,
+    myMap() { return decode(S().mymap) || { t: 0, g: starter() }; },
+    mapCode() { return encode(this.myMap()); },
+    mapDef() {
+      const m = this.myMap(), th = THEMES[m.t] || THEMES[0], src = TR.MAPS.find((x) => x.id === th.from) || TR.MAPS[0], g = m.g, zs = [-12, -8, -4, 0, 4, 8, 12];
+      const mix = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+      return {
+        id: 'custom', name: 'My Map', desc: 'A map built in the map maker.', hx: MHX, hz: MHZ, seed: 11, custom: true,
+        bases: [{ x: -MHX + 3, z: 0 }, { x: MHX - 3, z: 0 }],
+        spawns: [zs.map((z) => ({ x: -MHX + 1.5, z })), zs.map((z) => ({ x: MHX - 1.5, z: -z }))],
+        pads: [], pal: src.pal, env: src.env,
+        build(b) {
+          const wall = mix(src.pal.wall, 0.9), trim = mix(src.pal.wall, 0.55), wood = [0.72, 0.55, 0.35], steel = [0.5, 0.54, 0.6], line = [0.96, 0.84, 0.25];
+          for (let r = 0; r < MH; r++) for (let c = 0; c < MW; c++) {
+            const v = g[r * MW + c], x = -MHX + CELL * (c + 0.5), z = -MHZ + CELL * (r + 0.5);
+            if (v === 1) { b.box(x, z, CELL, CELL, 3.4, wall); b.box(x, z, CELL + 0.06, CELL + 0.06, 0.25, trim, { y: 3.2, solid: false, flat: true }); }
+            else if (v === 2) { b.box(x, z, 2, 2, 1.1, wood); b.box(x, z, 2.08, 2.08, 0.14, mix(wood, 0.6), { y: 0.48, solid: false, flat: true }); }
+            else if (v === 3) { b.box(x, z, CELL, CELL, 2.2, steel); b.box(x, z, CELL + 0.04, CELL + 0.04, 0.1, line, { y: 2.13, solid: false, flat: true }); }
+            else if (v >= 4) {
+              // a ramp is four steps, up towards the side the arrow points at
+              const d = v - 4, ux = d === 0 ? 1 : d === 2 ? -1 : 0, uz = d === 1 ? 1 : d === 3 ? -1 : 0;
+              for (let i = 0; i < 4; i++) {
+                const o = -1.125 + 0.75 * i;
+                b.box(x + ux * o, z + uz * o, ux ? 0.75 : CELL, uz ? 0.75 : CELL, 0.55 * (i + 1), steel, { flat: true });
+              }
+              b.box(x + ux * 1.125, z + uz * 1.125, ux ? 0.79 : CELL + 0.04, uz ? 0.79 : CELL + 0.04, 0.08, line, { y: 2.14, solid: false, flat: true });
+            }
+          }
+        }
+      };
+    },
+    // open the drawing table. cb.play(modeId) starts a match on the map.
+    mkOpen(cb) {
+      const $ = (id) => document.getElementById(id), msg = (t, bad) => { $('mkMsg').textContent = t; $('mkMsg').style.color = bad ? '#ff8a7a' : ''; };
+      mk = this.myMap();
+      let tool = 1, mode = MK_MODES.some((x) => x[0] === S().mode) ? S().mode : '2v2', down = false, last = -1;
+      const keep = () => { S().mymap = encode(mk); TR.save.store(); };
+      const cellHtml = (i) => { const v = mk.g[i], c = i % MW; return '<i data-i="' + i + '" class="' + (c === 0 ? 'base b' : c === MW - 1 ? 'base r' : 'c' + Math.min(v, 4)) + '">' + (v >= 4 ? ARROW[v - 4] : '') + '</i>'; };
+      const draw = () => {
+        let h = '';
+        for (let i = 0; i < MW * MH; i++) h += cellHtml(i);
+        $('mkGrid').innerHTML = h;
+        $('mkTools').innerHTML = TOOLS.map((t) => '<button class="' + (t.v === tool ? 'on' : '') + '" data-v="' + t.v + '"><b>' + t.name + '</b><small>' + t.tip + '</small></button>').join('');
+        $('mkTheme').innerHTML = THEMES.map((t, i) => '<button class="' + (i === mk.t ? 'on' : '') + '" data-v="' + i + '">' + t.name + '</button>').join('');
+        $('mkMode').innerHTML = MK_MODES.map((x) => '<button class="' + (x[0] === mode ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>').join('');
+      };
+      const paint = (i, first) => {
+        const c = i % MW;
+        if (!(i >= 0) || c === 0 || c === MW - 1) { if (first) msg('The blue and the red base stay empty, so everyone has room to start.', true); return; }
+        if (!first && i === last) return;
+        const v = mk.g[i];
+        mk.g[i] = tool === 4 ? (v >= 4 && first ? 4 + ((v - 3) % 4) : v >= 4 ? v : 4) : tool;
+        last = i;
+        const el = $('mkGrid').children[i], t = document.createElement('div');
+        t.innerHTML = cellHtml(i); el.replaceWith(t.firstChild);
+        keep(); msg('');
+      };
+      const at = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.parentNode === $('mkGrid') ? +el.dataset.i : -1; };
+      const G = $('mkGrid');
+      G.onpointerdown = (e) => { e.preventDefault(); down = true; last = -1; paint(at(e), true); };
+      G.onpointermove = (e) => { if (down) paint(at(e), false); };
+      window.addEventListener('pointerup', () => { down = false; });
+      const pick = (id, fn) => { $(id).onclick = (e) => { const b = e.target.closest('button'); if (!b) return; A.init(); A.play('ui'); fn(b.dataset.v); draw(); }; };
+      pick('mkTools', (v) => { tool = +v; });
+      pick('mkTheme', (v) => { mk.t = +v; keep(); });
+      pick('mkMode', (v) => { mode = v; });
+      $('mkClear').onclick = () => { A.init(); A.play('ui'); mk.g = blank(); keep(); draw(); msg('Cleared. Start drawing.'); };
+      $('mkCopy').onclick = () => {
+        const code = encode(mk), done = () => msg('Code copied. Send it to a friend: they open the map maker, paste it in the box and press LOAD CODE.');
+        A.init(); A.play('buy'); $('mkCode').value = code; $('mkCode').select();
+        try { navigator.clipboard.writeText(code).then(done, () => msg('This is your code. Copy it from the box and send it to a friend.')); } catch (e) { msg('This is your code. Copy it from the box and send it to a friend.'); }
+      };
+      $('mkLoad').onclick = () => {
+        const m = decode($('mkCode').value);
+        A.init();
+        if (!m) { A.play('empty'); msg('That is not a map code. A map code starts with M and has ' + ((MW - 2) * MH / 2 + 2) + ' letters and numbers.', true); return; }
+        A.play('buy'); mk = m; keep(); draw(); msg('Map loaded. Press PLAY THIS MAP, or change it first.');
+      };
+      $('mkPlay').onclick = () => {
+        A.init();
+        if (!connected(mk.g)) { A.play('empty'); msg('Leave an open path on the ground from the blue side to the red side.', true); return; }
+        keep(); cb.play(mode);
+      };
+      $('mkCode').value = ''; draw();
+      msg('Pick a tool, then click or drag on the squares. Blue starts on the left, red on the right.');
+    },
     // ---- clans ----
     clan() { const c = String(S().clan || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); return c.length >= 2 && TR.Net.clean(c, 4).indexOf('*') < 0 ? c : ''; },
     tagged(name) { const c = this.clan(); return c ? '[' + c + '] ' + name : name; },

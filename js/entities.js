@@ -1873,7 +1873,7 @@
 
       // --- out of bullets with a rival close: pull the pistol instead of reloading in their face ---
       const side = c.weapons[1];
-      if (b.diff.dodge && side && !side.def.melee && !side.def.throw && c.swapT <= 0) {
+      if (!c.copy && b.diff.dodge && side && !side.def.melee && !side.def.throw && c.swapT <= 0) {   // (a copy bot holds the gun you hold)
         if (c.cur === 0 && t && c.wep.ammo <= 0 && b.targetDist < 14 && side.ammo > 0) Combat.swap(c, 1);
         else if (c.cur === 1 && (!t || c.wep.ammo <= 0)) { Combat.swap(c, 0); if (c.wep.ammo <= 0) Combat.reload(c); }
       }

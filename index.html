@@ -94,6 +94,20 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .arsub{background:var(--c);color:#1a1300;font-weight:900;text-align:center;padding:3px 0;font-size:12px;letter-spacing:2px}
 .arstat{display:flex;justify-content:space-between;gap:12px;padding:5px 16px;font-size:14px;border-top:1px solid rgba(255,255,255,.08)} .arstat span{opacity:.7;font-weight:700} .arstat b{font-weight:900;text-align:right}
 .btn:disabled{opacity:.45;pointer-events:none}
+#hud.watch #hp,#hud.watch #ammo,#hud.watch #cash,#hud.watch #help,#hud.watch #cross,#hud.watch #reloadBar,#hud.watch #slots{display:none!important}
+/* the map maker */
+#mapmk .panel{zoom:var(--pm,1);width:980px;padding:14px 20px} #mapmk h1{margin:0}
+.mkcols{display:flex;gap:14px;align-items:flex-start;margin-top:8px} .mkside{flex:1;min-width:0} .mkside h2{font-size:11px;letter-spacing:1.5px;opacity:.7;margin:0 0 4px;text-transform:uppercase} .mkside .mkbtns{margin-bottom:10px}
+#mkTools{flex-direction:column} #mkTools button{flex:0 0 auto;padding:5px 9px}
+.mkbtns{display:flex;gap:6px;flex-wrap:wrap} .mkbtns button{flex:1 1 0;min-width:0;font:inherit;color:#fff;background:#232b49;border:2px solid transparent;border-radius:10px;padding:6px 8px;text-align:left}
+.mkbtns button b{display:block;font-size:13px;font-weight:900;letter-spacing:.5px} .mkbtns button small{display:block;font-size:10.5px;opacity:.7;font-weight:600;line-height:1.15} .mkbtns button.on{border-color:var(--gold);background:#4f4318}
+.mkbtns.s button{flex:0 0 auto;font-size:12px;font-weight:800;padding:5px 9px}
+#mkGrid{flex:0 0 610px;display:grid;grid-template-columns:repeat(16,1fr);gap:2px;margin:0;touch-action:none;user-select:none;-webkit-user-select:none;background:#0c1020;padding:4px;border-radius:10px}
+#mkGrid i{aspect-ratio:1/1;border-radius:3px;background:#27304f;font-style:normal;display:flex;align-items:center;justify-content:center;font-size:15px;color:#12162a;position:relative;cursor:pointer}
+#mkGrid i.base{cursor:not-allowed} #mkGrid i.base.b{background:#2c4a8f} #mkGrid i.base.r{background:#8f3030}
+#mkGrid i.c1{background:#aeb6c8;box-shadow:inset 0 0 0 3px #6d7486} #mkGrid i.c2{background:#27304f} #mkGrid i.c2::after{content:"";position:absolute;inset:18%;background:#b88d59;border-radius:2px;box-shadow:inset 0 0 0 2px #7a5a34}
+#mkGrid i.c3{background:#7f8a9c;box-shadow:inset 0 0 0 2px #f5d640} #mkGrid i.c4{background:repeating-linear-gradient(90deg,#7f8a9c 0 25%,#6a7486 25% 50%);color:#f5d640;font-weight:900;text-shadow:0 1px 0 #000}
+.mkrow{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:6px} .mkrow span{font-size:11px;font-weight:900;letter-spacing:1.5px;opacity:.7} .mkrow input{flex:1 1 180px;min-width:0;font:inherit;font-weight:800;font-size:13px;padding:6px 10px;border-radius:10px;border:2px solid #39446e;background:#11162a;color:#fff}
 /* rank badges, attachments, clan tag */
 .rkb{display:inline-block;font-style:normal;font-size:10px;font-weight:900;letter-spacing:.5px;color:#12162a;border-radius:5px;padding:1px 5px;margin-left:5px;vertical-align:middle}
 .rkline{font-size:15px;font-weight:800;margin:0 0 8px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.07);text-align:left} .rkline em{font-style:normal;font-weight:900;margin-left:4px} .rkline em.up{color:#6fdc55} .rkline em.dn{color:var(--red)} .rkline small{opacity:.75;font-weight:700}
@@ -581,7 +595,7 @@ body.touch .opt{padding:12px 8px}
         <div class="rules" id="rules"></div>
       </div>
       <div class="col">
-        <h2>Weapons</h2><div class="shoprow"><button class="btn alt" id="btnShop">LOADOUT &amp; SHOP</button><button class="btn alt" id="btnRange">SHOOTING RANGE</button><span id="shopInfo"></span></div>
+        <h2>Weapons</h2><div class="shoprow"><button class="btn alt" id="btnShop">LOADOUT &amp; SHOP</button><button class="btn alt" id="btnRange">SHOOTING RANGE</button><button class="btn alt" id="btnMaker">MAP MAKER</button><span id="shopInfo"></span></div>
         <h2>Perk</h2><div class="grid g2" id="optPerk"></div>
       </div>
     </div>
@@ -601,10 +615,26 @@ body.touch .opt{padding:12px 8px}
     <label class="onrow"><span>Your name in the game</span><input id="onName" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Player"></label>
     <div class="onbox">
       <div><h2>Start a new room</h2><button class="btn" id="onCreate">CREATE ROOM</button></div>
-      <div><h2>Join a friend's room</h2><div class="onjoin"><input id="onCode" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="btn" id="onJoin">JOIN</button></div></div>
+      <div><h2>Join a friend's room</h2><div class="onjoin"><input id="onCode" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code"><button class="btn" id="onJoin">JOIN</button><button class="btn alt" id="onWatch" title="Join the room only to watch the match">WATCH</button></div></div>
     </div>
     <div class="lotip" id="onMsg"></div>
     <div class="rules">Stay safe: other players see the name you type here and what you write in the chat. Never share your real name, where you live, or a password.<br>Voice chat: your microphone stays off until you press MIC, and only the people in your room can hear you.</div>
+  </div>
+</div>
+
+<div id="mapmk" class="screen hidden">
+  <div class="panel">
+    <div class="lhead"><h1>MAP MAKER</h1><div class="rhead"><button class="btn small" id="mkPlay">PLAY THIS MAP</button><button class="btn alt small" id="mkBack">BACK</button></div></div>
+    <div class="mkcols">
+      <div id="mkGrid"></div>
+      <div class="mkside">
+        <h2>Tool</h2><div class="mkbtns" id="mkTools"></div>
+        <h2>Look</h2><div class="mkbtns s" id="mkTheme"></div>
+        <h2>Play as</h2><div class="mkbtns s" id="mkMode"></div>
+      </div>
+    </div>
+    <div class="mkrow"><input id="mkCode" type="text" maxlength="90" autocomplete="off" spellcheck="false" placeholder="Paste a friend's map code here" aria-label="Map code"><button class="btn alt small" id="mkLoad">LOAD CODE</button><button class="btn alt small" id="mkCopy">COPY MY CODE</button><button class="btn alt small" id="mkClear">CLEAR</button></div>
+    <div class="lotip" id="mkMsg"></div>
   </div>
 </div>
 
@@ -622,6 +652,7 @@ body.touch .opt{padding:12px 8px}
       <div class="col">
         <h2>Teams</h2>
         <div class="teams"><div class="team b"><h3>BLUE TEAM</h3><div id="roomB"></div></div><div class="team r"><h3>RED TEAM</h3><div id="roomR"></div></div></div>
+        <div class="rules hidden" id="roomSpec"></div>
         <div class="rules" id="roomInfo"></div>
       </div>
       <div class="col">
@@ -752,7 +783,7 @@ body.touch .opt{padding:12px 8px}
     <div class="set"><span id="setSensLbl">Mouse speed</span><input type="range" id="setSens" min="0.3" max="2.5" step="0.05"><b id="setSensN"></b></div>
     <div id="setKeysBox"><h2>Keys <i>click one, then press the new key</i></h2><div id="setKeys"></div></div>
     <div id="setMsg"></div>
-    <div class="row"><button class="btn alt small" id="setKeysReset">RESET KEYS</button><button class="btn alt small" id="setTut">PLAY TUTORIAL</button><button class="btn small" id="setDone">DONE</button></div>
+    <div class="row"><button class="btn alt small" id="setKc">KILLCAM: ON</button><button class="btn alt small" id="setKeysReset">RESET KEYS</button><button class="btn alt small" id="setTut">PLAY TUTORIAL</button><button class="btn small" id="setDone">DONE</button></div>
   </div>
 </div>
 
@@ -760,17 +791,17 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900034"></script>
-<script src="js/render.js?v=1798900034"></script>
-<script src="js/maps.js?v=1798900034"></script>
-<script src="js/entities.js?v=1798900034"></script>
-<script src="js/net.js?v=1798900034"></script>
-<script src="js/prog.js?v=1798900034"></script>
-<script src="js/veh.js?v=1798900034"></script>
-<script src="js/more.js?v=1798900034"></script>
-<script src="js/modes.js?v=1798900034"></script>
-<script src="js/team.js?v=1798900034"></script>
-<script src="js/extra.js?v=1798900034"></script>
-<script src="js/game.js?v=1798900034"></script>
+<script src="js/core.js?v=1798900035"></script>
+<script src="js/render.js?v=1798900035"></script>
+<script src="js/maps.js?v=1798900035"></script>
+<script src="js/entities.js?v=1798900035"></script>
+<script src="js/net.js?v=1798900035"></script>
+<script src="js/prog.js?v=1798900035"></script>
+<script src="js/veh.js?v=1798900035"></script>
+<script src="js/more.js?v=1798900035"></script>
+<script src="js/modes.js?v=1798900035"></script>
+<script src="js/team.js?v=1798900035"></script>
+<script src="js/extra.js?v=1798900035"></script>
+<script src="js/game.js?v=1798900035"></script>
 </body>
 </html>
