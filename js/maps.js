@@ -706,6 +706,179 @@
     })
   ];
 
+  // ---------- hide and seek maps ----------
+  // Mazes full of nooks, with loose things all over to hide among. Nobody fights for a side here, so they need no bases.
+  // A maze of rooms on a grid. Every room can be reached (the doors first make one long tree through all of them),
+  // then more doors are cut and some walls are left out, which gives loops and big halls.
+  function mazeWalls(b, def, o) {
+    const hx = def.hx, hz = def.hz, cw = o.cell, nx = Math.round(2 * hx / cw), nz = Math.round(2 * hz / cw), H = o.h, T = o.t, gap = 2.4;
+    const id = (i, j) => j * nx + i, X = (i) => -hx + i * cw, Z = (j) => -hz + j * cw;
+    // 'x' wall (i,j) stands between room (i,j) and room (i+1,j); 'z' wall between (i,j) and (i,j+1). 0 wall, 1 door, 2 nothing there
+    const ex = new Uint8Array(nx * nz), ez = new Uint8Array(nx * nz), seen = new Uint8Array(nx * nz), stack = [id(0, nz >> 1)];
+    seen[stack[0]] = 1;
+    while (stack.length) {
+      const c = stack[stack.length - 1], i = c % nx, j = (c / nx) | 0, way = [];
+      if (i + 1 < nx && !seen[id(i + 1, j)]) way.push([i + 1, j, ex, i, j]);
+      if (i > 0 && !seen[id(i - 1, j)]) way.push([i - 1, j, ex, i - 1, j]);
+      if (j + 1 < nz && !seen[id(i, j + 1)]) way.push([i, j + 1, ez, i, j]);
+      if (j > 0 && !seen[id(i, j - 1)]) way.push([i, j - 1, ez, i, j - 1]);
+      if (!way.length) { stack.pop(); continue; }
+      const q = way[Math.floor(b.rnd() * way.length)];
+      q[2][id(q[3], q[4])] = b.rnd() < o.hall ? 2 : 1;
+      seen[id(q[0], q[1])] = 1; stack.push(id(q[0], q[1]));
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) for (const e of [ex, ez]) {
+      if ((e === ex ? i + 1 >= nx : j + 1 >= nz) || e[id(i, j)]) continue;
+      const r = b.rnd(); e[id(i, j)] = r < o.hall ? 2 : r < o.hall + o.door ? 1 : 0;
+    }
+    for (const q of o.open || []) (q[2] === 'x' ? ex : ez)[id(q[0], q[1])] = 2;
+    const piece = (x, z, sx, sz) => {
+      b.box(x, z, sx, sz, H, o.col, { flat: !o.rough });
+      if (o.skirt) nb(b, x, z, sx + 0.06, sz + 0.06, 0.22, o.skirt, 0);
+      if (o.band) nb(b, x, z, sx + 0.04, sz + 0.04, 0.09, o.band, o.bandY || 1);
+      if (o.top) nb(b, x, z, sx + 0.1, sz + 0.1, 0.16, o.top, H - 0.06);
+    };
+    // one wall: a is where it starts along its length, (px, pz) says which way it runs
+    const wall = (kind, x, z, alongZ) => {
+      if (kind === 2) return;
+      const put = (from, to) => { const len = to - from, mid = (from + to) / 2; if (len < 0.05) return; if (alongZ) piece(x, z + mid, T, len); else piece(x + mid, z, len, T); };
+      if (kind === 0) { put(0, cw); return; }
+      const g = 1.5 + Math.floor(b.rnd() * (cw - 2));          // the middle of the doorway, always in the middle of a metre square so bots find it
+      put(0, g - gap / 2); put(g + gap / 2, cw);
+      if (o.lintel) { if (alongZ) b.box(x, z + g, T, gap, H - o.lintel, o.col, { y: o.lintel, flat: true }); else b.box(x + g, z, gap, T, H - o.lintel, o.col, { y: o.lintel, flat: true }); }
+    };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      if (i + 1 < nx) wall(ex[id(i, j)], X(i + 1), Z(j), true);
+      if (j + 1 < nz) wall(ez[id(i, j)], X(i), Z(j + 1), false);
+    }
+    // a post where the walls meet (in a hall with no walls it is a pillar)
+    const skip = o.skip || [];
+    for (let j = 1; j < nz; j++) for (let i = 1; i < nx; i++) {
+      if (skip.some((q) => q[0] === i && q[1] === j)) continue;
+      b.box(X(i), Z(j), o.post, o.post, H, o.postCol || o.col, { flat: !o.rough });
+      if (o.skirt) nb(b, X(i), Z(j), o.post + 0.06, o.post + 0.06, 0.22, o.skirt, 0);
+      if (o.top) nb(b, X(i), Z(j), o.post + 0.14, o.post + 0.14, 0.2, o.top, H - 0.04);
+    }
+    return { nx, nz, X, Z, ex, ez, id };
+  }
+  // A warehouse rack: steel uprights, orange beams and boxes on every shelf.
+  function rack(b, x, z, len, alongX) {
+    const sx = alongX ? len : 1, sz = alongX ? 1 : len, H = 3.2, steel = [0.16, 0.3, 0.55], beam = [0.95, 0.5, 0.12], bays = Math.max(2, Math.round(len / 2.3));
+    const card = [[0.72, 0.56, 0.36], [0.62, 0.46, 0.28], [0.8, 0.66, 0.44], [0.3, 0.5, 0.7], [0.75, 0.75, 0.78], [0.7, 0.25, 0.2]];
+    for (const s of solid(b, x, z, sx, sz, H, [0.2, 0.21, 0.25], { flat: true })) {
+      const cx = x * s, cz = z * s;
+      for (const y of [0.1, 1.12, 2.14, 3.14]) nb(b, cx, cz, sx + 0.1, sz + 0.1, 0.1, beam, y);
+      for (let k = 0; k <= bays; k++) { const t = -len / 2 + k * len / bays; if (alongX) nb(b, cx + t, cz, 0.14, sz + 0.16, H + 0.12, steel, 0); else nb(b, cx, cz + t, sx + 0.16, 0.14, H + 0.12, steel, 0); }
+      for (let k = 0; k < bays; k++) for (const y of [0.2, 1.22, 2.24]) for (const e of [-1, 1]) {
+        if (b.rnd() < 0.2) continue;
+        const t = -len / 2 + (k + 0.5) * len / bays + (b.rnd() - 0.5) * 0.5, w = 0.7 + b.rnd() * 0.9, h = 0.4 + b.rnd() * 0.42, c = card[Math.floor(b.rnd() * card.length)];
+        if (alongX) nb(b, cx + t, cz + e * (sz / 2 + 0.03), w, 0.08, h, c, y); else nb(b, cx + e * (sx / 2 + 0.03), cz + t, 0.08, w, h, c, y);
+      }
+    }
+  }
+  const HIDE_Z = [-4.2, -1.8, 1.8, 4.2];
+  TR.HIDEMAPS = [
+    {
+      id: 'yellowrooms', name: 'Yellow Rooms', desc: 'A maze of empty yellow office rooms that never seems to end. Humming lights, old carpet.',
+      hx: 30, hz: 24, seed: 77, bases: null, pads: [], ceil: 3.4, decoys: 56, seekTime: 150, kinds: ['crate', 'chair', 'plant', 'cone', 'barrel'],
+      spawns: [[-28.2, -25.8].reduce((a, x) => a.concat(HIDE_Z.map((z) => ({ x, z }))), []), [28.2, 25.8].reduce((a, x) => a.concat(HIDE_Z.map((z) => ({ x, z }))), [])],
+      pal: { ground: [0.5, 0.42, 0.24], wall: [0.8, 0.7, 0.36] },
+      env: { skyTop: [0.5, 0.44, 0.22], fog: [0.6, 0.53, 0.27], sun: [0.3, 0.9, 0.3], sunCol: [0.05, 0.05, 0.03], amb: [1.1, 1.02, 0.72], fogD: 0.017, sunDisc: 0 },
+      build(b) {
+        const hx = this.hx, hz = this.hz, H = this.ceil;
+        const wall = [0.84, 0.74, 0.36], skirt = [0.5, 0.42, 0.2], band = [0.7, 0.6, 0.27], tile = [0.84, 0.82, 0.72], lamp = [1, 0.97, 0.82], wood = [0.55, 0.4, 0.24], grey = [0.56, 0.58, 0.6], part = [0.5, 0.52, 0.42];
+        const g = mazeWalls(b, this, { cell: 6, h: H, t: 0.3, col: wall, skirt, band, bandY: 1.02, hall: 0.24, door: 0.3, lintel: 2.3, post: 0.5,
+          open: [[0, 3, 'z'], [9, 3, 'z'], [4, 3, 'x'], [4, 4, 'x'], [4, 3, 'z'], [5, 3, 'z']] });
+        b.box(0, 0, 2 * hx, 2 * hz, 0.3, tile, { y: H, flat: true });        // the ceiling
+        for (let x = -hx + 3; x < hx; x += 3) nb(b, x, 0, 0.05, 2 * hz, 0.02, dk(tile, 0.8), H - 0.02);
+        for (let z = -hz + 3; z < hz; z += 3) nb(b, 0, z, 2 * hx, 0.05, 0.02, dk(tile, 0.8), H - 0.02);
+        for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) {
+          const cx = g.X(i) + 3, cz = g.Z(j) + 3, home = (i === 0 || i === g.nx - 1) && (j === 3 || j === 4), dark = b.rnd() < 0.13;
+          // a strip light in every room; a few have gone out
+          nb(b, cx, cz, 1.9, 0.9, 0.05, [0.5, 0.5, 0.46], H - 0.05); nb(b, cx, cz, 1.7, 0.7, 0.05, dark ? [0.4, 0.4, 0.34] : lamp, H - 0.08, dark ? 0 : 1);
+          const f = b.rnd(), turn = b.rnd() < 0.5;
+          if (home) continue;
+          if (f < 0.14) { b.box(cx, cz, 1.3, 1.3, H, wall, { flat: true }); nb(b, cx, cz, 1.36, 1.36, 0.22, skirt, 0); nb(b, cx, cz, 1.34, 1.34, 0.09, band, 1.02); }   // a fat pillar
+          else if (f < 0.32) {                                                                                                                                     // a desk with a screen
+            const sx = turn ? 1.7 : 0.8, sz = turn ? 0.8 : 1.7;
+            b.box(cx, cz, sx, sz, 0.74, wood, { flat: true }); nb(b, cx, cz, sx + 0.08, sz + 0.08, 0.06, dk(wood, 1.25), 0.74);
+            nb(b, cx, cz, turn ? 0.5 : 0.06, turn ? 0.06 : 0.5, 0.34, [0.1, 0.1, 0.12], 0.86); nb(b, cx, cz, 0.16, 0.16, 0.08, [0.1, 0.1, 0.12], 0.8);
+          } else if (f < 0.44) {                                                                                                                                   // filing cabinets back to back
+            const sx = turn ? 1.5 : 0.9, sz = turn ? 0.9 : 1.5;
+            b.box(cx, cz, sx, sz, 1.35, grey, { flat: true });
+            for (const y of [0.34, 0.68, 1.02]) nb(b, cx, cz, sx + 0.03, sz + 0.03, 0.03, dk(grey, 0.6), y);
+          } else if (f < 0.56) { b.box(cx, cz, 1.9, 0.16, 1.3, part, { flat: true }); b.box(cx, cz, 0.16, 1.9, 1.3, part, { flat: true }); nb(b, cx, cz, 1.94, 0.2, 0.06, dk(part, 0.7), 1.3); nb(b, cx, cz, 0.2, 1.94, 0.06, dk(part, 0.7), 1.3); }   // low screens in a cross
+          else if (f < 0.64) {                                                                                                                                     // a pile of moving boxes
+            const c = [0.72, 0.56, 0.36];
+            b.box(cx - 0.4, cz - 0.3, 0.9, 0.9, 0.8, c); b.box(cx + 0.5, cz + 0.3, 0.8, 0.8, 0.7, dk(c, 0.9)); b.box(cx - 0.35, cz - 0.3, 0.7, 0.7, 0.6, dk(c, 1.1), { y: 0.8 });
+          }
+          if (b.rnd() < 0.3) nb(b, cx + (b.rnd() - 0.5) * 3, cz + (b.rnd() - 0.5) * 3, 0.9 + b.rnd() * 1.4, 0.8 + b.rnd() * 1.2, 0.012, [0.5, 0.42, 0.24]);          // a damp patch in the carpet
+        }
+        // green way-out signs that never lead anywhere
+        for (const q of [[-12, -18.14], [18, 6.14], [-6, 12.14], [12, -6.14]]) { nb(b, q[0], q[1], 0.9, 0.05, 0.3, [0.1, 0.8, 0.35], 2.55, 1); nb(b, q[0], q[1], 1.0, 0.04, 0.4, [0.1, 0.12, 0.1], 2.5); }
+      }
+    },
+    {
+      id: 'depot', name: 'Storage Depot', desc: 'A warehouse at night. Long aisles of racks, crates and containers.',
+      hx: 28, hz: 20, seed: 41, bases: null, pads: [], ceil: 6, decoys: 50, seekTime: 120, kinds: ['crate', 'barrel', 'cone'],
+      spawns: spawnsAt(25.5, [-5, -3, -1, 1, 3, 5]),
+      pal: { ground: [0.44, 0.45, 0.47], wall: [0.46, 0.5, 0.56] },
+      env: { skyTop: [0.1, 0.13, 0.22], fog: [0.3, 0.33, 0.38], sun: [0.3, 0.9, 0.3], sunCol: [0.05, 0.05, 0.06], amb: [0.9, 0.92, 0.98], fogD: 0.011, sunDisc: 0 },
+      build(b) {
+        const hx = this.hx, hz = this.hz, H = this.ceil, yel = [0.95, 0.8, 0.15], roof = [0.3, 0.32, 0.36], lamp = [1, 0.98, 0.9];
+        b.box(0, 0, 2 * hx, 2 * hz, 0.3, roof, { y: H, flat: true });
+        for (let x = -24; x <= 24; x += 8) nb(b, x, 0, 0.3, 2 * hz, 0.4, dk(roof, 0.7), H - 0.4);                     // roof beams
+        for (let x = -20; x <= 20; x += 8) for (let z = -15; z <= 15; z += 6) { nb(b, x, z, 0.06, 0.06, 0.7, [0.1, 0.1, 0.1], H - 0.7); nb(b, x, z, 0.9, 0.9, 0.16, [0.2, 0.2, 0.22], H - 0.86); nb(b, x, z, 0.7, 0.7, 0.05, lamp, H - 0.9, 1); }
+        rack(b, -15, -15, 12, true); rack(b, 2, -15, 10, true); rack(b, -9, -9, 12, true); rack(b, 9, -9, 10, true); rack(b, -17, -3, 8, true); rack(b, -4.5, -3, 7, true);
+        container(b, 18, -15.5, 6, 2.4, 2.6, [0.2, 0.45, 0.75]); container(b, 23.5, -9, 2.4, 6, 2.6, [0.75, 0.3, 0.22]);
+        const wd = [0.66, 0.47, 0.25];
+        crate(b, 11, -17.6, 2, 2, 1.7, wd); crate(b, -24, -17, 2.2, 2.2, 2, wd); crate(b, -22.2, -17.5, 1.3, 1.3, 1.1, dk(wd, 0.9)); crate(b, 18, -4, 2, 2, 1.6, wd); crate(b, 19.7, -5.3, 1.2, 1.2, 1, dk(wd, 1.1));
+        crate(b, 0, -6, 1.6, 1.6, 1.3, wd); crate(b, -25.6, -9, 1.8, 1.8, 1.5, dk(wd, 0.9)); crate(b, 13.5, -3.2, 1.5, 1.5, 1.2, wd);
+        // a fork-lift truck parked in an aisle
+        for (const s of solid(b, 8, -3, 1.4, 2.4, 1.5, yel, { flat: true })) {
+          const cx = 8 * s, cz = -3 * s;
+          nb(b, cx, cz - s * 1.4, 0.16, 0.16, 2.6, [0.15, 0.15, 0.17], 0); nb(b, cx - 0.4, cz - s * 1.4, 0.1, 0.1, 2.6, [0.15, 0.15, 0.17], 0); nb(b, cx + 0.4, cz - s * 1.4, 0.1, 0.1, 2.6, [0.15, 0.15, 0.17], 0);
+          nb(b, cx - 0.35, cz - s * 1.9, 0.12, 1.0, 0.07, [0.6, 0.62, 0.66], 0.12); nb(b, cx + 0.35, cz - s * 1.9, 0.12, 1.0, 0.07, [0.6, 0.62, 0.66], 0.12);
+          nb(b, cx, cz + s * 0.3, 1.3, 1.3, 0.08, [0.15, 0.15, 0.17], 2.1); for (const ex of [-0.6, 0.6]) for (const ez of [-0.3, 0.9]) nb(b, cx + ex, cz + s * ez, 0.07, 0.07, 0.62, [0.15, 0.15, 0.17], 1.5);
+        }
+        // yellow lanes painted on the floor, and striped bays by the big doors
+        for (const z of [-12, -6, 0, 6, 12]) nb(b, 0, z, 2 * hx - 8, 0.12, 0.012, yel);
+        for (const s of [-1, 1]) { nb(b, s * 22, 0, 0.12, 2 * hz - 4, 0.012, yel); for (let i = 0; i < 6; i++) nb(b, s * (hx - 1.2), -5 + i * 2, 1.6, 0.5, 0.012, i % 2 ? yel : [0.12, 0.12, 0.13]); }
+        // roller doors and numbers on the end walls
+        for (const s of [-1, 1]) for (const z of [-12, 0, 12]) { nb(b, s * (hx - 0.03), z, 0.06, 5, 4, [0.62, 0.64, 0.68], 0); for (let y = 0.4; y < 4; y += 0.4) nb(b, s * (hx - 0.06), z, 0.04, 5, 0.04, [0.45, 0.47, 0.5], y); }
+        wallText(b, this, 'DEPOT', 'n', gapNear(hx, 0), 4.3, 0.26, yel, 0.5); wallText(b, this, 'AISLE A', 'n', gapNear(hx, -16), 1.8, 0.18, [0.8, 0.82, 0.86]); wallText(b, this, 'AISLE B', 's', gapNear(hx, 16), 1.8, 0.18, [0.8, 0.82, 0.86]);
+        wallTrim(b, this, { band: yel, bandY: 2.9, bandH: 0.16, skirt: [0.3, 0.32, 0.36] });
+      }
+    },
+    {
+      id: 'hedgemaze', name: 'Hedge Maze', desc: 'A garden maze at sunset. Tall hedges, flower beds and a fountain in the middle.',
+      hx: 28, hz: 20, seed: 23, bases: null, pads: [], decoys: 52, seekTime: 150, kinds: ['bush', 'plant', 'barrel', 'crate'],
+      spawns: [[-26.9, -25.6].reduce((a, x) => a.concat([-2.6, -0.9, 0.9, 2.6].map((z) => ({ x, z }))), []), [26.9, 25.6].reduce((a, x) => a.concat([-2.6, -0.9, 0.9, 2.6].map((z) => ({ x, z }))), [])],
+      pal: { ground: [0.4, 0.6, 0.3], wall: [0.18, 0.4, 0.18] },
+      env: { skyTop: [0.3, 0.34, 0.72], fog: [0.98, 0.72, 0.52], sun: [0.72, 0.42, 0.34], sunCol: [0.95, 0.66, 0.42], amb: [0.7, 0.68, 0.72], fogD: 0.008 },
+      build(b) {
+        const hx = this.hx, hz = this.hz, hedge = [0.2, 0.47, 0.2], top = [0.3, 0.58, 0.26], stone = [0.74, 0.72, 0.68], water = [0.3, 0.65, 0.9];
+        const g = mazeWalls(b, this, { cell: 4, h: 2.6, t: 1, col: hedge, top, rough: true, hall: 0.1, door: 0.26, post: 1.06, postCol: dk(hedge, 0.92),
+          open: [[0, 4, 'z'], [13, 4, 'z'], [6, 4, 'x'], [6, 5, 'x'], [6, 4, 'z'], [7, 4, 'z']], skip: [[7, 5]] });
+        // the fountain in the middle of the maze
+        b.box(0, 0, 2.2, 2.2, 0.5, stone, { flat: true }); nb(b, 0, 0, 1.8, 1.8, 0.06, water, 0.46, 0.25); b.box(0, 0, 0.5, 0.5, 1.5, stone, { flat: true }); nb(b, 0, 0, 1.0, 1.0, 0.12, stone, 1.5); nb(b, 0, 0, 0.7, 0.7, 0.06, water, 1.6, 0.3); nb(b, 0, 0, 0.12, 0.12, 0.5, water, 1.62, 0.4);
+        nb(b, 0, 0, 7.4, 7.4, 0.015, [0.7, 0.66, 0.56]); nb(b, 0, 0, 5.2, 5.2, 0.02, [0.78, 0.74, 0.64]);
+        // gravel paths and flower beds (flat: nothing here is in the way)
+        const flowers = [[0.95, 0.3, 0.4], [1, 0.85, 0.25], [0.8, 0.5, 0.95], [1, 1, 1], [1, 0.55, 0.2]];
+        for (let j = 0; j < g.nz; j++) for (let i = 0; i < g.nx; i++) {
+          const cx = g.X(i) + 2, cz = g.Z(j) + 2;
+          if (Math.abs(cx) < 4.5 && Math.abs(cz) < 4.5) continue;
+          if (b.rnd() < 0.55) nb(b, cx, cz, 2.6, 2.6, 0.012, [0.66, 0.6, 0.46]);
+          if (b.rnd() < 0.42) for (let k = 0; k < 5; k++) { const c = flowers[Math.floor(b.rnd() * flowers.length)], fx = cx + (b.rnd() - 0.5) * 2.4, fz = cz + (b.rnd() - 0.5) * 2.4; nb(b, fx, fz, 0.05, 0.05, 0.22, [0.2, 0.5, 0.2], 0); nb(b, fx, fz, 0.16, 0.16, 0.1, c, 0.2, 0.1); }
+        }
+        // garden lamps glowing on top of some of the hedge corners, trees beyond the outer hedge
+        for (let j = 2; j < g.nz; j += 3) for (let i = 2; i < g.nx; i += 3) { nb(b, g.X(i), g.Z(j), 0.14, 0.14, 0.7, [0.15, 0.15, 0.17], 2.6); nb(b, g.X(i), g.Z(j), 0.34, 0.34, 0.3, [1, 0.85, 0.5], 3.3, 1); }
+        for (let i = 0; i < 26; i++) { const a = i * 0.2417 * 6.283, r = 40 + b.rnd() * 16, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r; nb(b, x, z, 0.9, 0.9, 5, [0.36, 0.26, 0.16], 0); nb(b, x, z, 5 + b.rnd() * 2, 5 + b.rnd() * 2, 4.5, [0.16, 0.4 + b.rnd() * 0.1, 0.18], 4.6); }
+        clouds(b, 14, [1, 0.86, 0.74], 30);
+      }
+    }
+  ];
+
   // Shared look for the lobby and the range: a bright sky room of white and black blocks with gift boxes.
   const SKY_PAL = { ground: [0.84, 0.86, 0.9], wall: [0.6, 0.7, 0.8] };
   const SKY_ENV = { skyTop: [0.16, 0.45, 0.95], fog: [0.86, 0.91, 0.98], sun: [0.35, 0.85, 0.3], sunCol: [0.62, 0.62, 0.64], amb: [0.56, 0.58, 0.64], fogD: 0.006 };
@@ -851,7 +1024,7 @@
       g.fillStyle = 'rgba(10,14,26,0.72)'; g.fillRect(0, 0, c.width, c.height);
       g.fillStyle = 'rgba(255,255,255,0.3)';
       for (const b of this.boxes) {
-        if (b.maxy < 0.9 || Math.abs(b.minx) > this.hx || Math.abs(b.minz) > this.hz) continue;
+        if (b.maxy < 0.9 || b.miny > 1.9 || Math.abs(b.minx) > this.hx || Math.abs(b.minz) > this.hz) continue;   // (not a roof or the top of a doorway)
         g.fillRect((b.minx + this.hx) * s, (b.minz + this.hz) * s, (b.maxx - b.minx) * s, (b.maxz - b.minz) * s);
       }
       this.mini = c; this.miniScale = s;

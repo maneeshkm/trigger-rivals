@@ -748,7 +748,7 @@
       S().seekNext = !seek; G.hideTeam = seek ? 1 : 0;
       G.roster = { blue: names.splice(0, seek ? 1 : 3), red: names.splice(0, seek ? 4 : 2) };
     }
-    const def = mode.rule === 'ffa' || mode.rule === 'br' ? (o ? TR.pick(TR.BIGMAPS) : bigDef()) : o ? o.def : TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);
+    const def = mode.rule === 'ffa' || mode.rule === 'br' ? (o ? TR.pick(TR.BIGMAPS) : bigDef()) : mode.rule === 'hide' ? TR.HIDEMAPS.find((m) => m.id === S().hidemap) || TR.pick(TR.HIDEMAPS) : o ? o.def : TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);
     World.load(def); FX.clear();
     G.chars = []; G.earned = 0;
     G.rule = mode.rule || 'ko'; G.ffa = G.rule === 'ffa' || G.rule === 'gun' || G.rule === 'koth' || G.rule === 'br'; G.result = null; G.wave = 0; G.waveQ = []; G.waveBreak = 0;
@@ -915,7 +915,7 @@
     show('dead', false); show('elim', false);
     G.specI = 0; show('specBar', false);
     const goal = G.mode.id === '1v7' && G.player.team === 0 ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
-    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : G.rule === 'koth' ? 'Stand alone in the gold ring in the middle to score a point every second. First to ' + TR.More.HILL_GOAL + ' wins' : G.rule === 'br' ? 'Jump out of the plane when you like. Stay inside the circle: the zone shrinks. Nobody comes back. The last one standing wins' : G.rule === 'boss' ? 'You and your team against MEGA-BOT. Jump over its stomp, run from its rockets and its laser, and aim for the head' : G.rule === 'hide' ? 'Hiders look like crates, barrels and cones' : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
+    if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : G.rule === 'koth' ? 'Stand alone in the gold ring in the middle to score a point every second. First to ' + TR.More.HILL_GOAL + ' wins' : G.rule === 'br' ? 'Jump out of the plane when you like. Stay inside the circle: the zone shrinks. Nobody comes back. The last one standing wins' : G.rule === 'boss' ? 'You and your team against MEGA-BOT. Jump over its stomp, run from its rockets and its laser, and aim for the head' : G.rule === 'hide' ? 'Hiders look like the loose things lying around this map' : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
     else toast('ROUND ' + G.round, (G.round === 1 ? G.mode.id + ' on ' + World.def.name + '.  ' : '') + (Net.live ? 'You are on the ' + (G.player.team ? 'RED' : 'BLUE') + ' team.  ' : '') + goal, Net.live && G.round === 1 ? 6 : 3.5);
     TR.Modes.roundStart();
     if (Net.live) Net.roundStart();
@@ -1204,8 +1204,8 @@
       if (t && p.respawnT < TR.RESPAWN_TIME - 1.4) {
         // follow a living teammate from behind
         const bx = Math.sin(t.yaw), bz = Math.cos(t.yaw), k = Math.min(1, 7 * dt);
-        if (G.specTop) {
-          // V switches to a view from high above
+        if (G.specTop && !World.def.ceil) {
+          // V switches to a view from high above (not under a roof)
           cam.x += (t.x + bx * 5 - cam.x) * k; cam.y += (t.y + 15 - cam.y) * k; cam.z += (t.z + bz * 5 - cam.z) * k;
           cam.yaw += TR.angDiff(t.yaw, cam.yaw) * k; cam.pitch += (-1.2 - cam.pitch) * k;
         } else {
@@ -1986,9 +1986,10 @@
   function renderLobby() {
     options('optMode', ALL_MODES.map((m) => ({ id: m.id, name: m.name || m.id, tip: m.tip })), 'mode', makeRoster);
     // Free-for-all has its own list: the very big maps
-    const big = S().mode === 'ffa' || S().mode === 'br';
+    const big = S().mode === 'ffa' || S().mode === 'br', hide = S().mode === 'hide';   // (hide and seek has its own maps too)
     if (big && !S().bigmap) S().bigmap = 'random';
-    options('optMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat((big ? TR.BIGMAPS : TR.MAPS).map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] }))), big ? 'bigmap' : 'map');
+    if (hide && !S().hidemap) S().hidemap = 'random';
+    options('optMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat((big ? TR.BIGMAPS : hide ? TR.HIDEMAPS : TR.MAPS).map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] }))), big ? 'bigmap' : hide ? 'hidemap' : 'map');
     if (!TR.DIFFS[S().diff]) S().diff = S().diff === 'easy' ? 'l2' : 'l3'; // saves from before bot levels
     options('optDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
     myLoadout();
@@ -2005,7 +2006,7 @@
       koth: 'King of the Hill: everyone is your rival, and you come back after a knockout. Stand alone in the gold ring in the middle of the map to score a point every second. The first to ' + TR.More.HILL_GOAL + ' points wins.',
       br: 'Battle Royale: twelve players drop from a plane onto a very big map with vehicles and supply crates. The safe zone shrinks, and outside it you lose health. Nobody comes back. The last one standing wins.',
       boss: 'Boss Fight: you and three team mates against MEGA-BOT, a giant robot. Jump over its stomp, run from its rockets and its laser, and aim for the head. Team mates who are knocked out come back each time the robot gets angrier. The bot level sets how tough it is.',
-      hide: 'Hide and Seek: the hiders look like crates, barrels and cones and have 20 seconds to hide. The seekers then have 100 seconds to find and shoot them all. You take turns: one match you hide, the next one you seek.'
+      hide: 'Hide and Seek: played on its own maze maps. The hiders look like the loose things lying around (crates, plants, chairs, bushes) and have 20 seconds to hide. The seekers then have two minutes or so to find and shoot them all, with a clue every 18 seconds. You take turns: one match you hide, the next one you seek.'
     }[G.mode.rule];
     if (special) $('rules').innerHTML = '<b style="color:var(--gold)">' + special + '</b>' + (G.mode.rule === 'gun' ? '' : ' You choose your weapons in the game when the match starts, and M opens the loadout and shop again.') + ' Every knockout pays money.';
     else $('rules').innerHTML = 'Team knockout: when you are knocked out you stay out until the round ends, and so does everyone else. Knock out the whole rival team to win the round. The first team to win ' + WIN_ROUNDS + ' rounds wins the match.'

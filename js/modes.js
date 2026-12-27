@@ -30,8 +30,11 @@
   const STOMP_R = 7.5;
 
   // ---------- hide and seek ----------
-  const KINDS = ['crate', 'barrel', 'cone'], KIND_NAME = { crate: 'CRATE', barrel: 'BARREL', cone: 'CONE' };
-  const HIDE_TIME = 20, SEEK_TIME = 100;
+  // what a hider can look like: every hide and seek map has its own list
+  const KIND_NAME = { crate: 'CRATE', barrel: 'BARREL', cone: 'CONE', plant: 'PLANT', chair: 'CHAIR', bush: 'BUSH' };
+  const kinds = () => (World.def && World.def.kinds) || ['crate', 'barrel', 'cone'];
+  const kindList = () => { const k = kinds().map((x) => KIND_NAME[x].toLowerCase() + (x === 'bush' ? 'es' : 's')); return k.slice(0, -1).join(', ') + ' and ' + k[k.length - 1]; };
+  const HIDE_TIME = 20, SEEK_TIME = 100, seekTime = () => (World.def && World.def.seekTime) || SEEK_TIME;   // (a big maze gives the seekers longer)
 
   const Modes = TR.Modes = {
     boss: null, rec: [], clip: null, pend: null, recT: 0, hintT: 0,
@@ -52,7 +55,7 @@
       if (G.rule === 'hide') {
         for (const c of G.chars) {
           if (c.team !== G.hideTeam) continue;
-          c.prop = TR.pick(KINDS); c.hpFixed = 100; c.bw = 0.45; c.bh = 0.95; c.hw = 0.01; c.hh = 0.96;
+          c.prop = TR.pick(kinds()); c.hpFixed = 100; c.bw = 0.45; c.bh = 0.95; c.hw = 0.01; c.hh = 0.96;
         }
       }
     },
@@ -70,11 +73,11 @@
       if (G.rule === 'br') this.brStart();
       if (G.rule === 'boss' && this.boss) { const b = this.boss; b.stage = 0; b.stompCd = 5; b.stomp = 0; b.rockCd = 4; b.rockN = 0; b.lasCd = 8; b.las = null; b.bot.diff.speed = 3; }
       if (G.rule === 'hide') {
-        G.hideT = HIDE_TIME; G.roundT = HIDE_TIME + SEEK_TIME; this.hintT = HIDE_TIME + 18;
+        G.hideT = HIDE_TIME; G.roundT = HIDE_TIME + seekTime(); this.hintT = HIDE_TIME + 18;
         for (const c of G.chars) { c.spot = null; c.spotT = 0; c.roam = null; c.seenT = 0; }
         const p = G.player;
         if (p.prop) G.ui.toast('HIDE!', 'You are a ' + KIND_NAME[p.prop] + '. The seekers start in ' + HIDE_TIME + ' seconds. ' + (I.touch ? 'Tap FIRE' : 'Click') + ' to change shape, and stand still when one comes close.', 6);
-        else G.ui.toast('YOU ARE A SEEKER', 'The hiders look like crates, barrels and cones. Shoot the ones that are not real before the time is up.', 6);
+        else G.ui.toast('YOU ARE A SEEKER', 'The hiders look like ' + kindList() + '. Shoot the ones that are not real before the time is up.', 6);
       }
     },
 
@@ -307,7 +310,7 @@
     hideSpot(c) {
       const G = TR.G, seekers = G.chars.filter((e) => e.alive && !e.prop && e.team !== c.team), out = [];
       for (const p of TR.Phys.props) {
-        if (p.dead || KINDS.indexOf(p.kind) < 0) continue;
+        if (p.dead || kinds().indexOf(p.kind) < 0) continue;
         for (let i = 0; i < 4; i++) {
           const a = Math.random() * 6.283, x = p.x + Math.cos(a) * 1.15, z = p.z + Math.sin(a) * 1.15;
           if (TR.Nav.blockedAt(x, z) || World.overlap(x, 0.05, z, 0.45, 1.2)) continue;
@@ -325,16 +328,19 @@
       const G = TR.G, p = G.player;
       if (G.hideT > 0) {
         G.hideT -= dt;
-        if (G.hideT <= 0) { G.ui.toast(p.prop ? 'THE SEEKERS ARE COMING' : 'GO!', p.prop ? 'Stay still. You win if you are not found for ' + SEEK_TIME + ' seconds.' : 'Find every hider in ' + SEEK_TIME + ' seconds.', 3); A.play('go'); }
+        if (G.hideT <= 0) { G.ui.toast(p.prop ? 'THE SEEKERS ARE COMING' : 'GO!', p.prop ? 'Stay still. You win if you are not found for ' + seekTime() + ' seconds.' : 'Find every hider in ' + seekTime() + ' seconds.', 3); A.play('go'); }
       }
       // you: click to turn into the next thing
-      if (p.alive && p.prop && I.justL && !TR.debug.auto) { p.prop = KINDS[(KINDS.indexOf(p.prop) + 1) % KINDS.length]; A.play('ui'); G.ui.notice('YOU ARE A ' + KIND_NAME[p.prop], 'Stand next to real ones and keep still.'); }
+      if (p.alive && p.prop && I.justL && !TR.debug.auto) { const ks = kinds(); p.prop = ks[(ks.indexOf(p.prop) + 1) % ks.length]; A.play('ui'); G.ui.notice('YOU ARE A ' + KIND_NAME[p.prop], 'Stand next to real ones and keep still.'); }
       // every so often the hiders sparkle for a moment, so the seekers get a clue
       this.hintT -= dt;
       if (this.hintT <= 0 && G.hideT <= 0) {
         this.hintT = 18;
         let best = 1e9;
-        for (const c of G.chars) if (c.alive && c.prop) { FX.burst(c.x, c.y + 1.1, c.z, [1, 0.9, 0.3], 9, 2.6, 0.12); best = Math.min(best, near(c, p.x, p.z)); }
+        const live = [];
+        for (const c of G.chars) if (c.alive && c.prop) { FX.burst(c.x, c.y + 1.1, c.z, [1, 0.9, 0.3], 9, 2.6, 0.12); best = Math.min(best, near(c, p.x, p.z)); live.push(c); }
+        // the seeker bots get the clue too: each one heads for somewhere near a hider
+        for (const c of G.chars) if (c.alive && !c.prop && c !== p && live.length) { const h = TR.pick(live); c.roam = { x: h.x + (Math.random() - 0.5) * 9, z: h.z + (Math.random() - 0.5) * 9 }; c.roamT = G.time + 14; }
         if (!p.prop && best < 1e9) { A.play('beep', clamp(1.1 - best / 45, 0.15, 1)); G.ui.notice('A CLUE', 'The hiders sparkled for a moment. The louder the beep, the closer one is.'); }
         else if (p.prop && p.alive) G.ui.notice('YOU SPARKLED', 'The seekers get a clue every ' + 18 + ' seconds.');
       }
@@ -348,6 +354,7 @@
       const G = TR.G, bx = Math.sin(p.yaw), bz = Math.cos(p.yaw), dist = Math.max(0.9, Math.min(3.6, World.ray(p.x, p.y + 1.5, p.z, bx, 0, bz, 4.2) - 0.35));
       cam.x = p.x + bx * dist; cam.y = p.y + 1.7 - p.pitch * 1.6; cam.z = p.z + bz * dist; cam.yaw = p.yaw; cam.pitch = p.pitch * 0.7 - 0.22;
       cam.y = Math.max(p.y + 0.5, cam.y);
+      if (World.def.ceil) cam.y = Math.min(cam.y, World.def.ceil - 0.25);   // (stay under the roof)
       cam.fov += (TR.BASE_FOV - cam.fov) * Math.min(1, 14 * dt); G.adsK = 0;
     },
 
@@ -417,7 +424,7 @@
         if (blind) $('blindT').textContent = String(Math.ceil(G.hideT));
         return { l: 'HIDERS ' + left + '/' + all, r: p.prop ? 'HIDE' : 'SEEK', lbl: 'HIDE AND SEEK', t: clock,
           mine: p.prop ? (p.alive ? 'You are a ' + KIND_NAME[p.prop].toLowerCase() + (I.touch ? '' : '  -  click to change') : 'You were found') : 'Find the hiders: ' + left + ' left', mc: '',
-          theirs: hiding ? 'The seekers start in ' + Math.ceil(G.hideT) : p.prop ? 'Stay still when a seeker is close' : 'Shoot crates, barrels and cones', tc: hiding ? 'good' : '' };
+          theirs: hiding ? 'The seekers start in ' + Math.ceil(G.hideT) : p.prop ? 'Stay still when a seeker is close' : 'Shoot ' + kindList(), tc: hiding ? 'good' : '' };
       }
       return null;
     },
