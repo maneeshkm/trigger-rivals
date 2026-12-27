@@ -816,6 +816,7 @@
     });
     TR.Prog.card(); $('hubDaily').classList.toggle('ready', dayReady());
     show('tutCard', !S().tut);   // first time here: offer the tutorial
+    show('hubAdmin', isOwner());
     if (G.ownerNew) { G.ownerNew = false; toast('\u{1F451} WELCOME, OWNER', 'You are signed in on this device. The Founder outfit and crown charm are on.', 8); }
     else if (S().tut && dayReady()) toast('\u{1F381} DAILY REWARD READY', I.touch ? 'Tap DAILY to claim it and take your free lucky spin.' : 'Press DAILY (or G) to claim it and take your free lucky spin.', 7);
     else toast(isOwner() ? '\u{1F451} LOBBY' : 'LOBBY', I.touch ? 'Tap PLAY for a random match, or walk onto a pad to pick a mode.' : 'Press PLAY (or Enter) for a random match, or walk onto a pad to pick a mode.', 6);
@@ -1048,7 +1049,7 @@
   }
   function setPaused(p) {
     if (!G.inMatch) return;
-    G.paused = p; show('pause', p); show('loadout', false); show('settings', false); if (p) closeChat(false);
+    G.paused = p; show('pause', p); show('loadout', false); show('settings', false); show('admin', false); show('btnAdmin', isOwner()); if (p) closeChat(false);
     $('pauseTitle').textContent = Net.live ? 'MENU' : 'PAUSED';
     show('pauseNet', Net.live); if (Net.live) $('pauseNet').textContent = 'Online: the match keeps going while this menu is open.' + (Net.isHost ? ' You made this room, so QUIT closes it for everyone.' : '');
     if (p) { $('sens').value = S().sens; $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); const lk = loLocked() || (G.rule === 'gun' && G.phase !== 'hub' && G.phase !== 'range'); $('btnLoadout').disabled = lk; $('btnLoadout').textContent = lk ? 'LOADOUT (LOCKED)' : 'LOADOUT'; }
@@ -1090,7 +1091,9 @@
     if (c.veh) { TR.Veh.ride(c, dt); return; }   // at the wheel: the vehicle moves you
     if (TR.Modes.frozen(c)) { c.vx = 0; c.vz = 0; World.move(c, dt); return; }   // hide and seek: the seekers wait while the hiders hide
     if (c.npc) npcStep(c, dt);
-    else if (c.isPlayer && (!TR.debug.auto || G.phase === 'hub' || G.phase === 'range')) TR.Player.update(c, dt); else Bots.update(c, dt);
+    else if (c.isPlayer && (!TR.debug.auto || G.phase === 'hub' || G.phase === 'range')) TR.Player.update(c, dt);
+    else if (G.adm('freeze') && !c.isPlayer && G.phase === 'live' && (G.ffa || c.team !== G.player.team)) { c.vx = c.vz = 0; c.walkAmt = 0; World.move(c, dt); }   // (admin: rival bots stand still)
+    else Bots.update(c, dt);
     if (TR.Modes.ride(c, dt)) return;   // battle royale: still in the plane
     TR.More.hook(c, dt); World.move(c, dt); TR.More.chute(c, dt);
     const sp = Math.hypot(c.vx, c.vz);
@@ -1115,6 +1118,7 @@
   function update(dt) {
     G.time += dt;
     const p = G.player;
+    adminTick();
     if (G.phase === 'countdown') {
       G.phaseT -= dt;
       const n = Math.ceil(G.phaseT);
@@ -2005,6 +2009,73 @@
     if (page) arDetail();
     if (!keepMsg) loMsg(ALL_FREE ? 'Test mode: every weapon is free.' : page ? TR.WEAPONS[arSel.id].kind + ': ' + TR.WEAPONS[arSel.id].tip + '.' : ars ? 'Click a weapon to see its page, then equip or buy it there. ' + EARN : 'Click a weapon to use it. Weapons with a price are bought with the money you win. ' + EARN);
   }
+  // ---------- the owner's admin panel ----------
+  // Only opens for the signed-in owner. Everything here changes this device's own game: there is no server behind
+  // the game, so it cannot see or change other players. The match powers work against bots and are off in online rooms.
+  G.admin = { god: false, ammo: false, fast: false, onehit: false, freeze: false };
+  G.adm = (k) => !!G.admin[k] && isOwner() && !Net.live;
+  const ADMIN_POWERS = [['god', 'GOD MODE', 'Nothing can hurt you'], ['ammo', 'ENDLESS AMMO', 'Never reload'], ['fast', 'SUPER SPEED', 'Run almost twice as fast'], ['onehit', 'ONE-HIT KNOCKOUTS', 'Every hit of yours is a knockout'], ['freeze', 'FREEZE RIVALS', 'Rival bots stand still']];
+  function adMsg(text, warn) { const el = $('adTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); }
+  function adminTick() {
+    const p = G.player;
+    if (!p || !p.alive || !isOwner() || Net.live) return;
+    if (G.admin.god && p.hp < p.maxHp) p.hp = p.maxHp;
+    if (G.admin.ammo) for (const w of p.weapons) { if (w.def && w.def.mag && w.ammo < w.def.mag) w.ammo = w.def.mag; w.reloadT = 0; }
+  }
+  function renderAdmin() {
+    const inFight = G.inMatch && G.phase === 'live', online = Net.live, pb = $('adPowers');
+    pb.innerHTML = '';
+    for (const a of ADMIN_POWERS) {
+      const b = document.createElement('button');
+      b.className = 'adt' + (G.admin[a[0]] ? ' on' : ''); b.disabled = online;
+      b.innerHTML = '<b>' + a[1] + '</b><small>' + a[2] + '</small><i>' + (G.admin[a[0]] ? 'ON' : 'OFF') + '</i>';
+      b.onclick = () => { A.init(); A.play('ui'); G.admin[a[0]] = !G.admin[a[0]]; adMsg(a[1] + ' is ' + (G.admin[a[0]] ? 'on. It stays on until you switch it off or close the game.' : 'off.')); renderAdmin(); };
+      pb.appendChild(b);
+    }
+    $('adHeal').disabled = $('adKo').disabled = online || !inFight;
+    show('adOnline', online);
+    $('adMoney').textContent = cash(S().money || 0);
+    $('adLevel').textContent = 'Level ' + TR.Prog.level();
+    $('adPvp').disabled = pvpOpen(); $('adPvp').textContent = pvpOpen() ? 'ONLINE IS OPEN' : 'OPEN ONLINE PLAY';
+  }
+  function openAdmin() {
+    if (!isOwner()) return;
+    I.keys = {}; I.L = I.R = false;
+    if (G.inMatch) { G.paused = true; show('pause', false); show('loadout', false); unlock(); }
+    show('admin', true); renderAdmin();
+    adMsg('Only your owner account can open this panel. It changes your own game on this device.');
+  }
+  function closeAdmin() { show('admin', false); if (G.inMatch) { setPaused(false); if (G.phase !== 'hub') lock(); } }
+  function adminMoney(n) { A.init(); A.play('buy'); S().money = (S().money || 0) + n; TR.save.store(); adMsg('Added ' + cash(n) + '.'); renderAdmin(); }
+  function adminUnlock() {
+    const o = S().owned = S().owned || {};
+    for (const id of PRIMARIES.concat(SECONDARIES, MELEES, UTILS)) o[id] = true;
+    for (const id in TR.SKINS) o['s_' + id] = true;
+    for (const id in TR.EMOTES) o['e_' + id] = true;
+    for (const id in TR.CHARMS) o['c_' + id] = true;
+    for (const id in KOFX) o['k_' + id] = true;
+    for (const id in FINISHES) o['f_' + id] = true;
+    for (const id in OUTFITS) o['o_' + id] = true;
+    for (const id in TR.VPAINTS) o['v_' + id] = true;
+    TR.save.store(); A.init(); A.play('level');
+    adMsg('Everything in the shop is yours now: every weapon, skin, wrap, outfit, emote, charm, knockout effect and paint.'); renderAdmin();
+  }
+  function adminKoAll() {
+    const p = G.player; let n = 0;
+    for (const c of G.chars.slice()) if (c !== p && c.alive && !c.dummy && (G.ffa || c.team !== p.team)) { c.protectT = 0; c.shieldT = 0; Combat.damage(c, 99999, p, false, p.wep && p.wep.id); n++; }
+    closeAdmin(); notice('ADMIN', n ? 'Knocked out ' + n + (n === 1 ? ' rival' : ' rivals') : 'There was nobody to knock out');
+  }
+  // how many times the game was opened and played: the same numbers stats.html draws, fetched only when you press the button
+  function adminNumbers() {
+    const box = $('adNums'), day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), api = 'https://abacus.jasoncameron.dev/get/' + COUNT_NS + '/';
+    const rows = [['Opened, all time', 'opens-total'], ['Opened today', 'opens-' + day], ['Matches started, all time', 'matches-total'], ['Matches started today', 'matches-' + day], ['Phones and computers, all time', 'devices-total']];
+    box.innerHTML = rows.map((r) => '<div class="adn"><span>' + r[0] + '</span><b>...</b></div>').join('');
+    rows.forEach((r, i) => {
+      const put = (t) => { const el = box.children[i]; if (el) el.lastChild.textContent = t; };
+      fetch(api + r[1]).then((x) => (x.ok ? x.json() : { value: 0 })).then((j) => put(String((j && j.value) || 0)), () => put('could not load'));
+    });
+    adMsg('These count the public link only (not itch.io or the artifact). Nothing about any player is stored.');
+  }
   // Weapons are picked in the lobby, on the range, and in the countdown before a round (or between zombie waves). Not in the middle of a fight.
   const loLocked = () => G.inMatch && (G.phase === 'live' || G.phase === 'roundEnd') && !(G.rule === 'waves' && G.waveBreak > 0);
   function openLoadout(atStart) {
@@ -2385,7 +2456,7 @@
     ['reload', 'Reload', 'KeyR'], ['emote', 'Emote', 'KeyB'], ['weapons', 'Weapons', 'KeyM'], ['chat', 'Chat', 'KeyY'], ['mic', 'Voice mic', 'KeyN'], ['pause', 'Pause', 'KeyP'], ['use', 'Get in / out of a vehicle', 'KeyF']];
   G.K = (a) => K(a);
   // keys the game needs for other things
-  const NO_BIND = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyT', 'KeyK', 'KeyG', 'KeyJ', 'KeyQ', 'KeyX', 'KeyO', 'KeyL', 'KeyV', 'Slash', 'MetaLeft', 'MetaRight', 'ContextMenu'];
+  const NO_BIND = ['Escape', 'Enter', 'NumpadEnter', 'Tab', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'KeyT', 'KeyK', 'KeyG', 'KeyJ', 'KeyQ', 'KeyX', 'KeyO', 'KeyL', 'KeyV', 'KeyU', 'Slash', 'MetaLeft', 'MetaRight', 'ContextMenu'];
   const KEY_NAMES = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Right Shift', ControlLeft: 'Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
     Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Backslash: '\\', CapsLock: 'Caps' };
   const keyOf = (a) => (S().keys && S().keys[a]) || BINDS.find((b) => b[0] === a)[2];
@@ -2719,6 +2790,7 @@
       if (inHub && e.code === 'KeyJ') { openProfile(); return; }
       if (inHub && e.code === 'KeyO') { toOnline(); return; }
       if (code === 'KeyN' && Net.live && Net.voice.ok) { Net.voice.setMic(!Net.voice.mic); return; }
+      if (e.code === 'KeyU' && isOwner()) { if ($('admin').classList.contains('hidden')) openAdmin(); else closeAdmin(); return; }
       if (code === 'KeyM') { if ($('loadout').classList.contains('hidden')) openLoadout(); else closeLoadout(); }
       else if (code === 'KeyP') { if (G.paused) { setPaused(false); lock(); } else { setPaused(true); unlock(); } }
       else if (e.code === 'Escape' && !document.pointerLockElement && !G.paused) setPaused(true);
@@ -2733,6 +2805,12 @@
     $('setDone').onclick = () => { A.play('ui'); closeSettings(); };
     $('setTut').onclick = startTutorial;
     $('btnSettings').onclick = () => { A.play('ui'); openSettings(); };
+    hubBtn('hubAdmin', openAdmin); $('btnAdmin').onclick = openAdmin; $('adClose').onclick = closeAdmin;
+    $('adM1').onclick = () => adminMoney(10000); $('adM2').onclick = () => adminMoney(100000); $('adUnlock').onclick = adminUnlock;
+    $('adLv').onclick = () => { A.init(); A.play('level'); const lv = TR.Prog.levelUp(); adMsg('You are level ' + lv + ' now.'); renderAdmin(); };
+    $('adPvp').onclick = () => { A.init(); A.play('buy'); S().botWins = Math.max(S().botWins || 0, PVP_WINS); TR.save.store(); adMsg('Online play is open on this device.'); renderAdmin(); };
+    $('adHeal').onclick = () => { const q = G.player; A.init(); A.play('buy'); if (q && q.alive) q.hp = q.maxHp; adMsg('Back to full health.'); };
+    $('adKo').onclick = adminKoAll; $('adLoad').onclick = adminNumbers;
     hubBtn('hubSettings', openSettings); hubBtn('tutYes', startTutorial);
     hubBtn('hubDaily', openDaily); hubBtn('hubProfile', openProfile); TR.More.init(closeProfile);
     $('dayClaim').onclick = claimDay; $('spinBtn').onclick = spin; $('dayDone').onclick = () => { A.play('ui'); closeDaily(); };

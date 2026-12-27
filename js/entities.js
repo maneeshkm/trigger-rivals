@@ -1049,6 +1049,7 @@
     damage(v, amt, att, head, wid, how) {
       const G = TR.G;
       if (!v.alive || v.protectT > 0 || v.veh || (G.phase !== 'live' && G.phase !== 'range')) return;   // (inside a vehicle, the vehicle takes the hits)
+      if (G.adm) { if (v === G.player && G.adm('god')) return; if (att === G.player && v !== att && G.adm('onehit')) amt = 99999; }   // (the owner's admin powers, bot games only)
       if (TR.Net.live && !TR.Net.dmg(v, amt, att, head, wid, how)) return;   // online: every hit counts once, on one computer
       amt *= att.dmgMul * (att.dmg2T > G.time ? 2 : 1) * (v.shieldT > G.time ? 0.4 : 1);   // (power-ups: double damage, shield)
       v.hp -= amt; v.lastHitT = G.time; v.lastAttacker = att;
@@ -1691,7 +1692,7 @@
       if (busy && !c.eHeld) c.eAim = false;
       c.ads = (I.R || c.eAim) && !busy && !d.melee && !d.throw;
       c.hornT = (c.hornT || 0) - dt;
-      let sp = 6.4 * (c.loadout.perk === 'runner' ? 1.1 : 1) * (d.move || 1) * (c.hornT > 0 ? TR.HORN_SPEED : 1);
+      let sp = 6.4 * (c.loadout.perk === 'runner' ? 1.1 : 1) * (d.move || 1) * (c.hornT > 0 ? TR.HORN_SPEED : 1) * (TR.G.adm && TR.G.adm('fast') ? 1.8 : 1);
       if (c.ads) sp *= 0.6; else if ((I.keys.ShiftLeft || I.keys.ShiftRight || I.sprint) && mz > 0) sp *= 1.3;
       if (c.slowT > 0) sp *= 0.4;
       const wx = -Math.sin(c.yaw) * mz + Math.cos(c.yaw) * mx, wz = -Math.cos(c.yaw) * mz - Math.sin(c.yaw) * mx;

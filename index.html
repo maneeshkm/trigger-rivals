@@ -94,6 +94,17 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .arsub{background:var(--c);color:#1a1300;font-weight:900;text-align:center;padding:3px 0;font-size:12px;letter-spacing:2px}
 .arstat{display:flex;justify-content:space-between;gap:12px;padding:5px 16px;font-size:14px;border-top:1px solid rgba(255,255,255,.08)} .arstat span{opacity:.7;font-weight:700} .arstat b{font-weight:900;text-align:right}
 .btn:disabled{opacity:.45;pointer-events:none}
+/* the owner's admin panel */
+#admin .panel{width:860px;text-align:center;padding:16px 26px;max-height:96vh;overflow:auto} #admin h1{font-size:30px;margin:0 0 4px;color:var(--gold)}
+#admin h2{font-size:12px;letter-spacing:2px;opacity:.8;margin:12px 0 6px;text-transform:uppercase;text-align:left} #admin h2 i{font-style:normal;opacity:.75;letter-spacing:.5px;text-transform:none;margin-left:8px} #admin h2 b{color:var(--gold)}
+.adrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.adb{border:0;font:inherit;font-size:14px;font-weight:900;letter-spacing:.5px;color:#fff;background:#2a3350;border-radius:10px;padding:10px 16px;box-shadow:0 4px 0 #171d33} .adb:hover{filter:brightness(1.2)} .adb:disabled,.adt:disabled{opacity:.4;pointer-events:none}
+.adt{flex:1 1 150px;position:relative;border:2px solid transparent;font:inherit;color:#fff;background:#232b49;border-radius:11px;padding:8px 10px 22px;text-align:left} .adt b{display:block;font-size:13px;font-weight:900} .adt small{display:block;font-size:11px;opacity:.7;font-weight:600}
+.adt i{position:absolute;right:8px;bottom:5px;font-style:normal;font-size:11px;font-weight:900;opacity:.6} .adt.on{border-color:var(--gold);background:#4f4318} .adt.on i{color:var(--gold);opacity:1}
+.adnote{font-size:13px;font-weight:700;color:var(--gold);text-align:left;margin-bottom:6px}
+#adNums{display:grid;grid-template-columns:1fr 1fr;gap:2px 26px;text-align:left} .adn{display:flex;justify-content:space-between;font-size:14px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.08)} .adn span{opacity:.75;font-weight:700} .adn b{font-weight:900}
+#admin .lotip{margin-top:10px;font-size:14px;min-height:20px} #admin .row{margin-top:10px} #admin .row .btn{font-size:22px;padding:10px 44px}
+body.touch #admin .panel{padding:10px 18px} body.touch #admin h1{font-size:22px} body.touch .adb{padding:9px 12px;font-size:13px} body.touch #admin h2{margin:8px 0 4px}
 .tile small{position:absolute;left:0;right:0;bottom:3px;font-size:10px;font-weight:700;opacity:.8}
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .team{border-radius:12px;padding:10px;min-height:250px}
@@ -505,6 +516,7 @@ body.touch .opt{padding:12px 8px}
     <button class="hbtn" id="hubProfile">PROFILE<kbd>J</kbd></button>
     <button class="hbtn" id="hubEmote">EMOTE<kbd data-key="emote">B</kbd></button>
     <button class="hbtn" id="hubSettings">SETTINGS<kbd>&#9881;</kbd></button>
+    <button class="hbtn hidden" id="hubAdmin">ADMIN<kbd>U</kbd></button>
   </div>
   <div id="specBar" class="hidden">
     <div class="srow"><button class="sbtn" id="specView">VIEW<kbd>V</kbd></button><button class="sbtn red" id="specLeave">LEAVE<kbd>L</kbd></button></div>
@@ -619,7 +631,7 @@ body.touch .opt{padding:12px 8px}
     <div class="tag small hidden" id="pauseNet"></div>
     <div class="row hidden" id="pauseVoice" style="margin-bottom:14px"><button class="btn alt small" id="pauseMic">MIC: OFF</button><button class="btn alt small" id="pauseHear">VOICES: ON</button></div>
     <div class="set"><span id="sensLbl">Mouse speed</span> <input type="range" id="sens" min="0.3" max="2.5" step="0.05"></div>
-    <div class="row"><button class="btn" id="btnResume">RESUME</button><button class="btn alt" id="btnLoadout">LOADOUT</button><button class="btn alt" id="btnMute">SOUND: ON</button><button class="btn alt" id="btnSettings">SETTINGS</button><button class="btn alt" id="btnQuit">QUIT</button></div>
+    <div class="row"><button class="btn" id="btnResume">RESUME</button><button class="btn alt" id="btnLoadout">LOADOUT</button><button class="btn alt" id="btnMute">SOUND: ON</button><button class="btn alt" id="btnSettings">SETTINGS</button><button class="btn alt hidden" id="btnAdmin">ADMIN</button><button class="btn alt" id="btnQuit">QUIT</button></div>
     <div class="keys"><kbd data-key="fwd">W</kbd><kbd data-key="left">A</kbd><kbd data-key="back">S</kbd><kbd data-key="right">D</kbd> move <kbd>Mouse</kbd> look <kbd data-key="aim">E</kbd> aim <kbd>Click</kbd> shoot <kbd data-key="reload">R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd data-key="jump">Space</kbd> jump <kbd data-key="slide">C</kbd> slide <kbd data-key="emote">B</kbd> emote <kbd data-key="weapons">M</kbd> weapons <kbd data-key="sprint">Shift</kbd> sprint <kbd>Tab</kbd> scores</div>
     <div class="tp">Left thumb moves. Drag the right side of the screen to look around.</div>
   </div>
@@ -669,6 +681,22 @@ body.touch .opt{padding:12px 8px}
   </div>
 </div>
 
+<div id="admin" class="screen hidden">
+  <div class="panel">
+    <h1 class="big">&#128081; ADMIN PANEL</h1>
+    <h2>My account <i>money: <b id="adMoney">$0</b> &middot; <b id="adLevel">Level 1</b></i></h2>
+    <div class="adrow"><button class="adb" id="adM1">+ $10,000</button><button class="adb" id="adM2">+ $100,000</button><button class="adb" id="adLv">+ 1 LEVEL</button><button class="adb" id="adUnlock">UNLOCK EVERYTHING</button><button class="adb" id="adPvp">OPEN ONLINE PLAY</button></div>
+    <h2>Match powers <i>for games against bots</i></h2>
+    <div class="adrow" id="adPowers"></div>
+    <div class="adrow"><button class="adb" id="adHeal">HEAL ME</button><button class="adb" id="adKo">KNOCK OUT ALL RIVALS</button></div>
+    <div class="adnote hidden" id="adOnline">Match powers are switched off in online rooms, so games with friends stay fair.</div>
+    <h2>Play numbers <i>how often the public link was opened and played</i></h2>
+    <div class="adrow"><button class="adb" id="adLoad">SHOW THE NUMBERS</button></div><div id="adNums"></div>
+    <div class="lotip" id="adTip"></div>
+    <div class="row"><button class="btn" id="adClose">CLOSE</button></div>
+  </div>
+</div>
+
 <div id="daily" class="screen hidden">
   <div class="panel">
     <div id="dayL">
@@ -715,15 +743,15 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900031"></script>
-<script src="js/render.js?v=1798900031"></script>
-<script src="js/maps.js?v=1798900031"></script>
-<script src="js/entities.js?v=1798900031"></script>
-<script src="js/net.js?v=1798900031"></script>
-<script src="js/prog.js?v=1798900031"></script>
-<script src="js/veh.js?v=1798900031"></script>
-<script src="js/more.js?v=1798900031"></script>
-<script src="js/modes.js?v=1798900031"></script>
-<script src="js/game.js?v=1798900031"></script>
+<script src="js/core.js?v=1798900032"></script>
+<script src="js/render.js?v=1798900032"></script>
+<script src="js/maps.js?v=1798900032"></script>
+<script src="js/entities.js?v=1798900032"></script>
+<script src="js/net.js?v=1798900032"></script>
+<script src="js/prog.js?v=1798900032"></script>
+<script src="js/veh.js?v=1798900032"></script>
+<script src="js/more.js?v=1798900032"></script>
+<script src="js/modes.js?v=1798900032"></script>
+<script src="js/game.js?v=1798900032"></script>
 </body>
 </html>
