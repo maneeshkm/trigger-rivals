@@ -133,7 +133,7 @@
     hud(clock) {
       const G = TR.G, p = G.player, sc = this.score, me = p.team, lead = sc[me] - sc[1 - me];
       if (G.rule === 'tdm') {
-        return { l: 'BLUE ' + sc[0], r: 'RED ' + sc[1], lbl: 'TEAM DEATHMATCH  -  FIRST TO ' + TDM_GOAL, t: clock,
+        return { l: 'BLUE ' + sc[0], r: 'RED ' + sc[1], lbl: (G.mode && G.mode.moon ? 'MOON SNIPERS' : 'TEAM DEATHMATCH') + '  -  FIRST TO ' + TDM_GOAL, t: clock,
           mine: 'You: ' + p.kills + (p.kills === 1 ? ' knockout' : ' knockouts'), mc: '',
           theirs: lead > 0 ? 'Your team leads by ' + lead : lead < 0 ? 'Your team is ' + -lead + ' behind' : 'The teams are level', tc: lead > 0 ? 'good' : lead < 0 ? 'warn' : '' };
       }

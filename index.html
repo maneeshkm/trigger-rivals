@@ -303,9 +303,6 @@ table.sb tr.b td:first-child{color:#8fbcff} table.sb tr.r td:first-child{color:#
 #count{top:38%;left:0;right:0;text-align:center;font-size:120px;font-weight:900;font-style:italic;color:var(--gold);text-shadow:0 6px 0 rgba(0,0,0,.45);zoom:var(--s)}
 #cross{left:50%;top:50%;width:0;height:0}
 #cross i{position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
-#cross i:nth-child(1){left:-1px;top:-14px;width:2px;height:8px} #cross i:nth-child(2){left:-1px;top:6px;width:2px;height:8px}
-#cross i:nth-child(3){left:-14px;top:-1px;width:8px;height:2px} #cross i:nth-child(4){left:6px;top:-1px;width:8px;height:2px}
-#cross i:nth-child(5){left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%}
 #hitm{left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;background:
  linear-gradient(45deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%) 0 0/9px 9px no-repeat,
  linear-gradient(-45deg,transparent 46%,#fff 46%,#fff 54%,transparent 54%) 100% 0/9px 9px no-repeat,
@@ -500,6 +497,32 @@ body.touch .opt{padding:12px 8px}
 @media (orientation:portrait){body.touch #rotate{display:flex;position:fixed;inset:0;z-index:60;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:30px;background:#0b0f1a;font-size:22px}
  #rotate b{font-size:64px;line-height:1;display:block;transform:rotate(90deg)}}
 #nogl{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px;background:#0b0f1a}
+/* ---- pets, crosshair, mastery, trophies, best scores, map vote, sky ---- */
+.g5{grid-template-columns:repeat(5,1fr)} .opt.mini{font-size:13px;padding:6px 2px;border-width:2px;border-radius:9px}
+#lobby h2 i{font-style:normal;font-size:11px;opacity:.6;margin-left:6px;text-transform:none;letter-spacing:0}
+.tile .petic{position:absolute;left:0;right:0;top:1px;font-size:26px;line-height:1.25;text-align:center} .tile.pet small{display:none} .tile.locked .petic{opacity:.75}
+#setXh{display:flex;gap:14px;align-items:center} #xhPrev{flex:0 0 92px;height:66px;border-radius:10px;background:linear-gradient(#7d9cc0,#3b536f);position:relative;overflow:hidden}
+#xhPrev>div{position:absolute;left:50%;top:50%;width:0;height:0} #xhPrev i{position:absolute;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+.xhc{flex:1} .xhrow{display:flex;gap:8px;align-items:center;margin-top:8px} .xhcol{width:26px;height:26px;border-radius:50%;border:3px solid #10141f;cursor:pointer;padding:0} .xhcol.on{box-shadow:0 0 0 3px var(--gold)}
+.xhrow span{margin-left:12px;font-size:14px} .xhrow input{flex:1}
+.mstrow{display:flex;gap:6px;margin-top:2px} .mst{flex:1;font-style:normal;text-align:center;font-size:19px;line-height:1.1;color:rgba(255,255,255,.22)} .mst.got{color:var(--m)} .mst small{display:block;font-size:9px;font-weight:800;letter-spacing:.5px}
+.mstbar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:4px;overflow:hidden} .mstbar i{display:block;height:100%;background:var(--gold)} .msttxt{font-size:11px;opacity:.75;margin-top:3px}
+.mstb{font-style:normal;font-size:9px;font-weight:900;border-radius:5px;padding:1px 5px;color:#10141f;vertical-align:middle}
+.ttile.tro{cursor:default} .ttile.tro b{font-size:13px}
+#pfTabs{flex-wrap:wrap} #pfTabs button{padding:8px 12px;font-size:13px}
+table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3px 12px} table.bst td:nth-child(2){font-weight:900;color:var(--gold)} table.bst td:last-child{opacity:.6;font-size:12px}
+.bstw{display:flex;gap:8px;flex-wrap:wrap;justify-content:center} .bstw span{background:rgba(255,255,255,.07);border-radius:8px;padding:4px 10px;font-size:13px}
+.newbest{background:rgba(255,210,63,.12);border:1px solid rgba(255,210,63,.5);border-radius:10px;padding:6px 10px;margin-bottom:8px;font-size:13px;text-align:left} .newbest>b{display:block;color:var(--gold);letter-spacing:2px;font-size:12px} .newbest span{display:block} .newbest small{opacity:.6}
+#resVote{margin-top:10px} .vhead{font-size:12px;letter-spacing:2px;font-weight:900;opacity:.9} .vhead small{opacity:.6;letter-spacing:0;margin-left:8px;font-weight:600}
+.vrow{display:flex;gap:8px;justify-content:center;margin-top:6px} .vopt{font:inherit;color:#fff;flex:1;max-width:210px;min-width:0;background:#222a45;border:3px solid transparent;border-radius:11px;padding:6px 8px;cursor:pointer;text-align:center}
+.vopt b{display:block;font-size:15px} .vopt small{display:block;font-size:10px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .vopt em{display:block;font-style:normal;font-weight:900;color:var(--gold);font-size:13px}
+.vopt i{display:block;font-style:normal;font-size:10px;opacity:.6;min-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .vopt.mine{border-color:#6db3ff} .vopt.lead{background:#3a3f2c;border-color:var(--gold)}
+.gtag.ptag b{font-size:15px;font-style:normal;text-shadow:0 1px 0 #000,0 0 5px #000} .gtag.ptag span{color:#fff;text-shadow:0 1px 0 #000,0 0 4px #000;font-size:11px}
+#tDash,#tFlare{width:calc(var(--t)*50px);height:calc(var(--t)*50px);right:calc(var(--t)*206px + env(safe-area-inset-right));bottom:calc(var(--t)*94px);font-size:calc(var(--t)*10px)}
+#hud.driving #tDash{display:none} #tFlare{display:none;background:rgba(255,150,60,.55)} body.airOn #tFlare{display:flex}
+#mslWarn{position:absolute;top:24%;left:50%;transform:translateX(-50%);zoom:var(--s);background:rgba(190,20,20,.88);color:#fff;border-radius:10px;padding:6px 18px;font-size:20px;font-weight:900;letter-spacing:1px;white-space:nowrap;animation:mslb .35s steps(2) infinite}
+@keyframes mslb{50%{background:rgba(255,200,40,.92);color:#200}}
+@media (max-height:620px){.vopt small,.vopt i{display:none} #setXh{gap:8px} #xhPrev{height:48px}}
 </style>
 </head>
 <body>
@@ -527,7 +550,7 @@ body.touch .opt{padding:12px 8px}
   <div id="toast"><div id="toastMain"></div><div id="toastSub"></div></div>
   <div id="count" class="hidden"></div>
   <div id="elim" class="hidden"></div>
-  <div id="vehTip" class="hidden"></div>
+  <div id="vehTip" class="hidden"></div><div id="mslWarn" class="hidden"></div>
   <div id="vehHud" class="hidden"><div class="vr"><b id="vehName"></b><b id="vehHp"></b></div><div class="vb"><i id="vehBar"></i></div><span id="vehInfo"></span><span id="vehAmmo"></span><span id="vehHelp"></span></div>
   <div id="callout" class="hidden"></div>
   <div id="progCard"></div>
@@ -571,8 +594,10 @@ body.touch .opt{padding:12px 8px}
     <button class="tb" id="tDrive" data-k="KeyF">DRIVE</button>
     <button class="tb" id="tStrike" data-k="KeyQ">STRIKE</button>
     <button class="tb" id="tHook" data-k="KeyX">HOOK</button>
+    <button class="tb" id="tDash" data-k="KeyV">DASH</button>
+    <button class="tb" id="tFlare" data-k="KeyG">FLARE</button>
     <div id="tSlots"></div>
-    <div id="tTop"><button class="tb s" id="tView" data-k="KeyV">VIEW</button><button class="tb s" id="tGuns">WEAPONS</button><button class="tb s" id="tPause">PAUSE</button><button class="tb s" id="tEmote" data-k="KeyB">EMOTE</button><button class="tb s" id="tScore" data-k="Tab">SCORES</button><button class="tb s" id="tChat">CHAT</button></div>
+    <div id="tTop"><button class="tb s" id="tView" data-k="KeyV">VIEW</button><button class="tb s" id="tPing" data-k="KeyZ">PING</button><button class="tb s" id="tGuns">WEAPONS</button><button class="tb s" id="tPause">PAUSE</button><button class="tb s" id="tEmote" data-k="KeyB">EMOTE</button><button class="tb s" id="tScore" data-k="Tab">SCORES</button><button class="tb s" id="tChat">CHAT</button></div>
   </div>
 </div>
 <div id="rotate"><b>&#8635;</b>Turn your phone sideways to play</div>
@@ -605,6 +630,8 @@ body.touch .opt{padding:12px 8px}
       <div class="col">
         <h2>Weapons</h2><div class="shoprow"><button class="btn alt" id="btnShop">LOADOUT &amp; SHOP</button><button class="btn alt" id="btnRange">SHOOTING RANGE</button><button class="btn alt" id="btnMaker">MAP MAKER</button><span id="shopInfo"></span></div>
         <h2>Perk</h2><div class="grid g2" id="optPerk"></div>
+        <h2>Time of day <i>matches against bots</i></h2><div class="grid g5" id="optSky"></div>
+        <h2>Weather</h2><div class="grid g4" id="optWx"></div>
       </div>
     </div>
     <div class="lfoot">
@@ -698,6 +725,7 @@ body.touch .opt{padding:12px 8px}
     <div id="resBody"><div id="resTable"></div><div id="resExtra"></div></div>
     <div id="resUnlock"></div>
     <div id="resMoney" style="margin-top:8px;font-size:16px;font-weight:700"></div>
+    <div id="resVote" class="hidden"></div>
     <div class="row"><button class="btn" id="btnAgain">PLAY AGAIN</button><button class="btn alt" id="btnLobby">LOBBY</button></div>
   </div>
 </div>
@@ -706,7 +734,7 @@ body.touch .opt{padding:12px 8px}
   <div class="panel">
     <h1 class="big" id="loTitle">LOADOUT</h1>
     <div class="lomoney">Money: <b id="loMoney">$0</b></div>
-    <div class="lotabs"><button id="loTabW" class="on">WEAPONS</button><button id="loTabK">SKINS</button><button id="loTabS">STYLE: wraps, outfits, emotes</button><button id="loTabX">EXTRAS: charms, knockout effects</button></div>
+    <div class="lotabs"><button id="loTabW" class="on">WEAPONS</button><button id="loTabK">SKINS</button><button id="loTabS">STYLE: wraps, outfits, emotes</button><button id="loTabX">EXTRAS: pets, charms, knockout effects</button></div>
     <div id="loTabA">
     <div id="arDetail" class="hidden"></div>
     <div id="arList">
@@ -717,6 +745,7 @@ body.touch .opt{padding:12px 8px}
     </div>
     </div>
     <div id="loTabD" class="hidden">
+    <h2>Pets <i>a little friend that follows you around. Click again to send it home</i></h2><div class="grid g8" id="loPet"></div>
     <h2>Charms <i>a trinket that hangs from the weapon you hold. Click again to take it off</i></h2><div class="grid g8" id="loCharm"></div>
     <h2>Knockout effects <i>what pops out of a rival you knock out. Click again to take it off</i></h2><div class="grid g8" id="loKo"></div>
     </div>
@@ -766,7 +795,7 @@ body.touch .opt{padding:12px 8px}
 <div id="profile" class="screen hidden">
   <div class="panel">
     <h1 class="big">PROFILE</h1>
-    <div id="pfTabs"><label class="pfname"><span>NAME</span><input id="pfName" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="You" aria-label="Your name in the game"></label><label class="pfname pfclan"><span>CLAN</span><input id="pfClan" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="TAG" aria-label="Your clan tag, two to four letters"></label><button data-t="stats">STATS</button><button data-t="titles">TITLES</button><button data-t="pass">BATTLE PASS</button><button data-t="friends">FRIENDS</button></div>
+    <div id="pfTabs"><label class="pfname"><span>NAME</span><input id="pfName" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="You" aria-label="Your name in the game"></label><label class="pfname pfclan"><span>CLAN</span><input id="pfClan" type="text" maxlength="4" autocomplete="off" spellcheck="false" placeholder="TAG" aria-label="Your clan tag, two to four letters"></label><button data-t="stats">STATS</button><button data-t="titles">TITLES</button><button data-t="pass">BATTLE PASS</button><button data-t="tro">TROPHIES</button><button data-t="best">BEST SCORES</button><button data-t="friends">FRIENDS</button></div>
     <div id="pfBody"></div>
     <div class="row"><button class="btn small" id="pfDone">DONE</button></div>
   </div>
@@ -782,6 +811,7 @@ body.touch .opt{padding:12px 8px}
     <div class="set"><span>Music volume</span><input type="range" id="setMusic" min="0" max="1" step="0.05"><b id="setMusicN"></b></div>
     <div class="set"><span>Voice chat volume</span><input type="range" id="setVoice" min="0" max="1" step="0.05"><b id="setVoiceN"></b></div>
     <div class="set"><span id="setSensLbl">Mouse speed</span><input type="range" id="setSens" min="0.3" max="2.5" step="0.05"><b id="setSensN"></b></div>
+    <h2>Crosshair</h2><div id="setXh"></div>
     <div id="setKeysBox"><h2>Keys <i>click one, then press the new key</i></h2><div id="setKeys"></div></div>
     <div id="setMsg"></div>
     <div class="row"><button class="btn alt small" id="setKc">KILLCAM: ON</button><button class="btn alt small" id="setKeysReset">RESET KEYS</button><button class="btn alt small" id="setTut">PLAY TUTORIAL</button><button class="btn small" id="setDone">DONE</button></div>
@@ -792,17 +822,18 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900036"></script>
-<script src="js/render.js?v=1798900036"></script>
-<script src="js/maps.js?v=1798900036"></script>
-<script src="js/entities.js?v=1798900036"></script>
-<script src="js/net.js?v=1798900036"></script>
-<script src="js/prog.js?v=1798900036"></script>
-<script src="js/veh.js?v=1798900036"></script>
-<script src="js/more.js?v=1798900036"></script>
-<script src="js/modes.js?v=1798900036"></script>
-<script src="js/team.js?v=1798900036"></script>
-<script src="js/extra.js?v=1798900036"></script>
-<script src="js/game.js?v=1798900036"></script>
+<script src="js/core.js?v=1798900037"></script>
+<script src="js/render.js?v=1798900037"></script>
+<script src="js/maps.js?v=1798900037"></script>
+<script src="js/entities.js?v=1798900037"></script>
+<script src="js/net.js?v=1798900037"></script>
+<script src="js/prog.js?v=1798900037"></script>
+<script src="js/veh.js?v=1798900037"></script>
+<script src="js/more.js?v=1798900037"></script>
+<script src="js/modes.js?v=1798900037"></script>
+<script src="js/team.js?v=1798900037"></script>
+<script src="js/extra.js?v=1798900037"></script>
+<script src="js/plus.js?v=1798900037"></script>
+<script src="js/game.js?v=1798900037"></script>
 </body>
 </html>

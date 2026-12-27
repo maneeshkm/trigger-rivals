@@ -283,8 +283,9 @@
       const G = TR.G;
       if (!live() || att !== G.player || att === v || v.dummy) return;
       this.bump('ko', 1); if (head) this.bump('head', 1);
-      if (!wid || !TR.WEAPONS[wid] || !ATT.some((a) => fits(wid, a.id))) return;
-      const s = S(), k = s.wko = s.wko || {}, n = k[wid] = (k[wid] || 0) + 1;
+      if (!wid || !TR.WEAPONS[wid] || v.zombie) return;
+      const s = S(), k = s.wko = s.wko || {}, n = k[wid] = (k[wid] || 0) + 1;   // (every weapon counts its knockouts: attachments and mastery both read this)
+      TR.Plus.masteryAt(wid, n);
       for (const a of ATT) if (n === a.need && fits(wid, a.id)) { A.play('level'); if (G.ui) G.ui.notice('ATTACHMENT UNLOCKED', a.name + ' for the ' + TR.WEAPONS[wid].kind + ': ' + a.tip.toLowerCase() + '. It is on from your next match'); }
     },
     damage(amt) { if (live() && amt > 0) this.bump('dmg', amt); },

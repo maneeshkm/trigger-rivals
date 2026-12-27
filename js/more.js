@@ -478,6 +478,7 @@
     // ---- online: what the other computers tell us ----
     net(m, from, ch) {
       const G = TR.G, k = m[1], f = (i, lo, hi) => (typeof m[i] === 'number' && isFinite(m[i]) ? clamp(m[i], lo, hi) : 0);
+      if (k === 'pg') return TR.Plus.netPing(m, from, ch);   // a team ping
       if (k === 'cr') {
         if (this.crates.some((q) => q.id === m[2]) || typeof m[2] !== 'number') return false;
         this.dropCrate(f(3, -World.hx, World.hx), f(4, -World.hz, World.hz), String(m[5]), m[2], true);
@@ -583,6 +584,8 @@
       if (document.activeElement !== nm) nm.value = TR.Net.nick(S().name);
       document.querySelectorAll('#pfTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === this.tab));
       if (this.tab === 'friends') { this.friendsRender(); return; }
+      if (this.tab === 'tro') { body.innerHTML = TR.Plus.trophiesHtml(); return; }
+      if (this.tab === 'best') { body.innerHTML = TR.Plus.bestsHtml(); return; }
       if (this.tab === 'pass') {
         const b = bp(), lv = b.got, into = lv >= PASS_MAX ? PASS_STEP : b.xp - lv * PASS_STEP;
         let h = '<div class="bphead"><b>LEVEL ' + lv + ' / ' + PASS_MAX + '</b><div class="xpbar"><i style="width:' + Math.round(100 * Math.min(1, into / PASS_STEP)) + '%"></i></div><span>' +

@@ -204,7 +204,7 @@
     card() {
       const el = $('progCard');
       if (!el) return;
-      const h = this.xpHtml(0, false) + this.misHtml() + TR.Extra.weekHtml() + TR.Extra.rankCard();
+      const h = this.xpHtml(0, false) + this.misHtml() + TR.Extra.weekHtml() + TR.Extra.rankCard() + TR.Plus.card();
       if (el._h !== h) { el._h = h; el.innerHTML = h; }
     }
   };

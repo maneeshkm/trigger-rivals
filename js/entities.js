@@ -1667,6 +1667,7 @@
   };
 
   // ---------- human player ----------
+  const WALL_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   TR.Player = {
     update(c, dt) {
       const S = TR.save.data, G = TR.G, d = c.wep.def;
@@ -1702,6 +1703,7 @@
       let sp = 6.4 * (c.loadout.perk === 'runner' ? 1.1 : 1) * (d.move || 1) * (c.hornT > 0 ? TR.HORN_SPEED : 1) * (TR.G.adm && TR.G.adm('fast') ? 1.8 : 1) * (c.spd || 1);
       if (c.ads) sp *= 0.6; else if ((I.keys.ShiftLeft || I.keys.ShiftRight || I.sprint) && mz > 0) sp *= 1.3;
       if (c.slowT > 0) sp *= 0.4;
+      sp *= World.wade(c);
       const wx = -Math.sin(c.yaw) * mz + Math.cos(c.yaw) * mx, wz = -Math.cos(c.yaw) * mz - Math.sin(c.yaw) * mx;
       c.blastT = (c.blastT || 0) - dt;
       // Slide: press C while moving on the ground (or just before you land) to drop low and shoot forward.
@@ -1717,11 +1719,41 @@
       const sliding = c.slideT > 0 && c.onGround;
       c.slideK = (c.slideK || 0) + ((sliding ? 1 : 0) - (c.slideK || 0)) * Math.min(1, 12 * dt);   // how far the camera is lowered
       if (c.slideT > 0 && !c.onGround) c.slideAir = true; else if (c.onGround) c.slideAir = false;   // jumped out of a slide: keep the speed until you land
-      const k = Math.min(1, (sliding ? 1.3 : c.slideAir ? 0.35 : c.blastT > 0 && !c.onGround ? 0.8 : c.onGround ? 14 : 4) * dt); // a slide or a blast carries you before control returns
+      if (c.onGround) { c.airJumped = false; c.wallJumps = 0; c.airDash = false; }
+      // Dash: V throws you the way you are moving (or forward). It works once in the air too, and needs two seconds to be ready again.
+      c.dashCd = (c.dashCd || 0) - dt; c.dashT = (c.dashT || 0) - dt;
+      if (I.just.KeyV && c.dashCd <= 0 && !sliding && (c.onGround || !c.airDash) && !(c.slowT > 0)) {
+        const fx = len > 0 ? wx / Math.hypot(wx, wz) : -Math.sin(c.yaw), fz = len > 0 ? wz / Math.hypot(wx, wz) : -Math.cos(c.yaw), go = Math.max(17, Math.hypot(c.vx, c.vz) + 6);
+        c.vx = fx * go; c.vz = fz * go; c.dashT = 0.2; c.dashCd = 2.2;
+        if (!c.onGround) { c.airDash = true; c.vy = Math.max(c.vy, 1.2); }
+        FX.burst(c.x, c.y + 0.9, c.z, [0.7, 0.9, 1], 10, 4, 0.12); A.play('slide'); c.moves = (c.moves || 0) + 1;
+      }
+      const k = Math.min(1, (c.dashT > 0 ? 0.6 : sliding ? 1.3 : c.slideAir ? 0.35 : c.wallT > 0 ? 1.2 : c.blastT > 0 && !c.onGround ? 0.8 : c.onGround ? 14 : 4) * dt); // a dash, a slide or a blast carries you before control returns
       c.vx += (wx * sp - c.vx) * k; c.vz += (wz * sp - c.vz) * k;
-      if (c.onGround) c.airJumped = false;
+      c.wallT = (c.wallT || 0) - dt;
+      // which wall are you touching in the air? (for the wall jump)
+      let wnx = 0, wnz = 0;
+      if (!c.onGround && I.just.Space && (c.wallJumps || 0) < 2) {
+        for (const q of WALL_DIRS) if (World.overlap(c.x + q[0] * 0.32, c.y + 0.35, c.z + q[1] * 0.32, c.radius, c.height - 0.7)) { wnx -= q[0]; wnz -= q[1]; }
+      }
       if (I.keys.Space && c.onGround) c.vy = TR.G.adm && TR.G.adm('jump') ? 13 : 7.4;
+      else if (wnx || wnz) {
+        // Wall jump: press jump again while you touch a wall in the air to kick off it (twice before you have to land)
+        const wl = Math.hypot(wnx, wnz);
+        c.vx = wnx / wl * 7.5 + wx * sp * 0.45; c.vz = wnz / wl * 7.5 + wz * sp * 0.45; c.vy = 7.7; c.wallJumps = (c.wallJumps || 0) + 1; c.wallT = 0.3;
+        FX.burst(c.x - wnx / wl * 0.3, c.y + 0.3, c.z - wnz / wl * 0.3, [1, 1, 1], 7, 3, 0.1); A.play('land', 0.7); c.moves = (c.moves || 0) + 1;
+      }
       else if (I.just.Space && !c.onGround && d.doubleJump && !c.airJumped) { c.vy = 7.8; c.airJumped = true; FX.burst(c.x, c.y, c.z, [1, 1, 1], 6, 2.5, 0.1); A.play('spawn', 0.6); }
+      // Ledge climb: in the air, keep pushing forward against a ledge up to chest height and you pull yourself on top of it
+      if (!c.onGround && mz > 0 && !c.ads) {
+        const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), hit = World.overlap(c.x + fx * 0.36, c.y + 0.1, c.z + fz * 0.36, c.radius * 0.8, c.height - 0.3);
+        const up = hit ? hit.maxy - c.y : 0;
+        if (up > 0.62 && up < 1.5 && !World.overlap(c.x + fx * 0.62, hit.maxy + 0.03, c.z + fz * 0.62, c.radius, c.height)) {
+          if (!(c.climbT > 0)) { A.play('land', 0.5); c.moves = (c.moves || 0) + 1; }
+          c.vy = Math.max(c.vy, 6.4); c.climbT = 0.5;
+        }
+      }
+      c.climbT = (c.climbT || 0) - dt;
       const n = c.weapons.length;
       if (G.phase === 'hub') { c.charge = 0; return; }   // nobody carries a weapon in the lobby
       for (let i = 0; i < n; i++) if (I.just['Digit' + (i + 1)]) Combat.swap(c, i);
@@ -1771,6 +1803,7 @@
       let gx = best ? best.x : side * World.hx * 0.3, gz = best ? best.z : b.laneZ * 0.5;
       const lure = bd > 9 ? TR.More.lure(c) : null;   // a supply crate close by is worth the walk (unless a rival is right here)
       if (lure) { gx = lure.x; gz = lure.z; }
+      if (b.pingT > G.time && !(best && bd < 10)) { gx = b.pingX; gz = b.pingZ; }   // a team mate pinged a spot: go there (unless a rival is right here)
       if (World.big) {
         // a very big map: head for a free vehicle if one is close, and never plan a walk of more than 45 m in one go
         const v = lure ? null : TR.Veh.lure(c);
@@ -1846,7 +1879,7 @@
       // --- move ---
       let wx = 0, wz = 0;
       if (hasWp) { const dx = tx - c.x, dz = tz - c.z, l = Math.hypot(dx, dz) || 1; wx = dx / l; wz = dz / l; }
-      let sp = b.diff.speed * (d.move || 1) * (c.spd || 1);
+      let sp = b.diff.speed * (d.move || 1) * (c.spd || 1) * World.wade(c);
       if (c.slowT > 0) { sp *= 0.4; if (Math.random() < dt * 9) FX.burst(c.x, c.y + 1, c.z, [0.6, 0.9, 1], 1, 1.4, 0.1); } // frozen feet
       if (t) {
         const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1;

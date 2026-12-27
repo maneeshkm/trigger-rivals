@@ -435,6 +435,167 @@
         for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.4, r = 46 + b.rnd() * 14; nb(b, Math.cos(a) * r, Math.sin(a) * r, 5, 5, 2.4, W, 5 + b.rnd() * 12); }
       }
     }
+    ,
+    {
+      id: 'moonbase', name: 'Moon Base', desc: 'A grey base on the moon under a black sky. Domes, craters and a lander in the middle.',
+      hx: 34, hz: 18, seed: 71, ownSky: true,
+      bases: [{ x: -28, z: 0 }, { x: 28, z: 0 }], spawns: spawnsAt(31.5, SPAWN_Z),
+      pads: [],
+      pal: { ground: [0.6, 0.61, 0.66], wall: [0.34, 0.36, 0.42] },
+      env: { skyTop: [0.01, 0.01, 0.03], fog: [0.05, 0.05, 0.09], sun: [0.5, 0.7, 0.35], sunCol: [0.92, 0.9, 0.84], amb: [0.46, 0.48, 0.56], fogD: 0.004, sunDisc: 1 },
+      build(b) {
+        const white = [0.92, 0.93, 0.96], metal = [0.5, 0.54, 0.62], dark = [0.22, 0.24, 0.3], gold = [0.95, 0.75, 0.25], cyan = [0.35, 0.9, 1], red = [1, 0.3, 0.25], rock = [0.48, 0.49, 0.54], dust = [0.5, 0.51, 0.56], panel = [0.16, 0.24, 0.55];
+        const hx = this.hx, hz = this.hz;
+        // a dome people live in: a stack of smaller and smaller blocks with a lit window band
+        const dome = (x, z, w, h) => {
+          b.sym(x, z, w, w, h, white);
+          nsym(b, x, z, w * 0.76, w * 0.76, h * 0.34, white, h); nsym(b, x, z, w * 0.46, w * 0.46, h * 0.22, dk(white, 0.94), h * 1.34);
+          nsym(b, x, z, w + 0.08, w + 0.08, 0.34, cyan, h * 0.55, 0.8); nsym(b, x, z, w + 0.1, w + 0.1, 0.16, metal, 0.02);
+          nsym(b, x, z, 0.12, 0.12, 1.3, dark, h * 1.56); nsym(b, x, z, 0.22, 0.22, 0.22, red, h * 1.56 + 1.3, 1);
+        };
+        dome(-21, -10, 6, 2.6); dome(-20, 10, 5, 2.4);
+        // an airlock tunnel in front of each base, and a low wall
+        b.sym(-24.5, 0, 1, 5, 2.2, metal); nsym(b, -23.97, 0, 0.06, 4.6, 0.3, gold, 1.1); nsym(b, -24.5, 0, 1.1, 5.1, 0.14, dark, 2.2);
+        // the lander in the middle, on four legs
+        b.box(0, 0, 3.6, 3.6, 1.5, gold); nb(b, 0, 0, 3.7, 3.7, 0.14, dark, 0.7); nb(b, 0, 0, 2.6, 2.6, 1.5, white, 1.5); nb(b, 0, 0, 2.7, 0.9, 0.5, dark, 2.0, 0.2); nb(b, 0, 0, 1.2, 1.2, 0.7, metal, 3.0);
+        nb(b, 0, 0, 0.1, 0.1, 2.2, dark, 3.7); nb(b, 0.5, 0, 1.2, 0.08, 0.7, white, 5.0);
+        for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { nb(b, q[0] * 2.3, q[1] * 2.3, 0.16, 0.16, 1.5, metal, 0); nb(b, q[0] * 2.5, q[1] * 2.5, 0.8, 0.8, 0.1, gold, 0); }
+        // two tall sniper perches: in low gravity one jump takes you up there
+        b.sym(-7, 6.5, 3, 3, 3.4, metal); nsym(b, -7, 6.5, 3.1, 3.1, 0.14, gold, 3.4); nsym(b, -7, 6.5, 3.06, 3.06, 0.2, cyan, 1.6, 0.7);
+        for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) nsym(b, -7 + q[0] * 1.42, 6.5 + q[1] * 1.42, 0.1, 0.1, 0.9, dark, 3.5);
+        nsym(b, -7, 5.08, 2.9, 0.08, 0.08, dark, 4.3); nsym(b, -8.42, 6.5, 0.08, 2.9, 0.08, dark, 4.3);
+        // solar panels on posts
+        for (const p of [[-13, 3], [-13, -3.2]]) {
+          b.sym(p[0], p[1], 4.6, 1.1, 1.5, dark); nsym(b, p[0], p[1], 4.8, 1.9, 0.1, panel, 1.5, 0.15);
+          for (let u = -1.8; u <= 1.8; u += 1.2) nsym(b, p[0] + u, p[1], 0.05, 1.92, 0.12, white, 1.5);
+        }
+        // moon rocks, cargo and fuel tanks
+        b.sym(-12, -9, 2.6, 2.2, 1.7, rock); nsym(b, -11.7, -9.2, 1.5, 1.3, 0.6, dk(rock, 1.14), 1.7);
+        b.sym(-9, 13.5, 3, 2.2, 2.0, rock); nsym(b, -9.3, 13.3, 1.8, 1.3, 0.7, dk(rock, 1.14), 2.0);
+        b.sym(-15.5, 15, 1.7, 1.7, 1.1, rock); b.sym(-3.5, -9.5, 1.8, 1.6, 1.3, rock); b.sym(-17, 4.5, 1.4, 1.5, 1.0, rock);
+        crate(b, -5, -14.5, 2, 2, 1.5, white); crate(b, 5, 14.5, 2, 2, 1.5, white); crate(b, -3.2, -14.9, 1.3, 1.3, 1.0, gold); crate(b, 3.2, 14.9, 1.3, 1.3, 1.0, gold);
+        b.sym(-16, -15.5, 3.4, 1.7, 1.7, white); nsym(b, -16, -15.5, 0.5, 1.76, 1.76, red, 0); nsym(b, -14.6, -15.5, 0.4, 0.4, 0.5, metal, 1.7);
+        // a parked rover
+        b.sym(-18.5, -3.4, 2.6, 1.6, 0.9, white, { y: 0.35 }); nsym(b, -18.2, -3.4, 1.2, 1.3, 0.6, [0.4, 0.7, 0.9], 1.25, 0.3); nsym(b, -19.4, -3.4, 0.08, 0.08, 1.3, dark, 1.25); nsym(b, -19.4, -3.4, 0.6, 0.6, 0.08, metal, 2.5);
+        for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) nsym(b, -18.5 + q[0] * 0.9, -3.4 + q[1] * 0.86, 0.6, 0.3, 0.6, dark, 0);
+        // craters, dust and footprints on the ground
+        for (const p of [[-10, 8, 6], [-26, -13, 5], [-4, -5, 4], [-16, 10, 3.4], [-29, 12, 4], [-8, -1, 2.6]]) { nsym(b, p[0], p[1], p[2], p[2] * 0.8, 0.03, dk(dust, 0.84)); nsym(b, p[0] + 0.15, p[1] + 0.1, p[2] * 0.74, p[2] * 0.56, 0.045, dk(dust, 0.7)); nsym(b, p[0] - 0.2, p[1] - 0.15, p[2] * 0.4, p[2] * 0.3, 0.06, dk(dust, 0.6)); }
+        for (let i = 0; i < 26; i++) nsym(b, -32 + b.rnd() * 32, -17 + b.rnd() * 34, 1 + b.rnd() * 2.4, 0.8 + b.rnd() * 1.8, 0.015, dk(dust, 0.86 + b.rnd() * 0.3));
+        for (let x = -23; x <= -4; x += 0.9) nsym(b, x, -1.2 + Math.sin(x * 0.6) * 0.8 + (Math.round(x / 0.9) % 2 ? 0.22 : -0.22), 0.34, 0.16, 0.012, dk(dust, 0.72));
+        for (let i = 0; i < 14; i++) nsym(b, -31 + b.rnd() * 30, -16 + b.rnd() * 32, 0.3 + b.rnd() * 0.3, 0.3 + b.rnd() * 0.3, 0.16 + b.rnd() * 0.2, rock);
+        // a flag by the lander
+        nb(b, 3.4, 2.6, 0.08, 0.08, 2.6, white, 0); nb(b, 4.0, 2.6, 1.1, 0.05, 0.7, cyan, 1.8, 0.3);
+        wallTrim(b, this, { band: cyan, bandY: 0.5, bandH: 0.22, bandE: 0.8, skirt: dark, skirtH: 0.3, lamp: [0.8, 0.95, 1] });
+        teamSigns(b, this, 3.3, 0.5);
+        wallText(b, this, 'MOON BASE', 'n', gapNear(hx, 0), 3.2, 0.3, cyan, 0.9);
+        // outside: grey hills, a radio dish, the stars and the Earth
+        for (let i = 0; i < 12; i++) {
+          const a = i * 0.53 + b.rnd() * 0.2, r = 62 + b.rnd() * 26, x = Math.cos(a) * r, z = Math.sin(a) * r, w = 30 + b.rnd() * 24, h = 8 + b.rnd() * 14;
+          nb(b, x, z, w, w * 0.8, h * 0.5, dk(dust, 0.8)); nb(b, x + 2, z - 1, w * 0.6, w * 0.5, h * 0.35, dk(dust, 0.92), h * 0.5); nb(b, x + 4, z - 2, w * 0.3, w * 0.26, h * 0.25, dust, h * 0.85);
+        }
+        nb(b, -18, -hz - 7, 0.6, 0.6, 9, metal); nb(b, -18, -hz - 6.4, 6, 0.5, 6, white, 8); nb(b, -18, -hz - 5.9, 3.4, 0.4, 3.4, dk(white, 0.86), 9.3); nb(b, -18, -hz - 5, 0.2, 1.6, 0.2, dark, 10.9); nb(b, -18, -hz - 4.2, 0.4, 0.4, 0.4, red, 10.8, 1);
+        for (let i = 0; i < 170; i++) { const a = b.rnd() * 6.283, el = 0.12 + b.rnd() * 1.35, r = 250, s = 0.7 + b.rnd() * 1.3; nb(b, Math.cos(a) * Math.cos(el) * r, Math.sin(a) * Math.cos(el) * r, s, s, s, i % 7 ? [1, 1, 1] : [0.75, 0.86, 1], Math.sin(el) * r, 1); }
+        // the Earth, low over the far wall
+        nb(b, -70, -230, 44, 4, 44, [0.2, 0.45, 0.95], 80, 0.55); nb(b, -78, -227.8, 16, 1, 12, [0.25, 0.7, 0.35], 100, 0.5); nb(b, -62, -227.8, 12, 1, 16, [0.25, 0.7, 0.35], 86, 0.5);
+        nb(b, -70, -227.6, 30, 1, 5, [1, 1, 1], 113, 0.6); nb(b, -64, -227.6, 18, 1, 4, [1, 1, 1], 94, 0.6); nb(b, -80, -227.6, 12, 1, 3, [1, 1, 1], 85, 0.6);
+      }
+    },
+    {
+      id: 'jungle', name: 'Jungle Temple', desc: 'A stone pyramid in the jungle. Climb the steps to the top for the best view.',
+      hx: 34, hz: 18, seed: 83,
+      bases: [{ x: -28, z: 0 }, { x: 28, z: 0 }], spawns: spawnsAt(31.5, SPAWN_Z),
+      pads: [],
+      pal: { ground: [0.3, 0.5, 0.24], wall: [0.42, 0.42, 0.36] },
+      env: { skyTop: [0.3, 0.62, 0.86], fog: [0.72, 0.88, 0.76], sun: [0.4, 0.82, 0.3], sunCol: [0.82, 0.8, 0.62], amb: [0.5, 0.58, 0.5], fogD: 0.012, weather: 'dust', sunDisc: 1 },
+      build(b) {
+        const stone = [0.62, 0.6, 0.52], moss = [0.34, 0.5, 0.26], dstone = [0.46, 0.45, 0.4], trunk = [0.4, 0.28, 0.17], leaf = [0.16, 0.46, 0.2], gold = [1, 0.8, 0.25], water = [0.25, 0.6, 0.85], fire = [1, 0.6, 0.15], dirt = [0.5, 0.4, 0.28];
+        const hx = this.hx, hz = this.hz;
+        // the pyramid: every step is low enough to walk up
+        for (let k = 0; k < 5; k++) { const w = 12.6 - k * 2.3; b.box(0, 0, w, w, 0.55, k % 2 ? dk(stone, 0.92) : stone, { y: k * 0.55 }); nb(b, 0, 0, w + 0.06, w + 0.06, 0.06, moss, k * 0.55 + 0.25); }
+        b.box(0, 0, 1.4, 1.4, 1.1, dstone, { y: 2.75 }); nb(b, 0, 0, 0.7, 0.7, 0.7, gold, 3.95, 1); nb(b, 0, 0, 1.6, 1.6, 0.12, gold, 3.85, 0.3);
+        for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { nb(b, q[0] * 1.3, q[1] * 1.3, 0.3, 0.3, 1.5, dstone, 2.75); nb(b, q[0] * 1.3, q[1] * 1.3, 0.34, 0.34, 0.34, fire, 4.25, 1); }
+        // broken walls and pillars
+        b.sym(-12, -6, 1, 6, 2.4, stone); nsym(b, -12, -8, 1.06, 2, 0.7, dk(stone, 0.9), 2.4); nsym(b, -12, -6, 1.08, 6.06, 0.2, moss, 1.2);
+        b.sym(-12, 7.5, 1, 5, 2.4, stone); nsym(b, -12, 6.2, 1.06, 2.4, 0.6, dk(stone, 0.9), 2.4); nsym(b, -12, 7.5, 1.08, 5.06, 0.2, moss, 0.7);
+        b.sym(-24.5, 0, 1, 5, 2.3, dstone); nsym(b, -24.5, 0, 1.1, 5.1, 0.2, moss, 2.3);
+        for (const p of [[-18, -12], [-18, 12], [-8, -14], [-6, 13.5], [-21, 5]]) { b.sym(p[0], p[1], 1.3, 1.3, 3.2, stone); nsym(b, p[0], p[1], 1.6, 1.6, 0.3, dstone, 3.2); nsym(b, p[0], p[1], 1.5, 1.5, 0.3, dstone, 0); nsym(b, p[0], p[1], 1.36, 1.36, 0.25, moss, 1.6); }
+        // stone heads guarding each base
+        for (const z of [-10, 10]) { b.sym(-27, z, 2, 2, 2.4, dstone); nsym(b, -25.98, z, 0.06, 0.4, 0.4, gold, 1.6, 0.9); nsym(b, -25.97, z - 0.55, 0.06, 0.4, 0.3, fire, 1.7, 1); nsym(b, -25.97, z + 0.55, 0.06, 0.4, 0.3, fire, 1.7, 1); nsym(b, -25.97, z, 0.06, 1.2, 0.3, [0.2, 0.18, 0.16], 0.6); nsym(b, -27, z, 2.2, 2.2, 0.3, stone, 2.4); }
+        // jungle trees inside the walls: a trunk to hide behind, leaves high overhead
+        for (const p of [[-15, -2], [-16, 9.5], [-9, 9], [-22, -14], [-5, -10.5], [-28, 14.5], [-13.5, 15]]) {
+          b.sym(p[0], p[1], 0.9, 0.9, 4.2, trunk); nsym(b, p[0], p[1], 4.4, 4.4, 1.6, leaf, 4.0); nsym(b, p[0] + 0.5, p[1] - 0.4, 3, 3, 1.2, dk(leaf, 1.16), 5.4); nsym(b, p[0] - 0.9, p[1] + 0.7, 2.4, 2.4, 1, dk(leaf, 0.86), 3.3);
+          nsym(b, p[0] + 1.4, p[1] + 1.2, 0.07, 0.07, 1.8, dk(leaf, 1.2), 2.2); nsym(b, p[0] - 1.2, p[1] - 1.5, 0.07, 0.07, 1.3, dk(leaf, 1.2), 2.7);
+        }
+        // fallen blocks, crates and logs
+        b.sym(-8, -4, 1.6, 1.6, 1.1, dstone); b.sym(-9.5, 2.5, 1.2, 2, 0.9, stone); b.sym(-17, -7, 3.4, 1, 1, trunk); nsym(b, -17, -7, 3.5, 1.06, 0.1, moss, 1);
+        crate(b, -20, -4, 1.6, 1.6, 1.3, [0.6, 0.45, 0.28]); crate(b, 20, 4, 1.6, 1.6, 1.3, [0.6, 0.45, 0.28]); crate(b, -3, 15.5, 1.4, 1.4, 1.1, [0.6, 0.45, 0.28]); crate(b, 3, -15.5, 1.4, 1.4, 1.1, [0.6, 0.45, 0.28]);
+        // a stream with a plank bridge, paths, ferns and flowers
+        nsym(b, -19.5, 0, 1.8, 2 * hz - 0.4, 0.02, water, 0, 0.25); nsym(b, -19.5, 0, 2.6, 2 * hz - 0.4, 0.012, [0.66, 0.6, 0.4]);
+        nsym(b, -19.5, 0, 3.2, 3, 0.08, [0.5, 0.36, 0.22]); for (let z = -1.2; z <= 1.2; z += 0.6) nsym(b, -19.5, z, 3.24, 0.06, 0.1, dk([0.5, 0.36, 0.22], 0.7));
+        nsym(b, -16, 0, 12, 1.8, 0.015, dirt); nsym(b, 0, -11.5, 1.8, 11, 0.015, dirt);
+        for (let i = 0; i < 60; i++) { const x = -33 + b.rnd() * 33, z = -17 + b.rnd() * 34; if (Math.abs(x) < 7 && Math.abs(z) < 7) continue; const q = 0.5 + b.rnd() * 0.6; nsym(b, x, z, 0.9 * q, 0.9 * q, 0.34 * q, dk(leaf, 1 + b.rnd() * 0.4)); if (i % 4 === 0) nsym(b, x + 0.3, z + 0.2, 0.16, 0.16, 0.5 * q, [[1, 0.4, 0.5], [1, 0.85, 0.3], [0.8, 0.5, 1]][i % 3], 0, 0.2); }
+        wallTrim(b, this, { band: moss, bandY: 0.6, bandH: 0.5, skirt: dk(moss, 0.8), skirtH: 0.5, lamp: fire });
+        teamSigns(b, this, 3.3, 0.3);
+        wallText(b, this, 'TEMPLE', 'n', gapNear(hx, 0), 3.2, 0.3, gold, 0.7);
+        // outside: tall jungle and far hills
+        for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, x = -42 + i * 3.4 + b.rnd() * 2, z = s * (hz + 4 + b.rnd() * 8), q = 1.2 + b.rnd() * 0.8; nb(b, x, z, 0.9 * q, 0.9 * q, 6 * q, trunk); nb(b, x, z, 5 * q, 5 * q, 2.4 * q, dk(leaf, 0.9 + b.rnd() * 0.3), 5.4 * q); nb(b, x + 0.6, z, 3.2 * q, 3.2 * q, 1.6 * q, dk(leaf, 1.2), 7.6 * q); }
+        for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = s * (hx + 4 + b.rnd() * 6), z = -16 + i * 8 + b.rnd() * 3, q = 1.3 + b.rnd() * 0.7; nb(b, x, z, 0.9 * q, 0.9 * q, 6 * q, trunk); nb(b, x, z, 5 * q, 5 * q, 2.4 * q, leaf, 5.4 * q); nb(b, x, z + 0.5, 3.2 * q, 3.2 * q, 1.6 * q, dk(leaf, 1.2), 7.6 * q); }
+        for (let i = 0; i < 9; i++) { const a = i * 0.7 + b.rnd() * 0.3, r = 80 + b.rnd() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r, w = 40 + b.rnd() * 22, h = 18 + b.rnd() * 14; nb(b, x, z, w, w * 0.8, h * 0.5, dk(leaf, 0.8)); nb(b, x, z, w * 0.6, w * 0.5, h * 0.35, dk(leaf, 0.95), h * 0.5); nb(b, x, z, w * 0.3, w * 0.26, h * 0.25, dk(leaf, 1.1), h * 0.85); }
+        clouds(b, 12, [1, 1, 1], 46);
+      }
+    },
+    {
+      id: 'castle', name: 'Castle Keep', desc: 'A stone courtyard with four towers, a well and market stalls, at sunset.',
+      hx: 36, hz: 18, seed: 97,
+      bases: [{ x: -30, z: 0 }, { x: 30, z: 0 }], spawns: spawnsAt(33.5, SPAWN_Z),
+      pads: [],
+      pal: { ground: [0.56, 0.54, 0.5], wall: [0.5, 0.48, 0.46] },
+      env: { skyTop: [0.3, 0.36, 0.72], fog: [0.98, 0.74, 0.54], sun: [0.7, 0.42, 0.34], sunCol: [0.95, 0.66, 0.42], amb: [0.6, 0.57, 0.62], fogD: 0.011, sunDisc: 1 },
+      build(b) {
+        const stone = [0.66, 0.64, 0.6], dstone = [0.48, 0.47, 0.46], wood = [0.5, 0.36, 0.22], hay = [0.9, 0.78, 0.36], roof = [0.6, 0.24, 0.2], iron = [0.24, 0.25, 0.3], fire = [1, 0.62, 0.2], grass = [0.36, 0.56, 0.3], water = [0.25, 0.5, 0.8];
+        const hx = this.hx, hz = this.hz;
+        // battlements along the top of a wall or a tower
+        const teeth = (x, z, sx, sz, y) => { if (sx >= sz) for (let u = -sx / 2 + 0.3; u <= sx / 2 - 0.2; u += 1.1) nsym(b, x + u, z, 0.55, sz + 0.04, 0.5, stone, y); else for (let u = -sz / 2 + 0.3; u <= sz / 2 - 0.2; u += 1.1) nsym(b, x, z + u, sx + 0.04, 0.55, 0.5, stone, y); };
+        // the keep in the middle: four towers joined by walls, with a gate in each wall
+        for (const q of [[-1, -1], [1, -1]]) {
+          const x = q[0] * 6.5, z = q[1] * 6.5;
+          b.sym(x, z, 3, 3, 5.4, stone); nsym(b, x, z, 3.5, 3.5, 0.5, dstone, 5.4); teeth(x, z - 1.5, 3.5, 0.5, 5.9); teeth(x, z + 1.5, 3.5, 0.5, 5.9); teeth(x - 1.5, z, 0.5, 3.5, 5.9); teeth(x + 1.5, z, 0.5, 3.5, 5.9);
+          nsym(b, x, z, 0.14, 0.14, 2.6, iron, 6.4); nsym(b, x + 0.6, z, 1.1, 0.06, 0.7, q[0] * q[1] > 0 ? [0.24, 0.55, 1] : [1, 0.3, 0.25], 8.2, 0.2);
+          nsym(b, x, z - 1.53 * q[1], 0.5, 0.06, 1, [0.15, 0.14, 0.14], 2.6);
+        }
+        b.sym(-6.5, -3.4, 1.2, 3.2, 3.4, stone); b.sym(-6.5, 3.4, 1.2, 3.2, 3.4, stone); nsym(b, -6.5, 0, 1.3, 3.8, 0.7, dstone, 2.9); teeth(-6.5, -3.4, 1.2, 3.2, 3.4); teeth(-6.5, 3.4, 1.2, 3.2, 3.4);
+        b.sym(-3.4, -6.5, 3.2, 1.2, 3.4, stone); b.sym(3.4, -6.5, 3.2, 1.2, 3.4, stone); nsym(b, 0, -6.5, 3.8, 1.3, 0.7, dstone, 2.9); teeth(-3.4, -6.5, 3.2, 1.2, 3.4); teeth(3.4, -6.5, 3.2, 1.2, 3.4);
+        // the well inside the keep
+        b.box(0, 0, 2, 2, 0.9, dstone); nb(b, 0, 0, 1.4, 1.4, 0.06, water, 0.88, 0.2); nb(b, -0.9, 0, 0.16, 0.16, 1.6, wood, 0.9); nb(b, 0.9, 0, 0.16, 0.16, 1.6, wood, 0.9); nb(b, 0, 0, 2.2, 1.2, 0.16, roof, 2.5); nb(b, 0, 0, 2.3, 0.5, 0.16, dk(roof, 0.85), 2.66);
+        // gatehouse walls in front of each base
+        b.sym(-25.5, -5.5, 1.2, 5, 2.8, stone); b.sym(-25.5, 5.5, 1.2, 5, 2.8, stone); teeth(-25.5, -5.5, 1.2, 5, 2.8); teeth(-25.5, 5.5, 1.2, 5, 2.8);
+        nsym(b, -24.86, -2.8, 0.1, 0.3, 0.9, wood, 1.3); nsym(b, -24.8, -2.8, 0.2, 0.2, 0.3, fire, 2.2, 1); nsym(b, -24.86, 2.8, 0.1, 0.3, 0.9, wood, 1.3); nsym(b, -24.8, 2.8, 0.2, 0.2, 0.3, fire, 2.2, 1);
+        // market stalls: a counter to duck behind under a cloth roof
+        for (const p of [[-15, -11, [0.85, 0.3, 0.28]], [-16, 11, [0.3, 0.5, 0.85]], [-12, 2.5, [0.95, 0.8, 0.3]]]) {
+          b.sym(p[0], p[1], 3.2, 1.2, 1.1, wood); nsym(b, p[0], p[1], 3.6, 2.4, 0.14, p[2], 2.6); nsym(b, p[0], p[1] - 0.8, 3.6, 0.8, 0.12, [0.95, 0.95, 0.95], 2.5);
+          for (const q of [[-1.6, -1], [1.6, -1], [-1.6, 1], [1.6, 1]]) nsym(b, p[0] + q[0], p[1] + q[1], 0.12, 0.12, 2.6, wood, 0);
+          nsym(b, p[0] - 0.8, p[1], 0.5, 0.5, 0.3, [0.9, 0.3, 0.2], 1.1); nsym(b, p[0] + 0.2, p[1], 0.5, 0.5, 0.26, [0.95, 0.75, 0.2], 1.1); nsym(b, p[0] + 1, p[1], 0.5, 0.5, 0.28, [0.4, 0.7, 0.3], 1.1);
+        }
+        // hay, barrels, a cart and a stable
+        b.sym(-20, 4, 2, 1.4, 1.3, hay); nsym(b, -20, 4, 1.4, 1.4, 1.1, dk(hay, 0.92), 1.3); b.sym(-21.5, -8, 1.4, 2, 1.3, hay);
+        for (const p of [[-10, -9.5], [-9, -10.4], [-18.5, -15], [-4, 13], [-11.5, 13.5]]) { b.sym(p[0], p[1], 0.95, 0.95, 1.25, wood); nsym(b, p[0], p[1], 1, 1, 0.1, iron, 0.3); nsym(b, p[0], p[1], 1, 1, 0.1, iron, 0.9); }
+        b.sym(-14, -4.6, 3, 1.6, 0.8, wood, { y: 0.5 }); nsym(b, -14, -5.5, 3.1, 0.1, 0.6, dk(wood, 0.8), 1.3); nsym(b, -14, -3.7, 3.1, 0.1, 0.6, dk(wood, 0.8), 1.3); nsym(b, -12.9, -5.5, 0.9, 0.12, 0.9, iron, 0.05); nsym(b, -12.9, -3.7, 0.9, 0.12, 0.9, iron, 0.05); nsym(b, -16.4, -4.6, 2, 0.12, 0.12, wood, 0.7);
+        b.sym(-29, 14.5, 6, 1, 2.6, wood); b.sym(-31.6, 16, 0.8, 3, 2.6, wood); nsym(b, -29, 15.6, 6.6, 3.6, 0.2, roof, 2.6); nsym(b, -29, 15.4, 5.6, 2.4, 0.3, hay, 0);
+        // paving, grass and a banner road
+        nsym(b, -16, 0, 19, 3, 0.015, dk(stone, 0.86)); nb(b, 0, 0, 10.6, 10.6, 0.02, dk(stone, 0.8)); nsym(b, 0, -12.3, 3, 10.4, 0.015, dk(stone, 0.86));
+        for (let i = 0; i < 40; i++) nsym(b, -34 + b.rnd() * 34, -17 + b.rnd() * 34, 0.7 + b.rnd() * 1.4, 0.6 + b.rnd() * 1.1, 0.014, dk(stone, 0.8 + b.rnd() * 0.3));
+        for (let i = 0; i < 16; i++) { const x = -34 + b.rnd() * 30, z = (b.rnd() < 0.5 ? -1 : 1) * (hz - 0.8 - b.rnd() * 2); nsym(b, x, z, 2 + b.rnd() * 3, 1.4, 0.03, grass); nsym(b, x, z, 0.3, 0.3, 0.3, dk(grass, 1.2)); }
+        bunting(b, this, -19, [[0.24, 0.55, 1], [0.95, 0.9, 0.85]]); bunting(b, this, 19, [[1, 0.3, 0.25], [0.95, 0.9, 0.85]]);
+        wallTrim(b, this, { band: dstone, bandY: 0.5, bandH: 0.4, skirt: dk(stone, 0.8), skirtH: 0.4, lamp: fire });
+        for (let x = -hx + 0.6; x <= hx - 0.5; x += 1.2) { nb(b, x, hz + 0.5, 0.6, 1.1, 0.6, stone, 6.3); nb(b, x, -hz - 0.5, 0.6, 1.1, 0.6, stone, 6.3); }
+        teamSigns(b, this, 3.3, 0.3);
+        wallText(b, this, 'CASTLE KEEP', 'n', gapNear(hx, 0), 3.2, 0.3, [0.95, 0.85, 0.5], 0.5);
+        // outside: corner towers with pointed roofs, hills and clouds
+        for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = q[0] * (hx + 3), z = q[1] * (hz + 3); nb(b, x, z, 6, 6, 11, stone); nb(b, x, z, 6.8, 6.8, 0.8, dstone, 11); nb(b, x, z, 5.4, 5.4, 1.6, roof, 11.8); nb(b, x, z, 3.6, 3.6, 1.6, dk(roof, 0.9), 13.4); nb(b, x, z, 1.8, 1.8, 1.6, roof, 15); nb(b, x, z, 0.14, 0.14, 2, iron, 16.6); }
+        for (let i = 0; i < 10; i++) { const a = i * 0.63 + b.rnd() * 0.3, r = 80 + b.rnd() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r, w = 40 + b.rnd() * 22, h = 14 + b.rnd() * 14; nb(b, x, z, w, w * 0.8, h * 0.5, dk(grass, 0.8)); nb(b, x, z, w * 0.6, w * 0.5, h * 0.35, dk(grass, 0.95), h * 0.5); nb(b, x, z, w * 0.3, w * 0.26, h * 0.25, dk(stone, 0.9), h * 0.85); }
+        clouds(b, 14, [1, 0.86, 0.76], 44);
+      }
+    }
   ];
 
 
@@ -704,6 +865,141 @@
       glass: [0.4, 0.7, 0.9], door: [0.3, 0.46, 0.56], flag: [1, 0.4, 0.2], tufts: [[0.74, 0.64, 0.4], [0.62, 0.6, 0.3], [0.92, 0.82, 0.6]],
       walls: [[0.92, 0.84, 0.68], [0.86, 0.7, 0.52], [0.96, 0.92, 0.84], [0.78, 0.6, 0.46], [0.9, 0.8, 0.6]], roofs: [[0.7, 0.42, 0.28], [0.86, 0.8, 0.66], [0.5, 0.36, 0.26]]
     })
+    ,
+    // A map of islands. The ground between them is sea: you wade slowly, wheels bog down, and boats only move there.
+    {
+      id: 'isles', name: 'Coral Isles', desc: 'Sunny islands in a warm sea. Speedboats at every pier, an airfield and a lighthouse.',
+      big: true, sea: true, hx: 220, hz: 160, seed: 57, pads: [],
+      spawns: [[{ x: -134, z: -52 }], [{ x: 134, z: 52 }]],
+      pal: { ground: [0.14, 0.47, 0.74], wall: [0.62, 0.78, 0.9] },
+      env: { skyTop: [0.18, 0.52, 0.98], fog: [0.72, 0.9, 0.98], sun: [0.4, 0.82, 0.36], sunCol: [0.86, 0.8, 0.68], amb: [0.52, 0.56, 0.62], fogD: 0.003, sunDisc: 1 },
+      vehicles: [],
+      build(b) {
+        const def = this, hx = def.hx, hz = def.hz, veh = def.vehicles = [], land = def.land, keep = [];
+        const sand = [0.92, 0.84, 0.58], grass = [0.38, 0.64, 0.3], wood = [0.56, 0.41, 0.26], white = [0.95, 0.95, 0.97], dark = [0.2, 0.22, 0.26], rock = [0.5, 0.5, 0.53], leaf = [0.2, 0.58, 0.24], trunk = [0.5, 0.38, 0.24];
+        const tarmac = [0.33, 0.34, 0.37], hutc = [0.88, 0.78, 0.52], thatch = [0.72, 0.54, 0.26], red = [0.9, 0.26, 0.2], shallow = [0.36, 0.74, 0.86], metal = [0.6, 0.64, 0.68], sandbag = [0.74, 0.66, 0.46];
+        const S = (x, z, sx, sz, h, c, y) => b.sym(x, z, sx, sz, h, c, { y: y || 0, flat: true });
+        const D = (x, z, sx, sz, h, c, y, e) => nsym(b, x, z, sx, sz, h, c, y, e);
+        const both = (x, z, sx, sz) => [[x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2], [-x - sx / 2, -z - sz / 2, -x + sx / 2, -z + sz / 2]];
+        const hold = (x, z, sx, sz) => keep.push(...both(x, z, sx, sz));
+        const taken = (x, z, m) => keep.some((k) => x > k[0] - m && x < k[2] + m && z > k[1] - m && z < k[3] + m);
+        const onLand = (x, z, m) => land.some((k) => x > k[0] + m && x < k[2] - m && z > k[1] + m && z < k[3] - m);
+        const park = (type, x, z, yaw) => { veh.push({ type, x, z, yaw }, { type, x: -x, z: -z, yaw: yaw + Math.PI }); if (type !== 'boat') hold(x, z, 9, 9); };
+        // a piece of island: a beach with grass inside, and pale shallow water round it
+        const isle = (x, z, sx, sz, bare) => {
+          land.push(...both(x, z, sx, sz));
+          D(x, z, sx + 7, sz + 7, 0.02, shallow); D(x, z, sx, sz, 0.05, sand);
+          if (!bare && sx > 16 && sz > 16) D(x, z, sx - 10, sz - 10, 0.07, grass);
+        };
+        // a wooden pier or bridge: you walk and drive on it, boats tie up beside it
+        const deck = (x, z, sx, sz, rail) => {
+          land.push(...both(x, z, sx, sz)); hold(x, z, sx, sz);
+          D(x, z, sx, sz, 0.12, wood);
+          const along = sx >= sz, len = along ? sx : sz, wid = along ? sz : sx;
+          for (let u = -len / 2 + 1; u <= len / 2 - 0.5; u += 2) { if (along) D(x + u, z, 0.08, wid, 0.13, dk(wood, 0.72)); else D(x, z + u, wid, 0.08, 0.13, dk(wood, 0.72)); }
+          for (let u = -len / 2 + 1; u <= len / 2 - 0.5; u += 5) for (const q of [-1, 1]) {
+            if (along) { D(x + u, z + q * (wid / 2 - 0.12), 0.3, 0.3, rail ? 1.9 : 1.2, dk(wood, 0.8), -0.8); } else { D(x + q * (wid / 2 - 0.12), z + u, 0.3, 0.3, rail ? 1.9 : 1.2, dk(wood, 0.8), -0.8); }
+          }
+          if (rail) for (const q of [-1, 1]) { if (along) D(x, z + q * (wid / 2 - 0.12), len, 0.1, 0.1, dk(wood, 0.8), 0.95); else D(x + q * (wid / 2 - 0.12), z, 0.1, len, 0.1, dk(wood, 0.8), 0.95); }
+        };
+        const palm = (x, z, q) => {
+          S(x, z, 0.5, 0.5, 4.4 * q, trunk); D(x + 0.1, z, 0.42, 0.42, 0.2, dk(trunk, 0.8), 1.4 * q); D(x - 0.05, z, 0.42, 0.42, 0.2, dk(trunk, 0.8), 2.9 * q);
+          D(x, z, 4 * q, 0.9 * q, 0.16, leaf, 4.4 * q); D(x, z, 0.9 * q, 4 * q, 0.16, dk(leaf, 1.14), 4.42 * q); D(x, z, 2.4 * q, 2.4 * q, 0.14, dk(leaf, 0.86), 4.25 * q); D(x, z, 1.1, 1.1, 0.5, dk(leaf, 1.2), 4.5 * q);
+          D(x + 0.3, z + 0.2, 0.3, 0.3, 0.3, [0.4, 0.28, 0.16], 4.05 * q);
+        };
+        const hut = (x, z, w, d, c) => {
+          S(x, z, w, d, 2.8, c || hutc); D(x, z, w + 1.2, d + 1.2, 0.3, thatch, 2.8); D(x, z, w * 0.7, d * 0.7, 0.5, dk(thatch, 0.9), 3.1); D(x, z, w * 0.36, d * 0.36, 0.4, dk(thatch, 0.8), 3.6);
+          D(x, z + d / 2 + 0.03, 1.1, 0.06, 2, [0.36, 0.24, 0.16], 0); D(x - w / 2 - 0.03, z, 0.06, 1, 0.9, [0.55, 0.8, 0.95], 1.3, 0.3); hold(x, z, w + 3, d + 3);
+        };
+        const pad = (x, z) => { D(x, z, 11, 11, 0.09, dark); D(x, z, 9.6, 9.6, 0.11, [0.32, 0.33, 0.36]); for (const q of [-1, 1]) D(x + q * 1.6, z, 0.6, 4.6, 0.13, white); D(x, z, 3.2, 0.6, 0.13, white); };
+
+        // ---- the airfield island (west; its twin is in the east) ----
+        isle(-176, -60, 48, 112); isle(-130, -62, 60, 70); isle(-112, -18, 28, 24);
+        {
+          const rx = -184, z0 = -112, z1 = -8, zm = (z0 + z1) / 2, len = z1 - z0;
+          D(rx, zm, 16, len, 0.09, tarmac); hold(rx, zm, 20, len + 4);
+          for (let z = z0 + 10; z < z1 - 8; z += 10) D(rx, z, 0.45, 5, 0.11, white);
+          for (let k = -3; k <= 3; k++) { D(rx + k * 2, z1 - 5, 1, 5, 0.11, white); D(rx + k * 2, z0 + 5, 1, 5, 0.11, white); }
+          for (let z = z0 + 4; z <= z1 - 2; z += 12) for (const q of [-1, 1]) D(rx + q * 8.4, z, 0.3, 0.3, 0.3, [1, 0.9, 0.45], 0, 1);
+          park('jet', rx, z1 - 12, 0);
+          // a hangar open towards the runway, the tower and the helipad
+          S(-160, -70, 1, 15, 6, metal); S(-166, -77, 13, 1, 6, metal); S(-166, -63, 13, 1, 6, metal); S(-166, -70, 14.4, 15.6, 0.5, dk(metal, 0.8), 6); D(-166, -70, 12, 13, 0.08, [0.36, 0.38, 0.42]); hold(-166, -70, 16, 18);
+          S(-162, -24, 5, 5, 12, [0.84, 0.84, 0.82]); S(-162, -24, 7.2, 7.2, 2.6, [0.3, 0.34, 0.4], 12); D(-162, -24, 7.3, 7.3, 1.2, [0.55, 0.8, 0.95], 12.8, 0.35); D(-162, -24, 7.8, 7.8, 0.3, white, 14.6); D(-162, -24, 0.4, 0.4, 0.4, red, 18.4, 1); D(-162, -24, 0.2, 0.2, 3.6, dark, 14.9); hold(-162, -24, 9, 9);
+          pad(-164, -98); park('heli', -164, -98, Math.PI / 2);
+          park('flak', -160, -44, Math.PI / 2); park('jeep', -152, -86, 0);
+          for (const z of [-50, -56]) { S(-170, z, 6, 3.4, 3, white); D(-170, z, 6.2, 0.8, 3.06, red, 0); } hold(-170, -53, 8, 12);
+        }
+        // the village on the same island: huts round a square, a market and a pier with two boats
+        hut(-140, -84, 7, 6); hut(-124, -88, 6, 6, [0.8, 0.6, 0.5]); hut(-112, -76, 6, 7); hut(-142, -44, 7, 6, [0.7, 0.8, 0.84]); hut(-118, -40, 6, 6);
+        D(-128, -62, 16, 16, 0.085, dk(sand, 0.88)); S(-128, -62, 2.2, 2.2, 0.9, rock); D(-128, -62, 1.5, 1.5, 0.08, [0.3, 0.6, 0.9], 0.86, 0.2); hold(-128, -62, 18, 18);
+        for (const p of [[-136, -68], [-120, -56]]) { S(p[0], p[1], 3, 1.2, 1.1, wood); D(p[0], p[1], 3.6, 2.4, 0.14, p[0] < -130 ? [0.9, 0.3, 0.3] : [0.3, 0.6, 0.9], 2.5); for (const q of [[-1.6, -1], [1.6, -1], [-1.6, 1], [1.6, 1]]) D(p[0] + q[0], p[1] + q[1], 0.12, 0.12, 2.5, wood, 0); }
+        crate(b, -132, -52, 1.6, 1.6, 1.3, [0.72, 0.55, 0.35]); crate(b, 132, 52, 1.6, 1.6, 1.3, [0.72, 0.55, 0.35]); crate(b, -108, -52, 1.3, 1.3, 1.1, [0.42, 0.5, 0.3]); crate(b, 108, 52, 1.3, 1.3, 1.1, [0.42, 0.5, 0.3]);
+        park('buggy', -112, -60, -Math.PI / 2); park('buggy', -146, -62, 0);
+        deck(-91, -62, 18, 3.4); park('boat', -90, -57.6, -Math.PI / 2); park('boat', -90, -66.4, -Math.PI / 2);
+        D(-101.5, -62, 0.3, 0.3, 3, dark, 0); D(-101.5, -62, 0.5, 0.5, 0.4, [1, 0.9, 0.5], 3, 1);
+        def.start = { x: -104, z: -60 };
+        // a long bridge from the airfield island to the middle island
+        deck(-67, -16, 64, 5, true);
+
+        // ---- the middle island: a lighthouse inside a ring of sandbags ----
+        isle(0, 0, 70, 54); isle(-34, 16, 30, 30);
+        b.box(0, 0, 5, 5, 16, white, { flat: true }); nb(b, 0, 0, 5.06, 5.06, 2.4, red, 3); nb(b, 0, 0, 5.06, 5.06, 2.4, red, 9.4); nb(b, 0, 0, 6.6, 6.6, 0.5, dark, 16); nb(b, 0, 0, 3, 3, 2.2, [1, 0.95, 0.6], 16.5, 1); nb(b, 0, 0, 3.8, 3.8, 0.5, red, 18.7); nb(b, 0, 0, 2, 2, 0.7, dk(red, 0.85), 19.2);
+        nb(b, 0, 2.53, 1.1, 0.06, 2, [0.36, 0.24, 0.16], 0); for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) nb(b, q[0] * 3.1, q[1] * 3.1, 0.1, 0.1, 1, dark, 16.5);
+        keep.push([-5, -5, 5, 5]);
+        for (let u = -16; u <= 16; u += 6.4) { if (Math.abs(u) < 4) continue; S(u, -12, 5, 1.2, 1.4, sandbag); D(u, -12, 5.1, 1.3, 0.12, dk(sandbag, 0.8), 0.65); }
+        for (let u = -8; u <= 8; u += 5.4) { if (Math.abs(u) < 3) continue; S(-19.5, u, 1.2, 4.6, 1.4, sandbag); }
+        hold(0, 0, 44, 30);
+        park('flak', -12, -6, 0); park('jeep', -26, -20, Math.PI / 2);
+        pad(-36, 18); park('heli', -36, 18, 0);
+        hut(18, -18, 7, 6, [0.84, 0.84, 0.8]); crate(b, -8, 8, 1.6, 1.6, 1.3, [0.42, 0.5, 0.3]); crate(b, 8, -8, 1.6, 1.6, 1.3, [0.42, 0.5, 0.3]); crate(b, -9.6, 8.6, 1.1, 1.1, 0.9, [0.72, 0.55, 0.35]); crate(b, 9.6, -8.6, 1.1, 1.1, 0.9, [0.72, 0.55, 0.35]);
+        deck(-12, 35, 3.4, 16); park('boat', -16.6, 38, 0); park('boat', -7.4, 38, 0);
+
+        // ---- the hill island (south-west; its twin is north-east): wide rock steps up to a lookout ----
+        isle(-62, 102, 84, 60); isle(-100, 120, 36, 40);
+        for (let k = 0; k < 5; k++) S(-66, 104, 34 - k * 6, 26 - k * 4.6, 0.55, k % 2 ? dk(rock, 1.1) : rock, k * 0.55);
+        S(-66, 104, 2.4, 2.4, 1, wood, 2.75); D(-66, 104, 4.4, 4.4, 0.2, thatch, 5.4); for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) D(-66 + q[0] * 1.9, 104 + q[1] * 1.9, 0.14, 0.14, 2.7, wood, 2.75);
+        D(-62, 104, 0.14, 0.14, 4, dark, 2.75); D(-61.2, 104, 1.5, 0.06, 0.9, [0.95, 0.8, 0.2], 5.8, 0.2); hold(-66, 104, 38, 30);
+        hut(-36, 88, 6, 6); hut(-98, 122, 7, 6, [0.8, 0.6, 0.5]); park('jeep', -40, 114, Math.PI); park('buggy', -90, 108, Math.PI / 2);
+        crate(b, -44, 96, 1.6, 1.6, 1.3, [0.72, 0.55, 0.35]); crate(b, 44, -96, 1.6, 1.6, 1.3, [0.72, 0.55, 0.35]);
+        deck(-62, 64, 3.4, 16); park('boat', -66.6, 61, Math.PI); park('boat', -57.4, 61, Math.PI);
+
+        // ---- small islands: a shipwreck, a radar post and a sandbar ----
+        isle(-152, 74, 38, 30);
+        S(-154, 76, 13, 4, 2.2, [0.36, 0.26, 0.18]); S(-146.5, 76, 3, 3, 1.4, [0.36, 0.26, 0.18]); D(-154, 76, 13.2, 4.2, 0.2, dk([0.36, 0.26, 0.18], 0.7), 2.2); D(-156, 76, 0.4, 0.4, 7, [0.3, 0.22, 0.15], 2.2); D(-156, 76, 0.2, 5, 0.2, [0.3, 0.22, 0.15], 7); D(-155.9, 77.2, 0.06, 2.4, 2, [0.9, 0.88, 0.8], 4.8);
+        hold(-154, 76, 16, 8); crate(b, -144, 68, 1.5, 1.5, 1.2, [0.95, 0.8, 0.2]); crate(b, 144, -68, 1.5, 1.5, 1.2, [0.95, 0.8, 0.2]);
+        deck(-128, 74, 12, 3.4); park('boat', -126, 78.6, -Math.PI / 2);
+        isle(-22, -116, 44, 30);
+        S(-24, -116, 3, 3, 2.2, [0.36, 0.42, 0.3]); D(-24, -116, 0.4, 0.4, 2, metal, 2.2); D(-24, -116, 3.6, 0.5, 2.4, [0.8, 0.82, 0.85], 4); D(-24, -115.6, 2.6, 0.3, 1.6, [0.7, 0.72, 0.75], 4.4); hold(-24, -116, 6, 6);
+        park('flak', -12, -112, Math.PI); deck(-22, -95.5, 3.4, 12); park('boat', -26.6, -93, 0);
+        isle(-196, 124, 30, 40, true); isle(-110, 20, 22, 16, true); isle(-78, -128, 30, 22, true);
+        hut(-196, 126, 6, 6); park('boat', -177, 122, 0);
+
+        // ---- palms, rocks, bushes and shells on the islands ----
+        const spot = () => [(b.rnd() * 2 - 1) * (hx - 8), (b.rnd() * 2 - 1) * (hz - 8)];
+        for (let i = 0, n = 0; i < 1500 && n < 80; i++) { const [x, z] = spot(); if (!onLand(x, z, 2.5) || taken(x, z, 2.5)) continue; palm(x, z, 0.85 + b.rnd() * 0.5); keep.push([x - 1.5, z - 1.5, x + 1.5, z + 1.5], [-x - 1.5, -z - 1.5, -x + 1.5, -z + 1.5]); n++; }
+        for (let i = 0, n = 0; i < 900 && n < 22; i++) {
+          const [x, z] = spot(); if (!onLand(x, z, 3) || taken(x, z, 3)) continue;
+          const w = 1.6 + b.rnd() * 2.4, d = 1.6 + b.rnd() * 2, h = 0.9 + b.rnd() * 1.4;
+          S(x, z, w, d, h, rock); D(x + w * 0.12, z - d * 0.1, w * 0.6, d * 0.6, 0.5, dk(rock, 1.12), h); keep.push([x - w, z - d, x + w, z + d], [-x - w, -z - d, -x + w, -z + d]); n++;
+        }
+        for (let i = 0, n = 0; i < 900 && n < 46; i++) { const [x, z] = spot(); if (!onLand(x, z, 4) || taken(x, z, 2)) continue; const q = 0.7 + b.rnd() * 0.7; D(x, z, 1.7 * q, 1.4 * q, 0.9 * q, dk(leaf, 0.9 + b.rnd() * 0.3)); if (n % 3 === 0) D(x + 0.4, z + 0.3, 0.3, 0.3, 0.3, [[1, 0.4, 0.5], [1, 0.85, 0.3], [1, 0.6, 0.2]][n % 3 ? 1 : (n / 3) % 3 | 0], 0.9 * q, 0.2); n++; }
+        for (let i = 0, n = 0; i < 900 && n < 60; i++) { const [x, z] = spot(); if (!onLand(x, z, 0.5) || onLand(x, z, 5) || taken(x, z, 1)) continue; D(x, z, 0.3, 0.3, 0.12, [[1, 0.75, 0.7], [0.98, 0.96, 0.9], [1, 0.6, 0.4]][n % 3], 0.05); n++; }
+        // ---- the sea: lines of foam, rocks that stick out, and buoys ----
+        for (let i = 0; i < 150; i++) { const [x, z] = spot(); if (onLand(x, z, -6)) continue; D(x, z, 4 + b.rnd() * 7, 0.4, 0.012, [0.42, 0.72, 0.9]); }
+        for (let i = 0, n = 0; i < 300 && n < 9; i++) { const [x, z] = spot(); if (onLand(x, z, -16) || taken(x, z, 14)) continue; const w = 2 + b.rnd() * 3; S(x, z, w, w * 0.8, 1.2 + b.rnd() * 1.6, dk(rock, 0.8)); D(x, z, w + 1.6, w * 0.8 + 1.6, 0.02, shallow); keep.push([x - 6, z - 6, x + 6, z + 6], [-x - 6, -z - 6, -x + 6, -z + 6]); n++; }
+        for (const p of [[-70, -40], [-110, 50], [-40, 60], [-150, 20], [-60, -90]]) { D(p[0], p[1], 0.9, 0.9, 0.9, red, 0); D(p[0], p[1], 0.2, 0.2, 1.4, dark, 0.9); D(p[0], p[1], 0.36, 0.36, 0.36, [1, 0.5, 0.3], 2.3, 1); }
+        // ---- far islands beyond the walls, and clouds ----
+        for (let i = 0; i < 22; i++) {
+          const side = i % 2, u = (b.rnd() * 2 - 1), w = 46 + b.rnd() * 50, h = 10 + b.rnd() * 30, off = 30 + b.rnd() * 50;
+          const x = side ? u * (hx + 40) : hx + off, z = side ? hz + off : u * (hz + 40);
+          D(x, z, w * 1.2, w, 1.2, sand); D(x, z, w, w * 0.8, h * 0.45, dk(leaf, 0.8), 1.2); D(x + 3, z - 2, w * 0.7, w * 0.56, h * 0.33, dk(leaf, 0.95), h * 0.45 + 1.2); D(x + 6, z - 4, w * 0.4, w * 0.34, h * 0.26, dk(rock, 1.05), h * 0.78 + 1.2);
+        }
+        for (let i = 0; i < 30; i++) {
+          const x = (b.rnd() * 2 - 1) * (hx + 140), z = (b.rnd() * 2 - 1) * (hz + 140), y = 105 + b.rnd() * 40, w = 22 + b.rnd() * 26, d = 12 + b.rnd() * 14;
+          nb(b, x, z, w, d, 3.4, [1, 1, 1], y); nb(b, x + w * 0.2, z + d * 0.15, w * 0.6, d * 0.7, 3, [1, 1, 1], y + 2.8); nb(b, x - w * 0.3, z - d * 0.1, w * 0.5, d * 0.6, 2.2, [0.94, 0.95, 0.97], y - 1.8);
+        }
+      }
+    }
   ];
 
   // ---------- hide and seek maps ----------
@@ -916,6 +1212,7 @@
       { mode: 'ranked', label: 'RANKED 1V1', tip: 'Climb from Bronze to Champion', x: -12.3, z: 7.2, col: [1.0, 0.42, 0.84] },
       { mode: 'copy', label: 'COPY BOT', tip: 'Fight a bot that copies you', x: -7.5, z: -2.6, col: [0.6, 0.9, 1.0] },
       { mode: 'infect', label: 'INFECTION', tip: 'Do not get tagged', x: -11, z: 3.6, col: [0.3, 0.8, 0.25] },
+      { mode: 'moon', label: 'MOON SNIPERS', tip: 'Low gravity, snipers only', x: -7.5, z: 2.9, col: [0.75, 0.8, 1.0] },
       { pvp: true, tip: 'Player vs player', x: 10.5, z: 0.5, col: [0.95, 0.7, 0.05] },
       { loadout: true, tip: 'Pick your weapons', x: -8.5, z: -6.5, col: [0.25, 0.25, 0.35] },
       { range: true, tip: 'Target practice', x: -8.5, z: 6.5, col: [0.9, 0.15, 0.2] }
@@ -983,12 +1280,29 @@
   const GRAVITY = 21, STEP = 0.62;
 
   const World = TR.World = {
-    def: null, hx: 0, hz: 0, boxes: [], pads: [], spawns: null, mini: null,
+    def: null, hx: 0, hz: 0, boxes: [], pads: [], spawns: null, mini: null, grav: 0,
 
+    // How deep the ground is here: 0 on land, down to -0.6 in the sea (it slopes at the beach).
+    floor(x, z) {
+      const L = this.water;
+      if (!L) return 0;
+      let best = 1e9;
+      for (let i = 0; i < L.length; i++) {
+        const q = L[i], dx = x < q[0] ? q[0] - x : x > q[2] ? x - q[2] : 0, dz = z < q[1] ? q[1] - z : z > q[3] ? z - q[3] : 0;
+        if (!dx && !dz) return 0;
+        const d = dx > dz ? dx + dz * 0.4 : dz + dx * 0.4;
+        if (d < best) best = d;
+      }
+      return -Math.min(0.6, best * 0.5);
+    },
+    // wading: slower the deeper you stand
+    wade(e) { return this.water && e.y < -0.2 ? 0.62 : 1; },
     load(def) {
       this.def = def; this.hx = def.hx; this.hz = def.hz; this.big = !!def.big;
       const b = builder(def), P = def.pal, hx = def.hx, hz = def.hz;
+      if (def.sea) def.land = [];
       def.build(b);
+      this.water = def.sea ? def.land : null;   // a map of islands: everything that is not on this list of rectangles is sea
       b.box(0, -hz - 0.5, 2 * hx + 2, 1, 6, P.wall, { flat: true });
       b.box(0, hz + 0.5, 2 * hx + 2, 1, 6, P.wall, { flat: true });
       b.box(-hx - 0.5, 0, 1, 2 * hz, 6, P.wall, { flat: true });
@@ -1031,6 +1345,7 @@
       c.width = Math.round(this.hx * 2 * s); c.height = Math.round(this.hz * 2 * s);
       const g = c.getContext('2d');
       g.fillStyle = 'rgba(10,14,26,0.72)'; g.fillRect(0, 0, c.width, c.height);
+      if (this.water) { g.fillStyle = 'rgba(214,196,130,0.55)'; for (const q of this.water) g.fillRect((q[0] + this.hx) * s, (q[1] + this.hz) * s, (q[2] - q[0]) * s, (q[3] - q[1]) * s); }
       g.fillStyle = 'rgba(255,255,255,0.3)';
       for (const b of this.boxes) {
         if (b.maxy < 0.9 || b.miny > 1.9 || Math.abs(b.minx) > this.hx || Math.abs(b.minz) > this.hz) continue;   // (not a roof or the top of a doorway)
@@ -1077,19 +1392,22 @@
         }
       }
       e.z = nz;
-      e.vy -= GRAVITY * dt;
+      e.vy -= (this.grav || GRAVITY) * dt;
       let ny = e.y + e.vy * dt;
       e.onGround = false;
-      if (ny <= 0) { ny = 0; if (e.vy < 0) e.vy = 0; e.onGround = true; }
+      const fl = this.water ? this.floor(e.x, e.z) : 0;
+      if (ny <= fl) { ny = fl; if (e.vy < 0) e.vy = 0; e.onGround = true; }
       else {
         hit = this.overlap(e.x, ny, e.z, r, h);
         if (hit) {
           if (e.vy <= 0) { ny = hit.maxy + 0.002; e.onGround = true; }
-          else ny = Math.max(0, hit.miny - h - 0.002);
+          else ny = Math.max(fl, hit.miny - h - 0.002);
           e.vy = 0;
         }
       }
       e.y = ny;
+      // low gravity: nobody floats over the outer wall
+      if (this.grav) { const mx = this.hx - r, mz = this.hz - r; if (e.x > mx) e.x = mx; else if (e.x < -mx) e.x = -mx; if (e.z > mz) e.z = mz; else if (e.z < -mz) e.z = -mz; }
     },
 
     // Distance to the first wall or floor along a ray, capped at maxT.
