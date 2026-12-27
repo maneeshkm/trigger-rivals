@@ -94,6 +94,13 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .arsub{background:var(--c);color:#1a1300;font-weight:900;text-align:center;padding:3px 0;font-size:12px;letter-spacing:2px}
 .arstat{display:flex;justify-content:space-between;gap:12px;padding:5px 16px;font-size:14px;border-top:1px solid rgba(255,255,255,.08)} .arstat span{opacity:.7;font-weight:700} .arstat b{font-weight:900;text-align:right}
 .btn:disabled{opacity:.45;pointer-events:none}
+.adhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#adTabs{display:flex;gap:6px;margin-bottom:6px} #adTabs button{flex:1;border:0;font:inherit;font-size:14px;font-weight:900;letter-spacing:1px;color:#fff;background:#232b49;border-radius:10px;padding:9px 6px} #adTabs button.on{background:var(--gold);color:#2a2105}
+#adBody{height:452px;overflow-y:auto;padding-right:6px;text-align:left} #adBody h2:first-child{margin-top:4px}
+.adb.on{background:#6b5a17;box-shadow:0 4px 0 #3a300a;color:#ffe9a0} .adin{font:inherit;font-size:14px;font-weight:700;color:#fff;background:#141a30;border:2px solid #2f3960;border-radius:10px;padding:8px 10px;outline:0} input.adin{width:150px} select.adin{min-width:190px}
+textarea.adin{display:block;width:100%;height:52px;box-sizing:border-box;resize:none;font-size:11px;font-weight:600;font-family:monospace;word-break:break-all} #admin .lotip{min-height:34px;margin-top:8px}
+#adHud{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:12px;font-weight:800;font-family:monospace;color:#bfffd0;background:rgba(0,0,0,.55);padding:3px 10px;border-radius:7px;white-space:pre;z-index:6;pointer-events:none}
+#hud.nohud>*:not(#adHud):not(#toast):not(#notice){visibility:hidden!important}
 #hud.watch #hp,#hud.watch #ammo,#hud.watch #cash,#hud.watch #help,#hud.watch #cross,#hud.watch #reloadBar,#hud.watch #slots{display:none!important}
 /* the map maker */
 #mapmk .panel{zoom:var(--pm,1);width:980px;padding:14px 20px} #mapmk h1{margin:0}
@@ -123,7 +130,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .ewi.on{border-color:var(--gold);background:#4f4318;transform:translate(-50%,-50%) scale(1.16);opacity:1}
 body.touch #ewheel{width:280px;height:280px;margin:-140px 0 0 -140px} body.touch .ewi{width:64px;height:64px}
 /* the owner's admin panel */
-#admin .panel{width:860px;text-align:center;padding:16px 26px;max-height:96vh;overflow:auto} #admin h1{font-size:30px;margin:0 0 4px;color:var(--gold)}
+#admin .panel{width:1010px;max-width:none;text-align:center;padding:14px 22px} #admin h1{font-size:26px;margin:0;color:var(--gold)}
 #admin h2{font-size:12px;letter-spacing:2px;opacity:.8;margin:12px 0 6px;text-transform:uppercase;text-align:left} #admin h2 i{font-style:normal;opacity:.75;letter-spacing:.5px;text-transform:none;margin-left:8px} #admin h2 b{color:var(--gold)}
 .adrow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .adb{border:0;font:inherit;font-size:14px;font-weight:900;letter-spacing:.5px;color:#fff;background:#2a3350;border-radius:10px;padding:10px 16px;box-shadow:0 4px 0 #171d33} .adb:hover{filter:brightness(1.2)} .adb:disabled,.adt:disabled{opacity:.4;pointer-events:none}
@@ -133,6 +140,7 @@ body.touch #ewheel{width:280px;height:280px;margin:-140px 0 0 -140px} body.touch
 #adNums{display:grid;grid-template-columns:1fr 1fr;gap:2px 26px;text-align:left} .adn{display:flex;justify-content:space-between;font-size:14px;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.08)} .adn span{opacity:.75;font-weight:700} .adn b{font-weight:900}
 #admin .lotip{margin-top:10px;font-size:14px;min-height:20px} #admin .row{margin-top:10px} #admin .row .btn{font-size:22px;padding:10px 44px}
 body.touch #admin .panel{padding:10px 18px} body.touch #admin h1{font-size:22px} body.touch .adb{padding:9px 12px;font-size:13px} body.touch #admin h2{margin:8px 0 4px}
+@media (max-height:620px){#adBody{height:auto;max-height:calc(100vh / var(--p,1) - 190px)}}
 .tile small{position:absolute;left:0;right:0;bottom:3px;font-size:10px;font-weight:700;opacity:.8}
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .team{border-radius:12px;padding:10px;min-height:250px}
@@ -500,7 +508,7 @@ body.touch .opt{padding:12px 8px}
 <div id="hud" class="hidden">
   <div id="hurt"></div><div id="flash"></div>
   <div id="scope" class="hidden"></div>
-  <div id="tags"></div><div id="bombSight" class="hidden"></div>
+  <div id="adHud" class="hidden"></div><div id="tags"></div><div id="bombSight" class="hidden"></div>
   <div id="powBar"></div><div id="moreBar"></div>
   <div id="bossBar" class="hidden"><b>MEGA-BOT</b><div><i></i></div></div>
   <div id="blind" class="hidden"><div><b>THE HIDERS ARE HIDING</b><span id="blindT">20</span><small>You are a seeker. No peeking!</small></div></div>
@@ -640,7 +648,7 @@ body.touch .opt{padding:12px 8px}
 
 <div id="room" class="screen hidden">
   <div class="panel">
-    <div class="lhead"><h1>ROOM<span id="roomCode"></span></h1><div class="rhead"><button class="btn alt small" id="roomCopy">COPY INVITE LINK</button><button class="btn alt small" id="roomLeave">LEAVE ROOM</button></div></div>
+    <div class="lhead"><h1>ROOM<span id="roomCode"></span></h1><div class="rhead"><button class="btn alt small hidden" id="roomAdmin">&#128081; ADMIN</button><button class="btn alt small" id="roomCopy">COPY INVITE LINK</button><button class="btn alt small" id="roomLeave">LEAVE ROOM</button></div></div>
     <div class="cols">
       <div class="col">
         <h2>Mode</h2><div class="grid g3" id="roomMode"></div>
@@ -731,17 +739,10 @@ body.touch .opt{padding:12px 8px}
 
 <div id="admin" class="screen hidden">
   <div class="panel">
-    <h1 class="big">&#128081; ADMIN PANEL</h1>
-    <h2>My account <i>money: <b id="adMoney">$0</b> &middot; <b id="adLevel">Level 1</b></i></h2>
-    <div class="adrow"><button class="adb" id="adM1">+ $10,000</button><button class="adb" id="adM2">+ $100,000</button><button class="adb" id="adLv">+ 1 LEVEL</button><button class="adb" id="adUnlock">UNLOCK EVERYTHING</button><button class="adb" id="adPvp">OPEN ONLINE PLAY</button></div>
-    <h2>Match powers <i>for games against bots</i></h2>
-    <div class="adrow" id="adPowers"></div>
-    <div class="adrow"><button class="adb" id="adHeal">HEAL ME</button><button class="adb" id="adKo">KNOCK OUT ALL RIVALS</button></div>
-    <div class="adnote hidden" id="adOnline">Match powers are switched off in online rooms, so games with friends stay fair.</div>
-    <h2>Play numbers <i>how often the public link was opened and played</i></h2>
-    <div class="adrow"><button class="adb" id="adLoad">SHOW THE NUMBERS</button></div><div id="adNums"></div>
+    <div class="adhead"><h1 class="big">&#128081; ADMIN PANEL</h1><button class="btn small" id="adClose">CLOSE</button></div>
+    <div id="adTabs"></div>
+    <div id="adBody"></div>
     <div class="lotip" id="adTip"></div>
-    <div class="row"><button class="btn" id="adClose">CLOSE</button></div>
   </div>
 </div>
 
@@ -791,17 +792,17 @@ body.touch .opt{padding:12px 8px}
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900035"></script>
-<script src="js/render.js?v=1798900035"></script>
-<script src="js/maps.js?v=1798900035"></script>
-<script src="js/entities.js?v=1798900035"></script>
-<script src="js/net.js?v=1798900035"></script>
-<script src="js/prog.js?v=1798900035"></script>
-<script src="js/veh.js?v=1798900035"></script>
-<script src="js/more.js?v=1798900035"></script>
-<script src="js/modes.js?v=1798900035"></script>
-<script src="js/team.js?v=1798900035"></script>
-<script src="js/extra.js?v=1798900035"></script>
-<script src="js/game.js?v=1798900035"></script>
+<script src="js/core.js?v=1798900036"></script>
+<script src="js/render.js?v=1798900036"></script>
+<script src="js/maps.js?v=1798900036"></script>
+<script src="js/entities.js?v=1798900036"></script>
+<script src="js/net.js?v=1798900036"></script>
+<script src="js/prog.js?v=1798900036"></script>
+<script src="js/veh.js?v=1798900036"></script>
+<script src="js/more.js?v=1798900036"></script>
+<script src="js/modes.js?v=1798900036"></script>
+<script src="js/team.js?v=1798900036"></script>
+<script src="js/extra.js?v=1798900036"></script>
+<script src="js/game.js?v=1798900036"></script>
 </body>
 </html>

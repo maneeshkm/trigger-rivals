@@ -879,6 +879,7 @@
     melee(c, stab) {
       const w = c.wep, d = w.def;
       if (c.prop || c.ride || c.boss) return false;
+      if (!c.isPlayer && c.bot && TR.G.adm && TR.G.adm('peace') && TR.foe(c, TR.G.player)) return false;
       if (w.cd > 0) return false;
       w.cd = 1 / d.rate; c.fireT = 0; c.kick = 1;
       if (TR.Net.live) TR.Net.swung(c, stab);
@@ -951,7 +952,8 @@
     },
     fire(c) {
       const G = TR.G, w = c.wep, d = w.def;
-      if (c.prop || c.ride || c.boss) return false;   // a hider, somebody in the plane and the boss robot do not use weapons
+      if (c.prop || c.ride || c.boss) return false;
+      if (!c.isPlayer && c.bot && G.adm && G.adm('peace') && TR.foe(c, G.player)) return false;   // (admin: rival bots hold their fire)   // a hider, somebody in the plane and the boss robot do not use weapons
       if (d.melee) return this.melee(c);
       if (d.throw) return false;
       if (w.cd > 0 || w.reloadT > 0) return false;
@@ -977,6 +979,7 @@
         if (c.ads) spread *= d.adsMul;
         if (Math.hypot(c.vx, c.vz) > 2.5) spread *= 1.25;
         if (!c.onGround) spread *= 1.7;
+        if (G.adm && G.adm('aim')) spread = 0;   // (admin: every shot goes exactly where the owner points)
       } else if (c.bot) {
         const e = c.bot.diff.aim * (1 + c.bot.targetDist / 50);
         yaw += (Math.random() + Math.random() - 1) * e;
@@ -1717,7 +1720,7 @@
       const k = Math.min(1, (sliding ? 1.3 : c.slideAir ? 0.35 : c.blastT > 0 && !c.onGround ? 0.8 : c.onGround ? 14 : 4) * dt); // a slide or a blast carries you before control returns
       c.vx += (wx * sp - c.vx) * k; c.vz += (wz * sp - c.vz) * k;
       if (c.onGround) c.airJumped = false;
-      if (I.keys.Space && c.onGround) c.vy = 7.4;
+      if (I.keys.Space && c.onGround) c.vy = TR.G.adm && TR.G.adm('jump') ? 13 : 7.4;
       else if (I.just.Space && !c.onGround && d.doubleJump && !c.airJumped) { c.vy = 7.8; c.airJumped = true; FX.burst(c.x, c.y, c.z, [1, 1, 1], 6, 2.5, 0.1); A.play('spawn', 0.6); }
       const n = c.weapons.length;
       if (G.phase === 'hub') { c.charge = 0; return; }   // nobody carries a weapon in the lobby
@@ -1801,12 +1804,14 @@
 
       // --- look for enemies ---
       b.scanT -= dt;
+      if (b.target === G.player && G.adm && G.adm('hide')) b.target = null;
       if (c.blindT > 0) { b.target = null; if (Math.random() < dt * 9) FX.burst(c.x, c.y + 2.05, c.z, [1, 1, 0.6], 1, 1.2, 0.09); } // blinded: sees nobody
       else if (b.scanT <= 0) {
         b.scanT = 0.12 + Math.random() * 0.08;
         let best = null, bestScore = Infinity;
         for (const e of G.chars) {
           if (!e.alive || !TR.foe(c, e) || c.prop) continue;   // (a hider looks for nobody)
+          if (e === G.player && G.adm && G.adm('hide')) continue;   // (admin: bots never spot the owner)
           const dx = e.x - c.x, dz = e.z - c.z, dist = Math.hypot(dx, dz);
           if (dist > b.diff.see) continue;
           const facing = Math.abs(TR.angDiff(Math.atan2(-dx, -dz), c.yaw));

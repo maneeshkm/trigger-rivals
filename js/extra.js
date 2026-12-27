@@ -276,6 +276,8 @@
       if (G && G.ui) G.ui.toast('WEEKLY CHALLENGE DONE', g.text + '.  You won: ' + got, 5);
     },
 
+    weekFinish() { const w = week(), g = goal(); if (w.done) return false; this.bump(g.id, g.n); return true; },   // (the owner's admin panel)
+
     // ---- what the game tells us ----
     kill(att, v, head, wid) {
       const G = TR.G;

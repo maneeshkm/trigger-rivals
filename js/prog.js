@@ -101,6 +101,7 @@
   const Prog = TR.Prog = {
     levelOf, rankOf, missions, callout,
     level() { return levelOf(S().xp).lv; },
+    finishMissions() { let n = 0; for (const m of missions().slice()) if (!m.done) { const d = POOL.find((q) => q.id === m.id); if (d) { bump(m.id, d.max ? m.n : m.n - m.p); n++; } } flush(); return n; },   // (the owner's admin panel)
     levelUp() { const L = levelOf(S().xp); if (L.lv < MAX_LEVEL) { addXp(L.need - L.into); flush(); } return levelOf(S().xp).lv; },   // (the owner's admin panel)
     // the small coloured level tag shown next to a name
     badge(lv) { lv = Math.max(1, Math.min(MAX_LEVEL, lv | 0)); return '<i class="lvb" style="background:' + rankOf(lv).col + '">LV ' + lv + '</i>'; },

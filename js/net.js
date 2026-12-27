@@ -286,7 +286,7 @@
   const Net = TR.Net = {
     on: false,        // in a room
     live: false,      // in an online match right now
-    isHost: false, pid: 0, code: '', seq: 0, state: 'off', room: null, peers: [], host: null,
+    isHost: false, pid: 0, code: '', seq: 0, state: 'off', room: null, peers: [], host: null, locked: false,
     ui: {},           // the game's side: screens, rounds and so on (set by game.js)
     voice: Voice,
 
@@ -353,7 +353,7 @@
       this.reset();
     },
     reset() {
-      clearTimeout(joinT);
+      clearTimeout(joinT); this.locked = false;
       if (sig) sig.close();
       if (ticker) { ticker.stop(); ticker = null; }
       sig = null; evq = []; joined = false;
@@ -385,6 +385,14 @@
       this.ui.note(peer.name + ' left the room');
       for (const q of this.peers) if (q.pid) q.link.send([['note', peer.name + ' left the room']]);
       this.changed();
+    },
+    // (the owner's admin panel) Take a player out of a room you made.
+    kick(pid) {
+      const peer = this.isHost && this.peers.find((q) => q.pid === pid);
+      if (!peer) return false;
+      peer.link.send([['kick']]);
+      setTimeout(() => this.drop(peer), 300);
+      return true;
     },
     // Tell everyone in the room how it looks now (who is in, teams, mode, map).
     changed() {
@@ -510,13 +518,14 @@
           if (sig) { sig.close(); sig = null; }   // the introduction is done: the direct line is all we need now
           this.ui.room();
         } else if (t === 'no') {
-          const text = e[1] === 'version' ? 'Your friend has a different version of the game. Both of you: reload the page and try again.' : 'That room is full.';
+          const text = e[1] === 'version' ? 'Your friend has a different version of the game. Both of you: reload the page and try again.' : e[1] === 'locked' ? 'That room is locked. Ask your friend to unlock it.' : 'That room is full.';
           clearTimeout(joinT); this.reset(); this.ui.status(text, true); return;
         } else if (!this.on) continue;
         else if (t === 'room') { this.room = e[1]; this.ui.room(); }
         else if (t === 'bye') { this.lost('The player who made the room has left, so the room is closed.'); return; }
         else if (t === 'rsay') this.ui.roomSay(this.clean(e[1], 14), this.clean(e[2]));
         else if (t === 'note') this.ui.note(this.clean(e[1]));
+        else if (t === 'kick') { this.lost('The owner of the room removed you from it.'); return; }
         else if (t === 'vt') this.talkSet(e[1] | 0, !!e[2]);
         else if (t === 'start') { this.live = true; this.seq = 0; evq = []; this.ui.start(e[1]); }
         else if (this.live) this.game(e, null);
@@ -539,6 +548,7 @@
         const t = e[0], r = this.room;
         if (!peer.pid) {
           if (t !== 'hello') continue;
+          if (this.locked) { peer.link.send([['no', 'locked']]); setTimeout(() => this.drop(peer), 500); return; }   // (the owner locked the door)
           const spec = !!e[5], nSpec = r.players.filter((p) => p.spec).length;   // (someone who only watches takes no place on a team)
           if (e[1] !== VERSION || (spec ? nSpec >= MAX_SPEC : r.players.length - nSpec >= M.min(MAX_PLAYERS, r.cap[0] + r.cap[1]))) { peer.link.send([['no', e[1] !== VERSION ? 'version' : 'full']]); setTimeout(() => this.drop(peer), 500); return; }
           peer.pid = nextPid++; peer.name = this.name(e[2], peer.pid); peer.lo = this.ui.loadout(e[3]);

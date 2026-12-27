@@ -1190,7 +1190,7 @@
   function update(dt) {
     if (!(G.replay && G.replay.kc && G.phase === 'live')) G.time += dt;   // (the match stands still while the killcam plays)
     const p = G.player;
-    adminTick();
+    adminTick(dt);
     if (G.kcPend && !G.replay) { const k = G.kcPend; G.kcPend = null; if (G.inMatch && (G.phase === 'live' || G.phase === 'roundEnd')) TR.Modes.killcamStart(k); }
     if (G.phase === 'countdown') {
       G.phaseT -= dt;
@@ -1763,7 +1763,7 @@
     for (const c of G.chars) {
       if (c === G.player || !c.alive || c.ride || (c.prop && TR.foe(G.player, c))) continue;
       const dist = Math.hypot(c.x - cam.x, c.z - cam.z);
-      const radar = G.player.radarT > G.time && dist < 220;   // (a radar scan shows rivals through walls)
+      const radar = (G.player.radarT > G.time && dist < 220) || (G.adm('wall') && G.inMatch && G.phase !== 'hub');   // (a radar scan shows rivals through walls)
       if (TR.foe(G.player, c) && !radar && (dist > 55 || !World.clear(cam.x, cam.y, cam.z, c.x, c.y + 1.5, c.z))) continue;
       R.project(c.x, c.y + (c.boss ? 5.5 : c.prop ? 1.3 : 2.15), c.z, pr);
       if (!pr.ok) continue;
@@ -2114,41 +2114,227 @@
   // ---------- the owner's admin panel ----------
   // Only opens for the signed-in owner. Everything here changes this device's own game: there is no server behind
   // the game, so it cannot see or change other players. The match powers work against bots and are off in online rooms.
-  G.admin = { god: false, ammo: false, fast: false, onehit: false, freeze: false };
+  G.admin = {};   // the powers that are switched on (they last until you switch them off or close the game)
   G.adm = (k) => !!G.admin[k] && isOwner() && !Net.live;
-  const ADMIN_POWERS = [['god', 'GOD MODE', 'Nothing can hurt you'], ['ammo', 'ENDLESS AMMO', 'Never reload'], ['fast', 'SUPER SPEED', 'Run almost twice as fast'], ['onehit', 'ONE-HIT KNOCKOUTS', 'Every hit of yours is a knockout'], ['freeze', 'FREEZE RIVALS', 'Rival bots stand still']];
+  const ADMIN_POWERS = [['god', 'GOD MODE', 'Nothing can hurt you'], ['ammo', 'ENDLESS AMMO', 'Never reload'], ['onehit', 'ONE-HIT KNOCKOUTS', 'Every hit of yours is a knockout'], ['aim', 'PERFECT AIM', 'Shots go exactly where you point'],
+    ['fast', 'SUPER SPEED', 'Run almost twice as fast'], ['jump', 'SUPER JUMP', 'Jump much higher'], ['moon', 'LOW GRAVITY', 'Float like on the moon'], ['fly', 'FLY', 'Hold Space to rise, C to sink'],
+    ['wall', 'SEE THROUGH WALLS', 'Rival name tags show through walls'], ['hide', 'INVISIBLE TO BOTS', 'Rival bots never spot you'], ['peace', 'BOTS HOLD FIRE', 'Rival bots do not attack'], ['freeze', 'FREEZE RIVALS', 'Rival bots stand still']];
+  const AD_TABS = [['acc', 'ACCOUNT'], ['pow', 'POWERS'], ['match', 'MATCH'], ['tools', 'TOOLS'], ['room', 'ROOM']];
+  const BUILD = ((document.querySelector('script[src*="game.js?v="]') || {}).src || '').split('v=')[1] || 'unknown';
+  let adTab = 'acc', adSure = 0, adWep = 'rpg', adVeh = 'buggy', adSave = '', adFps = { n: 0, t: 0, v: 0 };
+  const adminSpeed = () => (isOwner() && !Net.live && G.inMatch && G.admin.speed > 0 ? G.admin.speed : 1);
   function adMsg(text, warn) { const el = $('adTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); }
-  function adminTick() {
+  function adminTick(dt) {
     const p = G.player;
     if (!p || !p.alive || !isOwner() || Net.live) return;
     if (G.admin.god && p.hp < p.maxHp) p.hp = p.maxHp;
     if (G.admin.ammo) for (const w of p.weapons) { if (w.def && w.def.mag && w.ammo < w.def.mag) w.ammo = w.def.mag; w.reloadT = 0; }
+    if (!G.inMatch || G.phase === 'hub' || p.veh || p.ride) return;
+    if (G.admin.fly) { p.vy = (I.keys.Space ? 9 : I.keys.KeyC || I.keys.ControlLeft ? -9 : 0) + 21 * dt; p.airJumped = false; }
+    else if (G.admin.moon && !p.onGround) p.vy += 21 * 0.65 * dt;
   }
-  function renderAdmin() {
-    const inFight = G.inMatch && G.phase === 'live', online = Net.live, pb = $('adPowers');
-    pb.innerHTML = '';
-    for (const a of ADMIN_POWERS) {
-      const b = document.createElement('button');
-      b.className = 'adt' + (G.admin[a[0]] ? ' on' : ''); b.disabled = online;
-      b.innerHTML = '<b>' + a[1] + '</b><small>' + a[2] + '</small><i>' + (G.admin[a[0]] ? 'ON' : 'OFF') + '</i>';
-      b.onclick = () => { A.init(); A.play('ui'); G.admin[a[0]] = !G.admin[a[0]]; adMsg(a[1] + ' is ' + (G.admin[a[0]] ? 'on. It stays on until you switch it off or close the game.' : 'off.')); renderAdmin(); };
-      pb.appendChild(b);
+  // the spot you are looking at (for a teleport or an air strike)
+  function lookSpot(back) {
+    const p = G.player, cam = { x: p.x, y: p.y + 1.62, z: p.z }, cp = Math.cos(p.pitch), dx = -Math.sin(p.yaw) * cp, dy = Math.sin(p.pitch), dz = -Math.cos(p.yaw) * cp;
+    let d = Math.min(World.ray(cam.x, cam.y, cam.z, dx, dy, dz, 140), 140);
+    for (d -= back; d > 0.5; d -= 0.5) {
+      const x = cam.x + dx * d, y = Math.max(0, cam.y + dy * d - 0.3), z = cam.z + dz * d;
+      if (Math.abs(x) < World.hx - 0.6 && Math.abs(z) < World.hz - 0.6 && !World.overlap(x, y + 0.05, z, 0.45, 1.8)) return { x, y, z };
     }
-    $('adHeal').disabled = $('adKo').disabled = online || !inFight;
-    show('adOnline', online);
-    $('adMoney').textContent = cash(S().money || 0);
-    $('adLevel').textContent = 'Level ' + TR.Prog.level();
-    $('adPvp').disabled = pvpOpen(); $('adPvp').textContent = pvpOpen() ? 'ONLINE IS OPEN' : 'OPEN ONLINE PLAY';
+    return null;
+  }
+  // a free spot a few steps in front of you
+  function frontSpot(dist) {
+    const p = G.player, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    for (let d = dist; d > 0.8; d -= 0.5) { const x = p.x + fx * d, z = p.z + fz * d; if (Math.abs(x) < World.hx - 1 && Math.abs(z) < World.hz - 1 && !World.overlap(x, p.y + 0.05, z, 0.6, 1.6)) return { x, z }; }
+    return { x: p.x, z: p.z };
+  }
+  const foesOf = (p) => G.chars.filter((c) => c !== p && c.alive && !c.dummy && (G.ffa || c.team !== p.team));
+  const adBtn = (a, label, o) => '<button class="adb' + (o && o.on ? ' on' : '') + '" data-a="' + a + '"' + (o && o.v !== undefined ? ' data-v="' + o.v + '"' : '') + (o && o.off ? ' disabled' : '') + '>' + label + '</button>';
+  const adRow = (title, note, html) => '<h2>' + title + (note ? ' <i>' + note + '</i>' : '') + '</h2><div class="adrow">' + html + '</div>';
+  function renderAdmin() {
+    const p = G.player, online = Net.live || Net.on, fight = G.inMatch && G.phase === 'live' && !online && !!p && !p.ghost, ko = fight && G.rule === 'ko', F = { off: !fight };
+    const canBot = fight && ['ko', 'ffa', 'tdm', 'koth', 'zones', 'gun'].indexOf(G.rule) >= 0;
+    $('adTabs').innerHTML = AD_TABS.map((t) => '<button class="' + (t[0] === adTab ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('');
+    let h = '';
+    if (adTab === 'acc') {
+      h += adRow('Money', 'you have <b>' + cash(S().money || 0) + '</b>', adBtn('money', '+ $10,000', { v: 10000 }) + adBtn('money', '+ $100,000', { v: 100000 }) + adBtn('money', '+ $1,000,000', { v: 1000000 }) + '<input class="adin" id="adMoneyIn" type="number" min="0" step="1000" placeholder="amount">' + adBtn('setMoney', 'SET MONEY'));
+      h += adRow('Level', 'you are <b>level ' + TR.Prog.level() + '</b>', adBtn('lv', '+ 1 LEVEL', { v: 1 }) + adBtn('lv', '+ 10 LEVELS', { v: 10 }) + adBtn('lv', 'MAX LEVEL', { v: 100 }) + adBtn('pass', 'MAX BATTLE PASS'));
+      h += adRow('Unlocks', '', adBtn('unlock', 'UNLOCK EVERYTHING') + adBtn('attach', 'ALL ATTACHMENTS') + adBtn('pvp', pvpOpen() ? 'ONLINE IS OPEN' : 'OPEN ONLINE PLAY', { off: pvpOpen() }));
+      h += adRow('Missions and rewards', '', adBtn('mis', 'FINISH TODAY\'S MISSIONS') + adBtn('week', 'FINISH THE WEEKLY CHALLENGE') + adBtn('daily', 'NEW DAILY REWARD AND SPIN'));
+      h += adRow('Ranked and Copy Bot', '<b>' + TR.Extra.rankName() + '</b>, ' + TR.Extra.rp() + ' RP &middot; copy skill <b>' + TR.Extra.copyPct() + '%</b>', adBtn('rp', '+ 100 RP', { v: 100 }) + adBtn('rp', '- 100 RP', { v: -100 }) + adBtn('copy', 'COPY BOT: EASY', { v: 0 }) + adBtn('copy', 'COPY BOT: HARD', { v: 1 }));
+      h += adRow('My save', 'keep a copy, or move it to another device', adBtn('export', 'EXPORT') + adBtn('import', 'IMPORT') + adBtn('reset', adSure ? 'PRESS AGAIN TO ERASE' : 'RESET MY SAVE', { on: !!adSure }));
+      h += '<textarea class="adin" id="adSave" spellcheck="false" placeholder="EXPORT puts your save here as text. To bring a save back, paste the text here and press IMPORT."></textarea>';
+    } else if (adTab === 'pow') {
+      h += '<h2>Match powers <i>for games against bots</i></h2><div class="adrow">' + ADMIN_POWERS.map((a) => '<button class="adt' + (G.admin[a[0]] ? ' on' : '') + '" data-p="' + a[0] + '"' + (online ? ' disabled' : '') + '><b>' + a[1] + '</b><small>' + a[2] + '</small><i>' + (G.admin[a[0]] ? 'ON' : 'OFF') + '</i></button>').join('') + '</div>';
+      const sp = G.admin.speed || 1, hp = G.admin.hp || 0;
+      h += adRow('Game speed', '', [[0.25, 'SLOW MOTION'], [0.5, 'HALF SPEED'], [1, 'NORMAL'], [2, 'DOUBLE'], [3, 'TRIPLE']].map((x) => adBtn('speed', x[1], { v: x[0], on: sp === x[0], off: online })).join(''));
+      h += adRow('My health', '', [[0, 'NORMAL'], [500, '500'], [1000, '1,000'], [300000, '300,000']].map((x) => adBtn('hp', x[1], { v: x[0], on: hp === x[0], off: online })).join('') + adBtn('alloff', 'SWITCH EVERYTHING OFF'));
+      if (online) h += '<div class="adnote">Match powers are switched off in online rooms, so games with friends stay fair.</div>';
+    } else if (adTab === 'match') {
+      if (!fight) h += '<div class="adnote">' + (online ? 'These are switched off in online rooms, so games with friends stay fair.' : 'These work while a round against bots is being played. Start a match, then press U.') + '</div>';
+      h += adRow('Me', '', adBtn('heal', 'HEAL ME', F) + adBtn('refill', 'REFILL ALL AMMO', F) + adBtn('tp', 'TELEPORT TO WHERE I LOOK', F) + adBtn('tpFoe', 'TELEPORT BEHIND A RIVAL', F));
+      h += adRow('Give me a weapon', 'for this round', '<select class="adin" id="adWep">' + [['Primary', PRIMARIES], ['Secondary', SECONDARIES], ['Melee', MELEES], ['Utility', UTILS]].map((g) => '<optgroup label="' + g[0] + '">' + g[1].map((id) => '<option value="' + id + '"' + (id === adWep ? ' selected' : '') + '>' + esc(TR.WEAPONS[id].kind || TR.WEAPONS[id].name) + '</option>').join('') + '</optgroup>').join('') + '</select>' + adBtn('give', 'GIVE', F));
+      h += adRow('Rivals', '', adBtn('ko', 'KNOCK OUT ALL RIVALS', F) + adBtn('bring', 'BRING RIVALS TO ME', F) + adBtn('bot', '+ RIVAL BOT', { v: 'foe', off: !canBot }) + adBtn('bot', '+ TEAM MATE', { v: 'mate', off: !canBot || G.ffa }) + adBtn('unbot', 'REMOVE A RIVAL BOT', { off: !canBot }));
+      h += adRow('Bot level', 'for every bot in this match', ['l1', 'l2', 'l3'].map((l) => adBtn('botlv', TR.DIFFS[l].name.toUpperCase() + ': ' + TR.DIFFS[l].tip.toUpperCase(), { v: l, off: !fight })).join(''));
+      h += adRow('Drop in', 'a few steps in front of you', '<select class="adin" id="adVeh">' + TR.Veh.typeList().map((t) => '<option value="' + t[0] + '"' + (t[0] === adVeh ? ' selected' : '') + '>' + esc(t[1]) + '</option>').join('') + '</select>' + adBtn('veh', 'VEHICLE', F) + adBtn('crate', 'SUPPLY CRATE', F) + adBtn('pow', 'POWER-UP', F) + adBtn('strike', 'AIR STRIKE WHERE I LOOK', F));
+      h += adRow('Round and match', ko ? '' : 'winning and losing a round is for the round modes (1v1 to 1v7, ranked, copy bot)', adBtn('win', 'WIN THIS ROUND', { off: !ko }) + adBtn('lose', 'LOSE THIS ROUND', { off: !ko }) + adBtn('winAll', 'WIN THE MATCH', { off: !ko }) + adBtn('time', '+ 1 MINUTE', F) + adBtn('quit', 'END THE MATCH', { off: !G.inMatch || G.phase === 'hub' }));
+    } else if (adTab === 'tools') {
+      h += adRow('Screen', '', adBtn('fps', 'FPS AND POSITION: ' + (G.admin.fps ? 'ON' : 'OFF'), { on: !!G.admin.fps }) + adBtn('nohud', 'HIDE THE SCREEN PANELS: ' + (G.admin.nohud ? 'ON' : 'OFF'), { on: !!G.admin.nohud }));
+      h += adRow('Build', 'this game is build <b>' + esc(BUILD) + '</b>', adBtn('build', 'CHECK THE PUBLIC LINK'));
+      h += adRow('Play numbers', 'how often the public link was opened and played', adBtn('nums', 'SHOW THE NUMBERS')) + '<div id="adNums"></div>';
+      h += '<div class="adnote">Tip for screenshots: switch on FLY and FREEZE RIVALS in POWERS, then HIDE THE SCREEN PANELS here. U opens this panel again.</div>';
+    } else {
+      const r = Net.room, mine = Net.on && Net.isHost && r;
+      if (!mine) h += '<div class="adnote">Make an online room first (ONLINE, CREATE ROOM). In a room you made, you can lock the door and remove a player. There are no match powers online.</div>';
+      else {
+        h += adRow('Room ' + esc(String(r.code || '')), Net.locked ? 'locked: nobody new can come in' : 'open', adBtn('lock', Net.locked ? 'UNLOCK THE ROOM' : 'LOCK THE ROOM', { on: !!Net.locked }));
+        const others = (r.players || []).filter((q) => q.pid !== Net.pid);
+        h += adRow('Players', others.length ? '' : 'nobody else is here yet', others.map((q) => adBtn('kick', 'REMOVE ' + esc(q.name).toUpperCase() + (q.spec ? ' (WATCHING)' : ''), { v: q.pid })).join(''));
+      }
+    }
+    $('adBody').innerHTML = h;
+    if ($('adSave')) $('adSave').value = adSave;
+  }
+  // what each button does. Returns the line to show (or nothing).
+  const AD = {
+    money(v) { S().money = (S().money || 0) + (+v); TR.save.store(); A.play('buy'); return 'Added ' + cash(+v) + '.'; },
+    setMoney() { const n = Math.floor(+$('adMoneyIn').value); if (!(n >= 0) || n > 1e12) return ['Type an amount first, like 50000.', true]; S().money = n; TR.save.store(); A.play('buy'); return 'You now have ' + cash(n) + '.'; },
+    lv(v) { let lv = TR.Prog.level(); for (let i = 0; i < +v; i++) { const n = TR.Prog.levelUp(); if (n === lv) break; lv = n; } A.play('level'); return 'You are level ' + lv + ' now.'; },
+    pass() { TR.More.passXp(400 * 31); TR.save.store(); A.play('level'); return 'The battle pass is full: every reward is yours.'; },
+    unlock() { adminUnlock(); return 'Everything in the shop is yours now: every weapon, skin, wrap, outfit, emote, charm, knockout effect and paint.'; },
+    attach() { const k = S().wko = S().wko || {}; for (const id in TR.WEAPONS) if (TR.Extra.ATT.some((a) => TR.Extra.fits(id, a.id))) k[id] = Math.max(k[id] || 0, 50); TR.save.store(); A.play('level'); return 'Every attachment for every weapon is unlocked.'; },
+    pvp() { S().botWins = Math.max(S().botWins || 0, PVP_WINS); TR.save.store(); A.play('buy'); return 'Online play is open on this device.'; },
+    mis() { const n = TR.Prog.finishMissions(); A.play('buy'); return n ? 'Finished ' + n + (n === 1 ? ' mission' : ' missions') + ' and paid the rewards.' : 'Today\'s missions were already done.'; },
+    week() { return TR.Extra.weekFinish() ? 'The weekly challenge is done and the prize is yours.' : 'This week\'s challenge was already done.'; },
+    daily() { const d = daily(); d.last = 0; d.spin = 0; TR.save.store(); A.play('buy'); return 'The daily reward and the lucky spin are ready again. Open DAILY in the lobby.'; },
+    rp(v) { S().rp = Math.max(0, TR.Extra.rp() + (+v)); TR.save.store(); A.play('ui'); return 'You are ' + TR.Extra.rankName() + ' with ' + TR.Extra.rp() + ' RP.'; },
+    copy(v) { S().copyLv = +v ? 1 : 0; TR.save.store(); A.play('ui'); return 'Your copy now plays at ' + TR.Extra.copyPct() + '% skill.'; },
+    export() { const o = Object.assign({}, S()); delete o.ownerKey; adSave = JSON.stringify(o); A.play('buy'); setTimeout(() => { const t = $('adSave'); if (t) { t.focus(); t.select(); } }, 30); return 'Your save is in the box as text (' + adSave.length.toLocaleString('en-US') + ' letters). Copy it and keep it somewhere safe. Your owner sign-in is not in it.'; },
+    import() {
+      let o = null;
+      try { o = JSON.parse($('adSave').value); } catch (e) { o = null; }
+      if (!o || typeof o !== 'object' || Array.isArray(o) || typeof o.money !== 'number' || !o.owned || typeof o.owned !== 'object') return ['That is not a save. Paste the text that EXPORT gave you.', true];
+      const key = S().ownerKey; delete o.ownerKey;
+      for (const k of Object.keys(S())) delete S()[k];
+      Object.assign(S(), o); if (key) S().ownerKey = key;
+      TR.save.store(); A.play('level'); adReload(); return 'Save loaded. The game starts again with it...';
+    },
+    reset() {
+      if (!adSure || Date.now() - adSure > 8000) { adSure = Date.now(); A.play('empty'); return ['This erases your money, level, unlocks and settings on this device. It cannot be undone. Press the button again to go ahead.', true]; }
+      const key = S().ownerKey; adSure = 0;
+      for (const k of Object.keys(S())) delete S()[k];
+      if (key) S().ownerKey = key;
+      TR.save.store(); adReload(); return 'Save erased. The game starts again as new (you stay signed in as owner)...';
+    },
+    speed(v) { G.admin.speed = +v; A.play('ui'); return +v === 1 ? 'The game runs at normal speed.' : 'Game speed: ' + v + ' times. It applies in matches against bots.'; },
+    hp(v) {
+      const p = G.player; G.admin.hp = +v; A.play('ui');
+      if (p && !Net.live) { if (+v) p.hpFixed = +v; else if (G.inMatch && G.mode && G.mode.id === '1v7' && p.team === 0) p.hpFixed = SOLO_HP; else delete p.hpFixed; p.hp = Math.min(p.alive ? p.maxHp : 0, +v ? p.maxHp : p.hp); if (+v && p.alive) p.hp = p.maxHp; }
+      return +v ? 'Your health is ' + (+v).toLocaleString('en-US') + ' in games against bots.' : 'Your health is back to normal.';
+    },
+    alloff() { const keep = { fps: G.admin.fps, nohud: G.admin.nohud }; G.admin = keep; AD.hp(0); return 'Every power is off.'; },
+    heal() { const p = G.player; if (p.alive) p.hp = p.maxHp; A.play('buy'); return 'Back to full health.'; },
+    refill() { for (const w of G.player.weapons) { if (w.def && w.def.mag) w.ammo = w.def.mag; w.reloadT = 0; w.cd = 0; } A.play('buy'); return 'Every weapon and throwable is full.'; },
+    tp() { const s = lookSpot(0.9), p = G.player; if (!s || !p.alive) return ['There is no room to stand there.', true]; p.x = s.x; p.y = s.y; p.z = s.z; p.vx = p.vy = p.vz = 0; FX.beam(p.x, p.z, [1, 0.85, 0.3], 0.5); A.play('tp'); closeAdmin(); },
+    tpFoe() {
+      const p = G.player, f = foesOf(p).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      if (!f || !p.alive) return ['There is no rival to go to.', true];
+      for (const d of [2.6, 1.8, 4]) for (const a of [0, 0.8, -0.8, 1.6, -1.6, 3.14]) {
+        const x = f.x + Math.sin(f.yaw + a) * d, z = f.z + Math.cos(f.yaw + a) * d;
+        if (Math.abs(x) > World.hx - 0.6 || Math.abs(z) > World.hz - 0.6 || World.overlap(x, f.y + 0.05, z, 0.45, 1.8)) continue;
+        p.x = x; p.y = f.y; p.z = z; p.vx = p.vy = p.vz = 0; p.yaw = Math.atan2(-(f.x - x), -(f.z - z)); p.pitch = 0; FX.beam(x, z, [1, 0.85, 0.3], 0.5); A.play('tp'); closeAdmin(); notice('ADMIN', 'You are behind ' + f.name); return;
+      }
+      return ['There is no room next to ' + f.name + '.', true];
+    },
+    give() {
+      const p = G.player, id = adWep, slot = PRIMARIES.indexOf(id) >= 0 ? 0 : SECONDARIES.indexOf(id) >= 0 ? 1 : MELEES.indexOf(id) >= 0 ? 2 : 3;
+      if (!TR.WEAPONS[id] || !p.alive) return ['Pick a weapon first.', true];
+      if (p.infected || p.prop || G.rule === 'gun') return ['This mode picks your weapons for you.', true];
+      const hp = p.hp, guns = (p.loadout.guns || []).slice(); guns[slot] = id;
+      p.loadout = Object.assign({}, p.loadout, { guns }); p.equip(); p.cur = Math.min(slot, p.weapons.length - 1); p.hp = Math.min(hp, p.maxHp);
+      A.play('buy'); closeAdmin(); notice('ADMIN', 'You have the ' + (TR.WEAPONS[id].kind || TR.WEAPONS[id].name) + ' for this round');
+    },
+    ko() { adminKoAll(); },
+    bring() {
+      const p = G.player, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), list = foesOf(p).filter((c) => !c.veh && !c.ride && !c.boss); let n = 0;
+      list.forEach((c, i) => {
+        const side = (i - (list.length - 1) / 2) * 1.6, x = p.x + fx * 7 + fz * side, z = p.z + fz * 7 - fx * side;
+        if (Math.abs(x) > World.hx - 0.6 || Math.abs(z) > World.hz - 0.6 || World.overlap(x, p.y + 0.05, z, 0.45, 1.8)) return;
+        c.x = x; c.y = p.y; c.z = z; c.vx = c.vy = c.vz = 0; if (c.bot) { c.bot.repathT = 0; c.bot.path = []; } n++;
+      });
+      A.play('tp'); closeAdmin(); notice('ADMIN', n ? n + (n === 1 ? ' rival is' : ' rivals are') + ' in front of you' : 'There was no room in front of you');
+    },
+    bot(v) {
+      const p = G.player, mate = v === 'mate', diff = TR.DIFFS[S().diff] || TR.DIFFS.l2;
+      if (G.chars.length >= 24) return ['That is enough bots for one match.', true];
+      const name = botNames().find((n) => !G.chars.some((c) => c.name === n)) || 'Bot ' + G.nextId;
+      const c = new TR.Char(G.nextId++, name, mate ? p.team : 1 - p.team, false, botLoadout());
+      c.dmgMul = diff.dmg; Bots.init(c, diff, 'attack', 0);
+      c.spawn(G.rule === 'ko' ? TR.pick(World.spawns[c.team]) : farSpot(c)); G.chars.push(c);
+      if (G.rule === 'gun') { c.rung = 0; giveGun(c); }
+      FX.beam(c.x, c.z, TR.colOf(c), 0.6); A.play('spawn');
+      return name + ' joined ' + (mate ? 'your team.' : 'the rivals.');
+    },
+    unbot() {
+      const p = G.player, c = G.chars.filter((q) => q !== p && !q.isPlayer && q.bot && !q.boss && !q.copy && (G.ffa || q.team !== p.team)).pop();
+      if (!c || foesOf(p).length + G.chars.filter((q) => !q.alive && q !== p && (G.ffa || q.team !== p.team)).length <= 1) return ['The last rival stays, or there would be no match.', true];
+      if (c.veh) { if (c.veh.driver === c) c.veh.driver = null; c.veh = null; }
+      c.alive = false; G.chars = G.chars.filter((q) => q !== c); A.play('ui');
+      return c.name + ' left the match.';
+    },
+    botlv(v) { const d = TR.DIFFS[v]; if (!d) return; for (const c of G.chars) if (c.bot && !c.isPlayer && !c.copy && !c.boss && !c.zombie) { c.bot.diff = d; c.dmgMul = d.dmg; } A.play('ui'); return 'Every bot in this match is ' + d.name + ' now (' + d.tip.toLowerCase() + ').'; },
+    veh() { const s = frontSpot(6), v = TR.Veh.add(adVeh, s.x, s.z, G.player.yaw); if (!v) return ['That vehicle could not be made.', true]; FX.beam(s.x, s.z, [1, 0.85, 0.3], 0.6); A.play('spawn'); closeAdmin(); notice('ADMIN', v.T.name + ' in front of you. Press F next to it to get in'); },
+    crate() { const s = frontSpot(4); TR.More.dropCrate(s.x, s.z, TR.pick(['rpg', 'minigun', 'railgun', 'flamer', 'launcher'])); A.play('buy'); closeAdmin(); notice('ADMIN', 'A supply crate is coming down in front of you'); },
+    pow() { const s = frontSpot(3), kind = TR.pick(Object.keys(POWS)); (G.pows = G.pows || []).push({ x: s.x, z: s.z, kind, t: 0 }); A.play('buy'); closeAdmin(); notice('ADMIN', 'A power-up is in front of you'); },
+    strike() { const s = lookSpot(0), p = G.player; if (!s) return ['Look at the ground where it should land.', true]; TR.More.callStrike(p, s.x, s.z); A.play('buy'); closeAdmin(); notice('ADMIN', 'Air strike on the way. Stand back'); },
+    win() { closeAdmin(); endRound(G.player.team, 'out'); },
+    lose() { closeAdmin(); endRound(1 - G.player.team, 'out'); },
+    winAll() { closeAdmin(); G.wins[G.player.team] = WIN_ROUNDS - 1; endRound(G.player.team, 'out'); },
+    time() { G.roundT += 60; A.play('buy'); return 'One more minute on the clock.'; },
+    quit() { closeAdmin(); enterHub(); },
+    fps() { G.admin.fps = !G.admin.fps; A.play('ui'); show('adHud', !!G.admin.fps); return 'The FPS and position line is ' + (G.admin.fps ? 'on (top of the screen).' : 'off.'); },
+    nohud() { G.admin.nohud = !G.admin.nohud; A.play('ui'); $('hud').classList.toggle('nohud', !!G.admin.nohud); return G.admin.nohud ? 'The screen panels are hidden. Press U to open this panel and bring them back.' : 'The screen panels are back.'; },
+    build() {
+      adMsg('This game is build ' + BUILD + '. Checking the public link...');
+      fetch(PUBLIC_URL + '?t=' + Date.now()).then((r) => r.text()).then((t) => { const m = /game\.js\?v=(\d+)/.exec(t), v = m ? m[1] : ''; adMsg(!v ? 'Could not read the build of the public link.' : v === BUILD ? 'The public link is on the same build as this game: ' + v + '.' : 'The public link is on build ' + v + '. This game is build ' + BUILD + '.', !v || v !== BUILD); }, () => adMsg('Could not reach the public link from here. This game is build ' + BUILD + '.', true));
+      return null;
+    },
+    nums() { setTimeout(adminNumbers, 0); return null; },
+    lock() { if (!Net.on || !Net.isHost) return; Net.locked = !Net.locked; A.play('ui'); return Net.locked ? 'The room is locked. Nobody new can come in until you unlock it.' : 'The room is open again.'; },
+    kick(v) { const q = Net.room && (Net.room.players || []).find((x) => x.pid === +v); if (!q || !Net.kick(+v)) return ['That player is not in the room any more.', true]; A.play('ui'); return q.name + ' was removed from the room.'; }
+  };
+  function adReload() { if (TR.debug.noReload) return; setTimeout(() => location.reload(), 900); }
+  function adminClick(e) {
+    const tab = e.target.closest('#adTabs button'), pw = e.target.closest('.adt'), b = e.target.closest('.adb');
+    if (!isOwner()) return;
+    A.init();
+    if (tab) { adTab = tab.dataset.t; adSure = 0; A.play('ui'); renderAdmin(); adMsg(''); return; }
+    if (pw) { const k = pw.dataset.p, a = ADMIN_POWERS.find((x) => x[0] === k); if (!a || Net.live || Net.on) return; G.admin[k] = !G.admin[k]; A.play('ui'); renderAdmin(); adMsg(a[1] + ' is ' + (G.admin[k] ? 'on. It stays on until you switch it off or close the game.' : 'off.')); return; }
+    if (!b || b.disabled || !AD[b.dataset.a]) return;
+    if ($('adSave')) adSave = $('adSave').value;
+    if (b.dataset.a !== 'reset') adSure = 0;
+    const out = AD[b.dataset.a](b.dataset.v);
+    if ($('admin').classList.contains('hidden')) return;
+    renderAdmin();
+    if (out === null) return;
+    if (Array.isArray(out)) adMsg(out[0], out[1]); else adMsg(out || '');
+  }
+  function adminHud(dt) {
+    if (!G.admin.fps || !isOwner()) return;
+    const f = adFps, p = G.player; f.n++; f.t += dt;
+    if (f.t < 0.5) return;
+    f.v = Math.round(f.n / f.t); f.n = 0; f.t = 0;
+    setText($('adHud'), f.v + ' FPS   x ' + p.x.toFixed(1) + '  y ' + p.y.toFixed(1) + '  z ' + p.z.toFixed(1) + '   ' + (World.def ? World.def.name : '') + '   ' + G.chars.length + ' players   build ' + BUILD);
   }
   function openAdmin() {
     if (!isOwner()) return;
     I.keys = {}; I.L = I.R = false;
     if (G.inMatch) { G.paused = true; show('pause', false); show('loadout', false); unlock(); }
-    show('admin', true); renderAdmin();
+    show('admin', true); adSure = 0; renderAdmin();
     adMsg('Only your owner account can open this panel. It changes your own game on this device.');
   }
-  function closeAdmin() { show('admin', false); if (G.inMatch) { setPaused(false); if (G.phase !== 'hub') lock(); } }
-  function adminMoney(n) { A.init(); A.play('buy'); S().money = (S().money || 0) + n; TR.save.store(); adMsg('Added ' + cash(n) + '.'); renderAdmin(); }
+  function closeAdmin() { if ($('admin').classList.contains('hidden')) return; show('admin', false); if (G.inMatch) { setPaused(false); if (G.phase !== 'hub') lock(); } }
   function adminUnlock() {
     const o = S().owned = S().owned || {};
     for (const id of PRIMARIES.concat(SECONDARIES, MELEES, UTILS)) o[id] = true;
@@ -2159,12 +2345,11 @@
     for (const id in FINISHES) o['f_' + id] = true;
     for (const id in OUTFITS) o['o_' + id] = true;
     for (const id in TR.VPAINTS) o['v_' + id] = true;
-    TR.save.store(); A.init(); A.play('level');
-    adMsg('Everything in the shop is yours now: every weapon, skin, wrap, outfit, emote, charm, knockout effect and paint.'); renderAdmin();
+    TR.save.store(); A.play('level');
   }
   function adminKoAll() {
     const p = G.player; let n = 0;
-    for (const c of G.chars.slice()) if (c !== p && c.alive && !c.dummy && (G.ffa || c.team !== p.team)) { c.protectT = 0; c.shieldT = 0; Combat.damage(c, 99999, p, false, p.wep && p.wep.id); n++; }
+    for (const c of foesOf(p)) { c.protectT = 0; c.shieldT = 0; Combat.damage(c, 99999, p, false, p.wep && p.wep.id); n++; }
     closeAdmin(); notice('ADMIN', n ? 'Knocked out ' + n + (n === 1 ? ' rival' : ' rivals') : 'There was nobody to knock out');
   }
   // how many times the game was opened and played: the same numbers stats.html draws, fetched only when you press the button
@@ -2388,7 +2573,7 @@
         : 'Waiting for ' + ((players.find((p) => p.pid === 1) || {}).name || 'the host') + ' to start the match.';
     show('roomStart', host); $('roomStart').disabled = !!r.playing;
     show('roomHostOnly', !host);
-    show('roomCopy', true);
+    show('roomCopy', true); show('roomAdmin', isOwner() && host);
   }
   // START MATCH (only the player who made the room): work out who plays where, then tell everyone.
   function roomStart() {
@@ -2830,7 +3015,7 @@
     bgLast = performance.now();
     // An online match cannot stop for one player: with a menu open the game keeps going and only your controls rest.
     if (G.inMatch && G.paused && Net.live) restInput();
-    if (G.inMatch) { if (!G.paused || Net.live) { for (let i = 0; i < TR.debug.speed && G.inMatch; i++) update(dt); if (G.inMatch) hud(dt); } }
+    if (G.inMatch) { if (!G.paused || Net.live) { const as = adminSpeed(); for (let i = 0; i < TR.debug.speed * (as > 1 ? as : 1) && G.inMatch; i++) update(as < 1 ? dt * as : dt); if (G.inMatch) { hud(dt); adminHud(dt); } } }
     else menuCam(dt);
     if (Net.on) Net.tick();
     A.music(G.inMatch && (G.phase === 'countdown' || G.phase === 'live' || G.phase === 'roundEnd') ? 'match' : 'lobby');
@@ -2941,12 +3126,9 @@
     $('setDone').onclick = () => { A.play('ui'); closeSettings(); };
     $('setTut').onclick = startTutorial;
     $('btnSettings').onclick = () => { A.play('ui'); openSettings(); };
-    hubBtn('hubAdmin', openAdmin); $('btnAdmin').onclick = openAdmin; $('adClose').onclick = closeAdmin;
-    $('adM1').onclick = () => adminMoney(10000); $('adM2').onclick = () => adminMoney(100000); $('adUnlock').onclick = adminUnlock;
-    $('adLv').onclick = () => { A.init(); A.play('level'); const lv = TR.Prog.levelUp(); adMsg('You are level ' + lv + ' now.'); renderAdmin(); };
-    $('adPvp').onclick = () => { A.init(); A.play('buy'); S().botWins = Math.max(S().botWins || 0, PVP_WINS); TR.save.store(); adMsg('Online play is open on this device.'); renderAdmin(); };
-    $('adHeal').onclick = () => { const q = G.player; A.init(); A.play('buy'); if (q && q.alive) q.hp = q.maxHp; adMsg('Back to full health.'); };
-    $('adKo').onclick = adminKoAll; $('adLoad').onclick = adminNumbers;
+    hubBtn('hubAdmin', openAdmin); $('btnAdmin').onclick = openAdmin; $('roomAdmin').onclick = openAdmin; $('adClose').onclick = closeAdmin;
+    $('admin').addEventListener('click', adminClick);
+    $('admin').addEventListener('change', (e) => { if (e.target.id === 'adWep') adWep = e.target.value; else if (e.target.id === 'adVeh') adVeh = e.target.value; else if (e.target.id === 'adSave') adSave = e.target.value; });
     hubBtn('hubSettings', openSettings); hubBtn('tutYes', startTutorial);
     hubBtn('hubDaily', openDaily); hubBtn('hubProfile', openProfile); TR.More.init(closeProfile);
     $('dayClaim').onclick = claimDay; $('spinBtn').onclick = spin; $('dayDone').onclick = () => { A.play('ui'); closeDaily(); };

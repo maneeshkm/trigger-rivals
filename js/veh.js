@@ -619,6 +619,9 @@
 
   const Veh = TR.Veh = {
     list: [], hitT: 0, scanT: 0, TYPES,
+    // (the owner's admin panel: the kinds there are, and one more parked where it is asked for)
+    typeList() { return Object.keys(TYPES).map((k) => [k, TYPES[k].name]); },
+    add(type, x, z, yaw) { if (!TYPES[type] || this.list.length >= 40) return null; const v = make({ type, x, z, yaw: yaw || 0 }, this.list.length); this.list.push(v); return v; },
 
     // called whenever a map is loaded: park a vehicle on every spot the map names (most maps have none)
     load(def) {
