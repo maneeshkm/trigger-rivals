@@ -528,6 +528,20 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
 #hitm.ko{filter:drop-shadow(0 0 4px #ff3b30) sepia(1) saturate(12) hue-rotate(-40deg);transform:scale(1.6)}
 #tipLine{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);zoom:var(--s);background:rgba(10,14,26,.8);border-radius:12px;padding:8px 18px;font-size:15px;font-weight:700;max-width:660px;text-align:center}
 #tipLine b{color:var(--gold);letter-spacing:2px;margin-right:8px}
+#allChip{position:absolute;left:50%;top:104px;transform:translateX(-50%);zoom:var(--s);display:flex;align-items:center;gap:10px;background:rgba(10,14,26,.78);border:1px solid rgba(255,210,63,.5);border-radius:11px;padding:4px 12px;font-size:12px;font-weight:800;letter-spacing:1px;white-space:nowrap}
+#allChip b{color:var(--gold)} #allChip .at{color:var(--gold);font-size:14px} #allChip i{display:flex;gap:3px} #allChip u{width:7px;height:7px;border-radius:2px;background:rgba(255,255,255,.22)}
+#allChip u.w{background:#4fd67a} #allChip u.h{background:var(--gold)} #allChip u.l{background:#ff6b5e} #allChip u.c{background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+#hud.hub #allChip{top:14px} #allChip:not(.hidden)~#bountyMe{top:134px}
+#allCard{position:absolute;left:18px;top:30%;width:300px;zoom:var(--s);background:rgba(10,14,26,.86);border-left:5px solid var(--gold);border-radius:12px;padding:12px 16px}
+#allCard small{font-size:11px;letter-spacing:2px;opacity:.7;font-weight:800} #allCard h3{margin:2px 0 6px;font-size:26px;font-style:italic;font-weight:900;color:var(--gold);line-height:1.05}
+#allCard p{margin:0 0 6px;font-size:14px;line-height:1.35} #allCard p b{color:var(--gold)} #allCard .tw{color:#7ee0ff;font-weight:900;letter-spacing:1px}
+#allCard .lr{margin:8px 0 0;padding-top:7px;border-top:1px solid rgba(255,255,255,.14);font-size:13px;opacity:.9} #allCard .lr.w{color:#4fd67a} #allCard .lr.h{color:var(--gold)} #allCard .lr.l{color:#ff8a7f}
+body.touch #allChip{top:104px;padding:3px 10px;font-size:11px} body.touch #allCard{top:54%;left:50%;transform:translateX(-50%);width:380px;padding:6px 12px;border-left-width:4px} body.touch #allCard small{font-size:9px} body.touch #allCard h3{font-size:17px;margin:0 0 2px}
+body.touch #allCard p{font-size:12px;line-height:1.25;margin:0 0 2px} body.touch #allCard .lr{display:none} body.touch #allCard:not(.hidden)~#tipLine,body.touch #allCard:not(.hidden)~#help{display:none}
+table.sb.allt{font-size:14px;min-width:420px} table.sb.allt td{padding:3px 12px} table.sb.allt td i{display:inline-block;width:24px;opacity:.5;font-style:normal;font-size:12px} table.sb.allt td small{opacity:.6;font-size:11px;margin-left:6px}
+table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt tr.h td:nth-child(2){color:var(--gold);font-weight:800} table.sb.allt tr.l td:nth-child(2){color:#ff8a7f}
+.allx{background:rgba(255,255,255,.06);border-radius:14px;padding:14px 18px;text-align:left} .allx>b{display:block;font-size:26px;font-style:italic;font-weight:900;letter-spacing:1px;margin-bottom:6px;color:#c3cbdc}
+.allx>b.m1{color:#d99a5b} .allx>b.m2{color:#dfe5f0} .allx>b.m3{color:var(--gold)} .allx p{margin:0 0 6px;font-size:14px;line-height:1.4} .allx p b{color:var(--gold)}
 #funHint{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);zoom:var(--s);background:rgba(10,14,26,.82);border-radius:12px;padding:8px 16px;font-size:15px;font-weight:700;white-space:nowrap} #funHint b{color:var(--gold)} body.touch #funHint{bottom:auto;top:112px}
 #bountyMe{position:absolute;left:50%;top:96px;transform:translateX(-50%);zoom:var(--s);background:rgba(255,210,63,.94);color:#1a1300;border-radius:10px;padding:4px 14px;font-size:13px;font-weight:900;letter-spacing:1px;white-space:nowrap}
 .gtag.btag{color:#ffd23f;text-shadow:0 1px 0 #000,0 0 5px rgba(0,0,0,.95)} .btag b{display:block;font-size:14px;letter-spacing:1px} .btag span{font-size:11px;font-weight:700}
@@ -573,6 +587,7 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
   <div id="count" class="hidden"></div>
   <div id="elim" class="hidden"></div>
   <div id="vehTip" class="hidden"></div><div id="mslWarn" class="hidden"></div>
+  <div id="allChip" class="hidden"></div><div id="allCard" class="hidden"></div>
   <div id="tipLine" class="hidden"></div><div id="funHint" class="hidden"></div><div id="bountyMe" class="hidden">★ YOU HAVE THE BOUNTY</div>
   <div id="vehHud" class="hidden"><div class="vr"><b id="vehName"></b><b id="vehHp"></b></div><div class="vb"><i id="vehBar"></i></div><span id="vehInfo"></span><span id="vehAmmo"></span><span id="vehHelp"></span></div>
   <div id="callout" class="hidden"></div>
@@ -644,6 +659,7 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
     <div class="cols">
       <div class="col">
         <h2>Mode</h2><div class="grid g3" id="optMode"></div>
+        <div id="allOpt" class="hidden"><h2>All In One <i>how long a run is</i></h2><div class="grid g3" id="optAll"></div></div>
         <h2>Map</h2><div class="grid g3" id="optMap"></div>
         <h2>Bot level</h2><div class="grid g3" id="optDiff"></div>
       </div>
@@ -859,19 +875,20 @@ table.bst{min-width:660px;font-size:14px;margin-top:6px} table.bst td{padding:3p
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900038"></script>
-<script src="js/render.js?v=1798900038"></script>
-<script src="js/maps.js?v=1798900038"></script>
-<script src="js/entities.js?v=1798900038"></script>
-<script src="js/net.js?v=1798900038"></script>
-<script src="js/prog.js?v=1798900038"></script>
-<script src="js/veh.js?v=1798900038"></script>
-<script src="js/more.js?v=1798900038"></script>
-<script src="js/modes.js?v=1798900038"></script>
-<script src="js/team.js?v=1798900038"></script>
-<script src="js/extra.js?v=1798900038"></script>
-<script src="js/plus.js?v=1798900038"></script>
-<script src="js/fun.js?v=1798900038"></script>
-<script src="js/game.js?v=1798900038"></script>
+<script src="js/core.js?v=1798900039"></script>
+<script src="js/render.js?v=1798900039"></script>
+<script src="js/maps.js?v=1798900039"></script>
+<script src="js/entities.js?v=1798900039"></script>
+<script src="js/net.js?v=1798900039"></script>
+<script src="js/prog.js?v=1798900039"></script>
+<script src="js/veh.js?v=1798900039"></script>
+<script src="js/more.js?v=1798900039"></script>
+<script src="js/modes.js?v=1798900039"></script>
+<script src="js/team.js?v=1798900039"></script>
+<script src="js/extra.js?v=1798900039"></script>
+<script src="js/plus.js?v=1798900039"></script>
+<script src="js/fun.js?v=1798900039"></script>
+<script src="js/all.js?v=1798900039"></script>
+<script src="js/game.js?v=1798900039"></script>
 </body>
 </html>

@@ -1213,6 +1213,7 @@
       { mode: 'copy', label: 'COPY BOT', tip: 'Fight a bot that copies you', x: -7.5, z: -2.6, col: [0.6, 0.9, 1.0] },
       { mode: 'infect', label: 'INFECTION', tip: 'Do not get tagged', x: -11, z: 3.6, col: [0.3, 0.8, 0.25] },
       { mode: 'moon', label: 'MOON SNIPERS', tip: 'Low gravity, snipers only', x: -7.5, z: 2.9, col: [0.75, 0.8, 1.0] },
+      { mode: 'all', label: 'ALL IN ONE', tip: 'Every game mode in one run', x: 0, z: 0, col: [1.0, 0.82, 0.15] },
       { pvp: true, tip: 'Player vs player', x: 10.5, z: 0.5, col: [0.95, 0.7, 0.05] },
       { loadout: true, tip: 'Pick your weapons', x: -8.5, z: -6.5, col: [0.25, 0.25, 0.35] },
       { range: true, tip: 'Target practice', x: -8.5, z: 6.5, col: [0.9, 0.15, 0.2] },

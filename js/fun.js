@@ -257,13 +257,13 @@
 
     // ---------- match history ----------
     matchStart() { const G = TR.G; this.tipNow = TIPS[Math.floor(Math.random() * TIPS.length)]; G.duel = G.duelNext || null; G.duelNext = null; },
-    matchEnd(won, modeName) {
+    matchEnd(won, modeName, o) {   // (o: an ALL IN ONE run gives its own totals)
       const G = TR.G, p = G.player, s = S(), res = G.result;
       if (!Array.isArray(s.hist)) s.hist = [];
       const score = res ? String(res.score || '').replace(/<[^>]*>/g, '').replace(/&ndash;/g, '-').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) : G.wins[0] + ' - ' + G.wins[1];
-      const row = { t: Date.now(), m: String(modeName || '').slice(0, 24), map: String(World.def.name || '').slice(0, 24), w: won ? 1 : 0, k: p.kills | 0, d: p.deaths | 0, sc: score, on: TR.Net.live ? 1 : 0, r: this.rulesText(G.rules) };
+      const row = { t: Date.now(), m: String(modeName || '').slice(0, 24), map: String((o && o.map) || World.def.name || '').slice(0, 24), w: won ? 1 : 0, k: (o ? o.k : p.kills) | 0, d: (o ? o.d : p.deaths) | 0, sc: score, on: TR.Net.live ? 1 : 0, r: o ? '' : this.rulesText(G.rules) };
       s.hist.unshift(row); s.hist.length = Math.min(20, s.hist.length);
-      if (won && !G.gotHurt && (p.kills | 0) > 0) px().flawless = (px().flawless || 0) + 1;
+      if (won && !o && !G.gotHurt && (p.kills | 0) > 0) px().flawless = (px().flawless || 0) + 1;
       if (won && G.duel) px().duelw = (px().duelw || 0) + 1;
       this.last = row; show('btnShare', !!won);
       G.duel = null;

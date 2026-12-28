@@ -136,7 +136,8 @@
     ['rich', 'Millionaire', 'Have $1,000,000 at one time', 'money', 1000000, 3], ['daily', 'Dedicated', 'Claim the daily reward 7 days in a row', 'daily', 7, 2], ['pvp', 'Ready for PvP', 'Win 3 matches against bots', 'botWins', 3, 1],
     ['duel1', 'Challenger', 'Win a lobby duel', 'duelw', 1, 1], ['duel10', 'Duelist', 'Win 10 lobby duels', 'duelw', 10, 2], ['flaw', 'Flawless', 'Win a match without taking any damage', 'flawless', 1, 2],
     ['bounty5', 'Bounty Hunter', 'Claim 5 bounties', 'bounty', 5, 2], ['course1', 'Finisher', 'Finish the obstacle course', 'courseRuns', 1, 1], ['courseG', 'Parkour Gold', 'Win the gold medal on the obstacle course', 'courseGold', 1, 3],
-    ['drillG', 'Sharpshooter', 'Win a gold medal in a range drill', 'drillGold', 1, 2], ['drill3', 'Drill Sergeant', 'Win gold in all three range drills', 'drillGold', 3, 3], ['share', 'Show Off', 'Make a share card after a win', 'shares', 1, 1]
+    ['drillG', 'Sharpshooter', 'Win a gold medal in a range drill', 'drillGold', 1, 2], ['drill3', 'Drill Sergeant', 'Win gold in all three range drills', 'drillGold', 3, 3], ['share', 'Show Off', 'Make a share card after a win', 'shares', 1, 1],
+    ['all1', 'All-Rounder', 'Finish an ALL IN ONE run', 'allRuns', 1, 1], ['allF', 'Marathon', 'Finish an ALL IN ONE run with every stage in it', 'allFull', 1, 2], ['allG', 'Master of Everything', 'Win a gold medal in ALL IN ONE', 'allGold', 1, 3]
   ].map((t) => ({ id: t[0], name: t[1], how: t[2], key: t[3], n: t[4], cups: t[5] }));
   const tro = () => { const s = S(); if (!s.tro || typeof s.tro !== 'object') s.tro = {}; return s.tro; };
   const cups = () => { const t = tro(); let n = 0; for (const d of TROPHIES) if (t[d.id]) n += d.cups; return n; };

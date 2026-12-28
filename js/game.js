@@ -23,7 +23,8 @@
     { id: 'br', name: 'Battle Royale', n: [1, 11], tip: 'Last one standing wins', rule: 'br' },
     { id: 'boss', name: 'Boss Fight', n: [4, 0], tip: 'Beat the giant robot', rule: 'boss' },
     { id: 'hide', name: 'Hide and Seek', n: [4, 2], tip: 'Hide as a crate', rule: 'hide' },
-    { id: 'moon', name: 'Moon Snipers', n: [4, 4], tip: 'Low gravity, snipers only', rule: 'tdm', moon: true }
+    { id: 'moon', name: 'Moon Snipers', n: [4, 4], tip: 'Low gravity, snipers only', rule: 'tdm', moon: true },
+    { id: 'all', name: 'All In One', n: [4, 4], tip: 'Every game mode in one run', all: true }
   ];
   const ONLINE_MODES = MODES.concat(SPECIAL[0]), ROOM_MAX = 10;   // what a room of friends can play (Free-for-all has the vehicles)
   const ALL_MODES = MODES.concat(SPECIAL), modeName = (m) => (m.rule === 'ffa' ? 'Free-for-all' : m.name || m.id);
@@ -387,6 +388,13 @@
       toast('OVERRUN', 'The zombies got everyone on wave ' + G.wave, 4); A.play('lose');
       return;
     }
+    if (G.all && G.roundT <= 0) {
+      // ALL IN ONE: holding out until the time is up wins the stage
+      G.phase = 'roundEnd'; G.phaseT = 4; G.matchOver = true;
+      G.result = { won: true, mvp: 0, title: 'SURVIVED', score: 'Your team held out against the zombies' };
+      toast('SURVIVED', 'You held out until the time ran out', 4); A.play('win');
+      return;
+    }
     if (!G.wave) { startWave(1); return; }
     if (G.waveBreak > 0) { G.waveBreak -= dt; if (G.waveBreak <= 0) startWave(G.wave + 1); return; }
     G.spawnT -= dt;
@@ -484,7 +492,7 @@
     const k = TR.SKINS[r.id]; S().owned = S().owned || {}; S().owned['s_' + r.id] = true; (S().wskins = S().wskins || {})[k.wep] = r.id;
     return RARITY[r.tier].name + ' skin: ' + k.name;
   }
-  G.ui = { toast, notice, feed, nameHtml, skinGift, joinRoom: (code) => joinRoom(code), say: (c, text) => say(c, text), duel: (c) => startDuel(c), pauseToggle: () => { if (G.inMatch && G.phase !== 'hub') setPaused(!G.paused); } };
+  G.ui = { toast, notice, feed, nameHtml, skinGift, joinRoom: (code) => joinRoom(code), say: (c, text) => say(c, text), duel: (c) => startDuel(c), allStage: () => allStage(), pauseToggle: () => { if (G.inMatch && G.phase !== 'hub') setPaused(!G.paused); } };
   G.rules = {};   // for the progress code (levels, missions, call-outs)
 
   // ---------- chat ----------
@@ -813,12 +821,16 @@
   // Free-for-all is played on the very big maps (the ones with vehicles); S().bigmap picks one, or a surprise
   const bigDef = () => TR.BIGMAPS.find((m) => m.id === S().bigmap) || TR.pick(TR.BIGMAPS);
   function startMatch(o) {
-    A.init(); count('matches'); TR.Plus.voteClose();
+    A.init(); TR.Plus.voteClose();
     o = o && o.mode && o.def ? o : null; // (a click event lands here too when this is a button handler)
-    const voted = G.voteDef; G.voteDef = null;   // (the map that won the vote after the last match)
+    if (!o && !G.roster) makeRoster();
+    if (!o && G.mode.all) { startAll(); return; }   // ALL IN ONE is a run of stages: every stage comes back here with its own mode
+    if (!(o && o.all)) G.all = null;
+    if (!G.all || !G.all.i) count('matches');
+    const voted = o && o.all ? null : G.voteDef; G.voteDef = null;   // (the map that won the vote after the last match)
     if (Net.state !== 'off') Net.leave();
     G.quick = !!o;
-    if (o) makeRoster(o.mode); else if (!G.roster) makeRoster();
+    if (o) makeRoster(o.mode);
     const mode = G.mode, diff = (mode.copy && TR.Extra.copyDiff()) || (mode.ranked && TR.DIFFS[TR.Extra.rankDiff()]) || TR.DIFFS[S().diff] || TR.DIFFS.l3;   // (ranked: the rivals get better as you climb)
     if (mode.rule === 'hide') {
       // hide and seek: you take turns, one match you hide and the next one you seek
@@ -853,7 +865,7 @@
     TR.Fun.applyRules();
     if (TR.Fun.rulesText(G.rules)) setTimeout(() => { if (G.inMatch) notice('SPECIAL RULES', TR.Fun.rulesText(G.rules)); }, 1200);
     if (G.rule === 'koth') TR.More.hillSetup();
-    TR.Modes.setup(); TR.Team.setup(); TR.Extra.matchStart();
+    TR.Modes.setup(); TR.Team.setup(); TR.Extra.matchStart(); TR.All.tune();
     G.inMatch = true; G.paused = false; G.round = 1; G.wins = [0, 0]; G.matchOver = false; G.time = 0; G.helpT = 9;
     TR.Prog.matchStart();
     $('feed').innerHTML = '';
@@ -861,7 +873,7 @@
     show('hud', true); $('hud').classList.remove('hub', 'range'); G.dnums = [];
     lock();
     startRound();
-    if (!TR.debug.auto && G.rule !== 'gun' && !G.fixed && !G.player.infected) openLoadout(true); // choose your guns in the game before the first round starts
+    if (!TR.debug.auto && G.rule !== 'gun' && !G.fixed && !G.player.infected && !(G.all && G.all.i > 0)) openLoadout(true); // choose your guns in the game before the first round starts
   }
 
   // The walk-in lobby: run around a small room and step on a pad to be teleported into a match.
@@ -871,6 +883,7 @@
     if (!quiet) { A.init(); A.play('ui'); }
     if (Net.state !== 'off') Net.leave();   // walking back into the lobby or the range leaves an online room
     World.load(def); FX.clear(); TR.Nades.clear(); TR.Plus.voteClose();
+    if (!G.allKeep) G.all = null;   // (walking into a room ends an ALL IN ONE run, unless the room is one of its stages)
     World.grav = 0; G.env = null; G.sky = null; G.pings = []; G.fixed = false; G.rules = {}; G.drill = null; G.course = null; G.bounty = null; G.duel = null;
     G.rule = 'ko'; G.ffa = false; G.respawns = false; G.result = null; G.pows = []; endPodium(); TR.More.reset();
     const p = new TR.Char(0, playerName(), 0, true, myLoadout());
@@ -994,7 +1007,7 @@
     TR.Veh.reset(); TR.More.roundStart();
     for (const q of G.pows || []) q.t = 0;   // every power-up is back for the new round
     G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = TR.Team.TIMES[G.rule] || (G.ffa ? (World.big ? BIG_TIME : FFA_TIME) : G.rule === 'boss' ? 300 : ROUND_TIME); G.phase = 'countdown'; G.lastCount = 4;
-    G.phaseT = Net.live && G.round === 1 ? 12.4 : 3.4;   // online, the first round waits a little longer so everyone can pick weapons
+    G.phaseT = Net.live && G.round === 1 ? 12.4 : G.all ? 6.4 : 3.4;   // online, the first round waits a little longer so everyone can pick weapons
     for (let t = 0; t < 2; t++) {
       const pts = World.spawns[t].slice().sort((a, b) => Math.abs(a.z) - Math.abs(b.z));
       G.chars.filter((c) => c.team === t).forEach((c, i) => c.spawn(pts[i % pts.length]));
@@ -1018,7 +1031,7 @@
     const goal = G.mode.id === '1v7' && G.player.team === 0 ? 'Knock out all 7 rivals to win the round. Nobody comes back until the next round' : 'Knock out the whole rival team. Nobody comes back until the next round';
     if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : G.rule === 'koth' ? 'Stand alone in the gold ring in the middle to score a point every second. First to ' + TR.More.HILL_GOAL + ' wins' : G.rule === 'br' ? 'Jump out of the plane when you like. Stay inside the circle: the zone shrinks. Nobody comes back. The last one standing wins' : G.rule === 'boss' ? 'You and your team against MEGA-BOT. Jump over its stomp, run from its rockets and its laser, and aim for the head' : G.rule === 'hide' ? 'Hiders look like the loose things lying around this map' : G.rule === 'tdm' ? (G.mode.moon ? 'Low gravity: you jump high and float down. Everyone carries sniper rifles. You come back after a knockout. The first team to ' + TR.Team.TDM_GOAL + ' knockouts wins' : 'Two teams. You come back after a knockout. The first team to ' + TR.Team.TDM_GOAL + ' knockouts wins') : G.rule === 'zones' ? 'Stand in the rings A, B and C to capture them. Every zone your team holds scores a point every two seconds. First to ' + TR.Team.ZONE_GOAL + ' wins' : G.rule === 'infect' ? (G.player.infected ? 'YOU are the tagger. You are fast, and one touch infects a survivor. Tag them all before the time is up' : 'One player is infected and glows green. One touch and you join them. Stay alive until the time is up') : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
     else toast('ROUND ' + G.round, (G.round === 1 ? (G.mode.name || G.mode.id) + ' on ' + World.def.name + '.  ' + (G.mode.ranked ? 'You are ' + TR.Extra.rankName() + ' with ' + TR.Extra.rp() + ' RP. Win to climb.  ' : G.mode.copy ? 'It has your weapons and does what you do. Skill ' + TR.Extra.copyPct() + '%.  ' : '') : '') + (Net.live ? 'You are on the ' + (G.player.team ? 'RED' : 'BLUE') + ' team.  ' : '') + goal, Net.live && G.round === 1 ? 6 : 3.5);
-    TR.Modes.roundStart(); TR.Team.roundStart();
+    TR.Modes.roundStart(); TR.Team.roundStart(); TR.All.roundStart();
     if (Net.live) Net.roundStart();
     if (G.round === 1) { chat.queue.length = 0; chat.quiet = 0; $('chatLog').textContent = ''; }
     if (G.round === 1 || Math.random() < 0.3) botSay(anyBot(), 'start', 0.8 + Math.random() * 1.5);
@@ -1044,7 +1057,7 @@
       const p = G.player, foes = G.chars.filter((c) => TR.foe(p, c)).length, ace = foes >= 2 && (p.roundKos || 0) >= foes ? Math.max(0, ACE_MONEY - foes * KO_MONEY - WIN_MONEY) : 0;
       S().money = (S().money || 0) + WIN_MONEY + ace; G.earned += WIN_MONEY + ace; TR.save.store(); reason += '  +' + cash(WIN_MONEY) + (ace ? '  ACE +' + cash(ace) : '');
     }
-    G.matchOver = G.wins[winner] >= WIN_ROUNDS;
+    G.matchOver = G.wins[winner] >= (G.all ? 1 : WIN_ROUNDS);   // (a stage of ALL IN ONE is a single round)
     if (Net.live && Net.isHost) Net.ev(['rend', winner, code, G.wins.slice()]);
     if (G.matchOver) botSay(anyBot(), 'over', 0.5, true);
     toast(ghost ? (winner ? 'RED' : 'BLUE') + ' WINS THE ROUND' : won ? 'ROUND WON' : 'ROUND LOST', reason, 4);
@@ -1075,7 +1088,48 @@
     return h + '</table>';
   }
 
+  // ---------- ALL IN ONE: a run of short stages, one of every game mode (the rules of the run are in all.js) ----------
+  function startAll() { A.play('tp'); G.voteDef = null; TR.All.begin(); allStage(); }
+  function allStage() {
+    const a = G.all, st = a.list[a.i];
+    if (st.room) {
+      G.allKeep = true;
+      try { if (st.id === 'course') enterCourse(); else enterRange(); } finally { G.allKeep = false; }
+      TR.All.roomStart(); G.flashT = 0.4;
+      return;
+    }
+    G.rulesNext = st.twist || null;
+    startMatch({ mode: ALL_MODES.find((m) => m.id === st.id), def: TR.pick(TR.MAPS.filter((m) => m.id !== 'moonbase')), all: true });
+    G.flashT = 0.4;
+  }
+  function allStageEnd() {
+    const me = G.player.team, res = G.result, won = res ? res.won : G.wins[me] > G.wins[1 - me], pos = G.ffa ? ranked().indexOf(G.player) + 1 : 0;
+    // every stage counts like a match for XP, missions, best scores and trophies
+    TR.More.matchEnd(won); TR.Extra.matchEnd(won); TR.Plus.matchEnd(won); TR.Prog.matchEnd(won, res ? res.mvp : G.wins[0] > G.wins[1] ? 0 : 1);
+    TR.All.record(won ? 1 : pos === 2 || pos === 3 ? 0.5 : 0);
+    if (TR.All.more()) { G.all.i++; allStage(); return; }
+    allEnd();
+  }
+  function allEnd() {
+    const a = G.all, before = S().botWins, r = TR.All.finish();
+    G.earned = a.earned + r.pay; G.result = { won: r.won, title: r.title, score: r.text };
+    TR.Fun.matchEnd(r.won, 'All In One', { map: r.n + ' stages', k: a.kills, d: a.deaths });
+    G.all = null; G.quick = false; G.inMatch = false; G.paused = false; G.phase = '';
+    unlock(); show('specBar', false); show('pause', false); show('loadout', false); closeChat(false);
+    if (r.won) S().botWins = before + 1;   // a run that wins a medal counts as one win against bots
+    TR.save.store(); TR.Plus.check(); TR.Plus.voteClose();
+    $('btnAgain').textContent = 'PLAY AGAIN'; $('btnLobby').textContent = 'LOBBY';
+    $('resTitle').textContent = r.title; $('resTitle').style.color = r.won ? 'var(--gold)' : 'var(--red)';
+    $('resScore').innerHTML = r.score; $('resTable').innerHTML = r.table; $('resExtra').innerHTML = r.extra;
+    const w = S().botWins;
+    $('resUnlock').textContent = w >= PVP_WINS ? (before < PVP_WINS ? 'PVP UNLOCKED! You beat the bots ' + PVP_WINS + ' times.' : 'PvP is unlocked.') : 'PvP unlock: ' + w + ' / ' + PVP_WINS + ' wins against bots';
+    $('resMoney').textContent = 'You earned ' + cash(G.earned) + ' in this run. You now have ' + cash(S().money || 0) + '.';
+    show('hud', false); show('results', true);
+    A.play(r.won ? 'win' : 'lose');
+  }
+
   function endMatch() {
+    if (G.all && !Net.live && !G.player.ghost) { allStageEnd(); return; }
     const ghost = !!G.player.ghost, me = ghost ? 0 : G.player.team, res = G.result, won = ghost || (res ? res.won : G.wins[me] > G.wins[1 - me]), before = S().botWins, online = Net.live;   // (ghost: you only watched)
     if (online) { Net.matchEnd(); voiceUi(); }
     if (!ghost) { TR.More.matchEnd(won); TR.Extra.matchEnd(won); }
@@ -1105,14 +1159,14 @@
 
   // Custom match: the setup screen where you pick mode, map and bot level yourself.
   function toSetup() {
-    TR.Plus.voteClose(); G.inMatch = false; G.paused = false; G.phase = '';
+    TR.Plus.voteClose(); G.all = null; G.inMatch = false; G.paused = false; G.phase = '';
     unlock();
     if (Net.state !== 'off') Net.leave();
     ['hud', 'pause', 'results', 'menu', 'loadout', 'online', 'room'].forEach((s) => show(s, false));
     openLobby();
   }
   function toMenu() {
-    TR.Plus.voteClose(); G.inMatch = false; G.paused = false; G.phase = '';
+    TR.Plus.voteClose(); G.all = null; G.inMatch = false; G.paused = false; G.phase = '';
     unlock();
     if (Net.state !== 'off') Net.leave();
     ['hud', 'pause', 'results', 'lobby', 'loadout', 'online', 'room'].forEach((s) => show(s, false));
@@ -1271,11 +1325,11 @@
       G.phaseT -= dt;
       if (G.replay) { TR.Modes.replayStep(dt); G.phaseT = 1.55; }   // the play of the match runs first
       else if (G.podium) podiumStep(dt);
-      else if (G.matchOver && !G.potmDone && G.phaseT <= 1.5) { G.potmDone = true; if (TR.Modes.replayStart()) G.phaseT = 1.55; }
-      else if (G.matchOver && !G.podiumDone && G.phaseT <= 1.5) { G.podiumDone = true; if (startPodium()) G.phaseT = POD_TIME; }   // the winners take a bow first
+      else if (G.matchOver && !G.all && !G.potmDone && G.phaseT <= 1.5) { G.potmDone = true; if (TR.Modes.replayStart()) G.phaseT = 1.55; }
+      else if (G.matchOver && !G.all && !G.podiumDone && G.phaseT <= 1.5) { G.podiumDone = true; if (startPodium()) G.phaseT = POD_TIME; }   // the winners take a bow first
       if (G.phaseT <= 0) { if (G.matchOver) { endPodium(); endMatch(); return; } if (!Net.live || Net.isHost) { G.round++; startRound(); } }
     }
-    TR.Plus.step(dt); TR.Fun.step(dt);
+    TR.Plus.step(dt); TR.Fun.step(dt); TR.All.step(dt);
     FX.update(dt); TR.Nades.update(dt); TR.Phys.update(dt); chatStep();
     // camera
     const cam = G.cam, d = p.wep ? p.wep.def : null;
@@ -1752,14 +1806,14 @@
   }
   function hud(dt) {
     const p = G.player, w = p.wep;
-    TR.Veh.hud(); powHud(p); TR.More.hud(); TR.Fun.hud();
+    TR.Veh.hud(); powHud(p); TR.More.hud(); TR.Fun.hud(); TR.All.hud();
     const hub = G.phase === 'hub' || G.phase === 'range';
     if (hub) { hudBody(dt, p, w); if (G.phase === 'range') rangeHud(); return; }
     $('top').classList.toggle('alt', G.rule !== 'ko');
     if (G.rule !== 'ko') { modeHud(); hudBody(dt, p, w); minimap(); return; }
     setText($('topL'), 'BLUE'); setText($('topR'), 'RED');
-    pips($('pipsB'), G.wins[0], WIN_ROUNDS); pips($('pipsR'), G.wins[1], WIN_ROUNDS);
-    setText($('roundLbl'), 'ROUND ' + G.round + '  -  FIRST TO ' + WIN_ROUNDS);
+    pips($('pipsB'), G.wins[0], G.all ? 1 : WIN_ROUNDS); pips($('pipsR'), G.wins[1], G.all ? 1 : WIN_ROUNDS);
+    setText($('roundLbl'), G.all ? 'ALL IN ONE  -  ONE ROUND' : 'ROUND ' + G.round + '  -  FIRST TO ' + WIN_ROUNDS);
     const t = Math.max(0, Math.ceil(G.roundT));
     setText($('timer'), ((t / 60) | 0) + ':' + String(t % 60).padStart(2, '0'));
     const a0 = aliveCount(0), a1 = aliveCount(1), n0 = teamSize(0), n1 = teamSize(1), mine = $('koMine'), theirs = $('koEnemy');
@@ -2504,6 +2558,8 @@
     options('optWx', TR.Plus.WXS.map((q) => ({ id: q[0], name: q[1] })).concat({ id: 'random', name: 'Surprise' }), 'wx', null, 'mini');
     if (!S().rules || typeof S().rules !== 'object') S().rules = {};
     TR.Fun.ruleBtns($('optRules'), S().rules, true, () => TR.save.store());
+    if (!TR.All.LENS.some((q) => q.id === S().allLen)) S().allLen = 'all';
+    show('allOpt', S().mode === 'all'); options('optAll', TR.All.LENS, 'allLen');
     myLoadout();
     myLoadout();
     $('shopInfo').textContent = 'Money: ' + cash(S().money || 0);
@@ -2523,7 +2579,8 @@
       infect: 'Infection: one player starts infected. The infected are green and fast, have no weapons, and one touch tags a survivor, who then joins them. Survivors win if anyone is still untagged after two and a half minutes. Now and then you are the one who starts infected.',
       hide: 'Hide and Seek: played on its own maze maps. The hiders look like the loose things lying around (crates, plants, chairs, bushes) and have 20 seconds to hide. The seekers then have two minutes or so to find and shoot them all, with a clue every 18 seconds. You take turns: one match you hide, the next one you seek.'
     }[G.mode.rule];
-    if (G.mode.copy) $('rules').innerHTML = '<b style="color:var(--gold)">Copy Bot: a duel against a bot that copies you. It carries your weapons and wears your look. When you jump, swap guns or dance, it does the same a moment later. Every round you win makes it sharper, and every round it wins makes it ease off, so it stays close to how well you play.</b> Right now its skill is ' + TR.Extra.copyPct() + '%. The first to win ' + WIN_ROUNDS + ' rounds wins.';
+    if (G.mode.all) $('rules').innerHTML = TR.All.rulesHtml();
+    else if (G.mode.copy) $('rules').innerHTML = '<b style="color:var(--gold)">Copy Bot: a duel against a bot that copies you. It carries your weapons and wears your look. When you jump, swap guns or dance, it does the same a moment later. Every round you win makes it sharper, and every round it wins makes it ease off, so it stays close to how well you play.</b> Right now its skill is ' + TR.Extra.copyPct() + '%. The first to win ' + WIN_ROUNDS + ' rounds wins.';
     else if (G.mode.ranked) $('rules').innerHTML = '<b style="color:var(--gold)">Ranked 1v1: a duel that counts. The first to win ' + WIN_ROUNDS + ' rounds wins the match. A win moves you up the ladder and a loss moves you down: Bronze, Silver, Gold, Platinum, Diamond, Champion. Your rivals get better as you climb, so the bot level is set for you.</b> You are ' + TR.Extra.rankName() + ' with ' + TR.Extra.rp() + ' RP.';
     else if (G.mode.moon) $('rules').innerHTML = '<b style="color:var(--gold)">Moon Snipers: two teams of four on the Moon Base. Gravity is low, so you jump much higher and float back down. Everyone carries a sniper rifle and a scout rifle. You come back three seconds after a knockout. The first team to ' + TR.Team.TDM_GOAL + ' knockouts wins.</b> Every knockout pays money.';
     else if (special) $('rules').innerHTML = '<b style="color:var(--gold)">' + special + '</b>' + (G.mode.rule === 'gun' ? '' : ' You choose your weapons in the game when the match starts. After that, M only works in the countdown before a round.') + ' Every knockout pays money.';
@@ -2693,7 +2750,7 @@
     const diff = TR.DIFFS[cfg.diff] || TR.DIFFS.l3, lane = [0, 0];
     G.mode = mode; G.quick = false; TR.Plus.voteClose();
     World.load(def); FX.clear();
-    World.grav = 0; G.env = null; G.sky = null; G.pings = []; G.rules = TR.Fun.cleanRules(cfg.rules); G.rulesNext = null; G.fixed = !!G.rules.snipe; TR.Fun.matchStart();
+    G.all = null; World.grav = 0; G.env = null; G.sky = null; G.pings = []; G.rules = TR.Fun.cleanRules(cfg.rules); G.rulesNext = null; G.fixed = !!G.rules.snipe; TR.Fun.matchStart();
     G.chars = []; G.earned = 0;
     list.forEach((e, i) => {
       e = e || {};
