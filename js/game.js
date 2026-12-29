@@ -2948,7 +2948,7 @@
   // The game works out by itself what it is being played on. A phone or tablet gets a move stick, drag-to-look and
   // buttons on the screen; a laptop keeps keyboard and mouse. On a laptop with a touch screen, whichever you used last wins.
   const PHONE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const TOUCH_HELP = 'Left thumb moves \u00b7 Drag the right side to look';
+  const TOUCH_HELP = 'Left thumb moves \u00b7 Drag the right side to look', TOUCH_HELP_L = 'Right thumb moves \u00b7 Drag the left side to look';
 
   // ---------- settings: graphics, sound and keys ----------
   const BINDS = [['fwd', 'Move forward', 'KeyW'], ['back', 'Move back', 'KeyS'], ['left', 'Move left', 'KeyA'], ['right', 'Move right', 'KeyD'],
@@ -3091,7 +3091,7 @@
     I.ax = I.az = 0; I.sprint = false; I.keys = {}; I.L = I.R = false;
     if (on) { if (document.pointerLockElement) document.exitPointerLock(); I.locked = true; }
     else I.locked = TR.debug.nolock || document.pointerLockElement === $('gl');
-    $('help').textContent = on ? TOUCH_HELP : keyHelp();
+    $('help').textContent = on ? (document.body.classList.contains('lefty') ? TOUCH_HELP_L : TOUCH_HELP) : keyHelp();
     $('sensLbl').textContent = on ? 'Look speed' : 'Mouse speed';
     applyGfx();   // phones get lighter shadows and textures so the game stays smooth
     fit();
@@ -3131,7 +3131,7 @@
         if (el) { e.preventDefault(); held[t.identifier] = el; press(el, true); if (el.classList.contains('lk')) looks[t.identifier] = [t.clientX, t.clientY]; continue; }
         if (t.target !== gl || !G.inMatch || G.paused) continue;   // menus and their buttons work the normal way
         e.preventDefault();
-        if (sId === null && t.clientX < window.innerWidth * 0.42) {
+        if (sId === null && (document.body.classList.contains('lefty') ? t.clientX > window.innerWidth * 0.58 : t.clientX < window.innerWidth * 0.42)) {   // (left-handed: the stick is on the right)
           sId = t.identifier; sx = t.clientX; sy = t.clientY;
           stick.classList.add('on'); stick.style.left = sx + 'px'; stick.style.top = sy + 'px';
         } else looks[t.identifier] = [t.clientX, t.clientY];

@@ -7,9 +7,12 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 40;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 41;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['Left-handed buttons', 'On a phone, swap the stick and the buttons. SETTINGS, then LEFT-HANDED.'],
+    ['Your language', 'The game starts in the language of your device when it has it. Change it in SETTINGS.'],
+    ['Tips while it loads', 'The loading screen shows a new tip each time.'],
     ['ALL IN ONE', 'Every game mode in one run. Step on the gold pad in the middle of the lobby.'],
     ['Light and shadow', 'Explosions and gun fire light up the walls, bullets leave trails and everyone has a soft shadow.'],
     ['Decorated maps', 'Lamps, signs, plants and dust in the air on every small map.'],
@@ -22,6 +25,31 @@
     ['Phone buttons', 'Move the touch buttons and change their size. SETTINGS, then MOVE BUTTONS.'],
     ['Online rooms', 'MUTE or REPORT a player, and BALANCE TEAMS mixes strong and new players.']
   ];
+
+  // ---------- install as an app: only on the game's own page, not inside another site's frame ----------
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+  window.addEventListener('appinstalled', () => { installEvt = null; try { S().appDone = 1; TR.save.store(); } catch (x) { /* too early */ } });
+  const isApp = () => /[?&]app=1\b/.test(location.search) || navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  function canInstall() {
+    let top = false; try { top = window.top === window; } catch (e) { /* inside another page */ }
+    return top && /^https?:$/.test(location.protocol) && !/poki/i.test(location.hostname) && !isApp();
+  }
+  if (canInstall()) NEWS.unshift(['Install as an app', 'Put the game on your home screen and open it full screen. SETTINGS, then INSTALL APP.']);
+  function installGo() {
+    A.init(); A.play('ui');
+    if (installEvt) { const e = installEvt; installEvt = null; try { e.prompt(); } catch (x) { /* the browser said no */ } return; }
+    api.modal('INSTALL AS AN APP', 'iPhone or iPad: in Safari tap the Share button, then Add to Home Screen. Android: open the browser menu, then Install app or Add to Home screen. Computer: in Chrome or Edge press the install button at the end of the address bar.');
+  }
+  // the first language of the device that the game has. English first (or nothing known) means: leave it alone.
+  function autoLang(list) {
+    for (const l of list || []) {
+      const id = String(l || '').toLowerCase().split(/[-_]/)[0];
+      if (id === 'en') return null;
+      if (LANGS.some((x) => x.id === id)) return id;
+    }
+    return null;
+  }
 
   // ---------- languages: the translations are a big file, so it is only fetched when a language other than English is wanted ----------
   const LANGS = [{ id: 'en', name: 'English' }, { id: 'es', name: 'Espa\u00f1ol' }, { id: 'hi', name: '\u0939\u093f\u0928\u094d\u0926\u0940' }, { id: 'pt', name: 'Portugu\u00eas' }, { id: 'fr', name: 'Fran\u00e7ais' }, { id: 'de', name: 'Deutsch' }];
@@ -221,12 +249,24 @@
   // ---------- phone buttons: drag them where you like, and pick their size ----------
   const TB = ['tFire', 'tAim', 'tJump', 'tReload', 'tSlide', 'tDrive', 'tStrike', 'tHook', 'tDash', 'tDuel', 'tFlare'];
   function touchApply() {
-    const t = S().tb || {}, pos = t.pos || {}, size = TR.clamp(+t.size || 1, 0.7, 1.5), w = window.innerWidth, h = window.innerHeight;
+    const t = S().tb || {}, pos = t.pos || {}, size = TR.clamp(+t.size || 1, 0.7, 1.5), w = window.innerWidth, h = window.innerHeight, flip = S().lefty ? -1 : 1;   // (left-handed: the whole layout is mirrored, and so is what you dragged)
     for (const id of TB) {
       const el = $(id); if (!el) continue;
       const p = pos[id];
-      el.style.setProperty('--dx', (p ? p[0] * w : 0).toFixed(1) + 'px'); el.style.setProperty('--dy', (p ? p[1] * h : 0).toFixed(1) + 'px'); el.style.setProperty('--bs', size);
+      el.style.setProperty('--dx', (p ? p[0] * w * flip : 0).toFixed(1) + 'px'); el.style.setProperty('--dy', (p ? p[1] * h : 0).toFixed(1) + 'px'); el.style.setProperty('--bs', size);
     }
+  }
+  function leftyApply() {
+    const on = !!S().lefty; document.body.classList.toggle('lefty', on);
+    const b = $('setLefty'); if (b) b.textContent = 'LEFT-HANDED: ' + (on ? 'ON' : 'OFF');
+    // the lines that say which thumb does what
+    const hp = $('help'); if (hp && /thumb moves/.test(hp.textContent)) hp.textContent = (on ? 'Right thumb moves \u00b7 Drag the left side to look' : 'Left thumb moves \u00b7 Drag the right side to look');
+    document.querySelectorAll('.tp').forEach((el) => {
+      if (!el._tp) el._tp = el.innerHTML;
+      const h = on ? el._tp.replace('Left thumb moves. Drag the right side of the screen to look around.', 'Right thumb moves. Drag the left side of the screen to look around.').replace('Buttons on the right shoot, aim, jump, reload and slide.', 'Buttons on the left shoot, aim, jump, reload and slide.') : el._tp;
+      if (el.innerHTML !== h) el.innerHTML = h;
+    });
+    touchApply();
   }
   let drag = null;
   function touchEdit(on) {
@@ -251,7 +291,7 @@
       const w = window.innerWidth, h = window.innerHeight, r = drag.r;
       // the button may not leave the screen
       const dx = TR.clamp(e.clientX - drag.x, -r.left, w - r.right), dy = TR.clamp(e.clientY - drag.y, 44 - r.top, h - r.bottom);
-      S().tb.pos[drag.el.id] = [drag.px + dx / w, drag.py + dy / h]; touchApply();
+      S().tb.pos[drag.el.id] = [drag.px + (S().lefty ? -dx : dx) / w, drag.py + dy / h]; touchApply();
     };
     const end = (e) => { if (drag && e.pointerId === drag.id) { drag = null; TR.save.store(); } };
     document.addEventListener('pointerdown', start, true); document.addEventListener('pointermove', move, true);
@@ -305,7 +345,7 @@
   // ---------- wiring ----------
   let api = { pause() {}, note() {}, roster() {} };
   const Pol = TR.Pol = {
-    BUILD, Ann, Mod, tune, shadows, touchApply,
+    BUILD, Ann, Mod, tune, shadows, touchApply, autoLang, canInstall,
     // every frame in the lobby
     hud() { newsCard(); },
     langBtns() {
@@ -316,8 +356,8 @@
       const sv = S().sfxVol >= 0 ? S().sfxVol : 1, av = Ann.vol();
       $('setSfx').value = sv; $('setSfxN').textContent = Math.round(sv * 100) + '%';
       $('setAnn').value = av; $('setAnnN').textContent = Math.round(av * 100) + '%';
-      show('setTouchRow', TR.input.touch);
-      this.langBtns();
+      show('setTouchRow', TR.input.touch); show('setInstall', canInstall());
+      leftyApply(); this.langBtns();
     },
     pausePlayers() { const el = $('pausePlayers'); if (!el) return; const h = Mod.pauseHtml(); if (el._h !== h) { el._h = h; el.innerHTML = h; } el.classList.toggle('hidden', !h); },
     // game.js calls this once, when everything else is ready. a = the few things this file needs from it.
@@ -336,6 +376,9 @@
         langLoad(() => { TR.Lang.set(id); this.langBtns(); });
       };
       $('setCode').onclick = codeOpen;
+      $('setInstall').onclick = installGo;
+      $('setLefty').onclick = () => { S().lefty = S().lefty ? 0 : 1; TR.save.store(); A.init(); A.play('ui'); leftyApply(); };
+      leftyApply();
       $('setMove').onclick = () => { A.play('ui'); show('settings', false); touchEdit(true); };   // (the game already waits behind the settings)
       $('scCopy').onclick = () => {
         const el = $('scOut'); el.focus(); el.select();
@@ -376,6 +419,11 @@
       ['roomB', 'roomR', 'pausePlayers'].forEach((id) => $(id).addEventListener('click', (e) => { if (Mod.click(e)) Pol.pausePlayers(); }));
       touchInit();
       if (S().lang && S().lang !== 'en') langLoad(() => TR.Lang.init());
+      else if (!S().lang) {
+        // nobody has picked a language on this device yet: take the device's own, and say how to change it
+        let want = null; try { want = autoLang(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]); } catch (x) { /* not told */ }
+        if (want) langLoad(() => { TR.Lang.set(want); this.langBtns(); const l = LANGS.find((x) => x.id === want); setTimeout(() => api.modal(l.name, 'Change the language in SETTINGS.'), 900); });
+      }
       // a save that was changed outside the game
       if (TR.save.restored) setTimeout(() => api.modal('SAVE RESTORED', 'Your save had been changed outside the game, so the copy from your last visit was loaded.'), 600);
       else if (TR.save.lost) setTimeout(() => api.modal('SAVE RESET', 'Your save could not be read, so the game started a new one.'), 600);
