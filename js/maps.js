@@ -21,15 +21,27 @@
     b.sym(x, z, sx, sz, h, c, o); return [1, -1];
   }
   // A shipping container: ribs down the long sides, rails top and bottom, lock bars on the doors.
-  function container(b, x, z, sx, sz, h, c) {
+  // open: both ends stand open and you can walk through it.
+  function container(b, x, z, sx, sz, h, c, open) {
     const long = sx >= sz, L = long ? sx : sz, W = long ? sz : sx, d = dk(c, 0.72), rail = dk(c, 0.55), bar = [0.78, 0.8, 0.84];
-    for (const s of solid(b, x, z, sx, sz, h, c)) {
+    const hollow = () => {
+      b.rnd(); b.rnd();   // (keeps the scattered decorations where they were)
+      const P = symP(b, c), w = 0.15;
+      for (const e of [-1, 1]) { if (long) P.S(x, z + e * (W / 2 - w / 2), L, w, h - w, c); else P.S(x + e * (W / 2 - w / 2), z, w, L, h - w, c); }
+      P.S(x, z, sx, sz, w, dk(c, 0.9), h - w);
+      if (long) P.D(x, z, L, W - 2 * w, 0.03, dk(c, 0.5)); else P.D(x, z, W - 2 * w, L, 0.03, dk(c, 0.5));
+      for (const e of [-1, 1]) for (const f of [-1, 1]) {   // the doors, folded back against the sides
+        if (long) P.D(x + e * (L / 2 - 0.66), z + f * (W / 2 + 0.1), 1.25, 0.06, h - 0.3, dk(c, 0.82), 0.15); else P.D(x + f * (W / 2 + 0.1), z + e * (L / 2 - 0.66), 0.06, 1.25, h - 0.3, dk(c, 0.82), 0.15);
+      }
+      return [1, -1];
+    };
+    for (const s of open ? hollow() : solid(b, x, z, sx, sz, h, c)) {
       const cx = x * s, cz = z * s;
       for (let t = -L / 2 + 0.4; t < L / 2 - 0.2; t += 0.7) for (const e of [-1, 1]) {
         if (long) nb(b, cx + t, cz + e * (W / 2 + 0.02), 0.16, 0.06, h - 0.3, d, 0.15); else nb(b, cx + e * (W / 2 + 0.02), cz + t, 0.06, 0.16, h - 0.3, d, 0.15);
       }
       nb(b, cx, cz, sx + 0.12, sz + 0.12, 0.14, rail, h - 0.14); nb(b, cx, cz, sx + 0.12, sz + 0.12, 0.14, rail, 0);
-      for (const e of [-1, 1]) for (const o of [-0.22, 0.22]) {
+      if (!open) for (const e of [-1, 1]) for (const o of [-0.22, 0.22]) {
         if (long) nb(b, cx + e * (L / 2 + 0.03), cz + o * W, 0.06, 0.07, h - 0.4, bar, 0.2); else nb(b, cx + o * W, cz + e * (L / 2 + 0.03), 0.07, 0.06, h - 0.4, bar, 0.2);
       }
     }
@@ -153,7 +165,7 @@
         b.sym(-23.5, 0, 1, 7, 2.6, teal);                 // wall in front of each base
         nsym(b, -23.5, 0, 1.06, 7.06, 0.3, line, 1.1); nsym(b, -23.5, 0, 1.1, 7.1, 0.14, dk(teal, 0.6), 2.46);
         crate(b, -27, -9, 2, 2, 2, wood); crate(b, -27, 9, 2, 2, 2, wood);
-        container(b, -14, -10, 7, 2.6, 2.6, orange);      // shipping containers
+        container(b, -14, -10, 7, 2.6, 2.6, orange, true); // shipping containers (this one stands open: walk through it)
         container(b, -14, 10, 2.6, 7, 2.6, yellow);
         container(b, 0, -7.5, 2.6, 7, 2.8, teal);         // centre divider with a gap in the middle
         crate(b, 0, 0, 2, 2, 1.1, wood);
@@ -163,7 +175,13 @@
         b.sym(-18, -4, 3, 1, 1.2, yellow);                // road barrier
         nsym(b, -18, -4, 3.05, 1.05, 0.22, black, 0.5); nsym(b, -18, -4, 3.3, 1.3, 0.12, dk(yellow, 0.6), 0);
         // lookout platform with stairs and a handrail
-        b.sym(-9, 18.5, 6, 5, 2.2, steel);
+        // (the yard office is underneath it: a door, two windows and a desk)
+        b.rnd(); b.rnd();
+        const P = symP(b, [0.6, 0.82, 0.95]);
+        shell(P, 9, -18.5, 6, 5, 1.95, steel, { rt: 0.25, eave: 0.05, roof: steel, dw: 1.4, sill: 0.8, wh: 0.8, win: (ax, c0) => (ax === 'x' ? c0 > -18.5 : c0 < 9) });
+        P.S(7.6, -20.35, 1.6, 0.6, 0.8, wood); P.D(7.6, -20.35, 1.7, 0.7, 0.06, dk(wood, 0.7), 0.8); P.D(7.3, -20.3, 0.5, 0.36, 0.3, black, 0.86); P.D(7.3, -20.12, 0.44, 0.02, 0.24, [0.4, 0.8, 1], 0.9, 0.8);
+        P.D(9.5, -18.3, 2.4, 1.6, 0.02, dk(blue, 0.8)); P.D(9, -18.5, 0.5, 0.5, 0.06, [1, 0.95, 0.75], 1.88, 1); P.D(9.5, -15.6, 1.8, 0.5, 0.03, line);
+        P.D(10.24, -15.38, 0.06, 1.2, 1.9, dk(steel, 0.6), 0);   // the door, standing open
         b.sym(-12.35, 18.5, 0.7, 3, 1.65, steel); b.sym(-13.05, 18.5, 0.7, 3, 1.1, steel); b.sym(-13.75, 18.5, 0.7, 3, 0.55, steel);
         nsym(b, -9, 18.5, 6.1, 5.1, 0.12, line, 2.08);
         for (let x = -12; x <= -6; x += 2) nsym(b, x, 16.05, 0.1, 0.1, 0.95, dk(steel, 0.7), 2.2);
@@ -260,6 +278,15 @@
         b.sym(-13, 2, 1, 5, 1.2, dark); nsym(b, -13, 2, 1.06, 5.06, 0.08, violet, 1.14, 0.8);
         b.sym(-18, -16, 4, 1, 1.2, dark); nsym(b, -18, -16, 4.06, 1.06, 0.08, violet, 1.14, 0.8);
         b.sym(-10, 16, 1, 4, 2.6, stone); nsym(b, -10, 16, 1.1, 4.1, 0.12, cyan, 2.0, 1);
+        // a shrine in a corner on each side: walk in through the door, or break a window of neon glass and climb in
+        {
+          const P = symP(b, [0.3, 0.95, 1]);
+          shell(P, -24.5, -17, 5, 5, 3, stone, { roof: dark, eave: 0.2, dw: 1.4, ww: 1, sill: 0.9, wh: 1.9, cols: (L, c, ax) => (ax === 'z' ? [c] : [c - 1.6, c + 1.6]) });
+          P.D(-24.5, -17, 5.5, 5.5, 0.12, pink, 2.86, 1); P.D(-24.5, -14.42, 1.7, 0.1, 0.12, cyan, 2.36, 1);
+          P.S(-24.5, -18.7, 1, 0.8, 0.9, dark); P.D(-24.5, -18.7, 0.5, 0.4, 0.5, cyan, 0.95, 1); P.D(-24.5, -18.7, 1.1, 0.9, 0.08, violet, 0.84, 0.9);
+          P.D(-24.5, -16.6, 2.6, 2.6, 0.02, dk(violet, 0.5)); P.D(-24.5, -16.6, 1.6, 1.6, 0.025, dk(cyan, 0.5), 0, 0.5);
+          P.D(-24.5, -17, 0.4, 0.4, 0.08, pink, 2.9, 1);
+        }
         // glowing lines and rune tiles set into the floor
         nsym(b, -12, 0, 14, 0.12, 0.02, pink, 0, 0.8); nsym(b, -19, 0, 0.12, 9, 0.02, pink, 0, 0.8);
         for (const s of [-1, 1]) { nb(b, 0, s * 6.2, 12.4, 0.1, 0.02, violet, 0, 0.7); nb(b, s * 6.2, 0, 0.1, 12.4, 0.02, violet, 0, 0.7); }
@@ -320,12 +347,15 @@
         b.sym(-28, -5.5, 6, 1, 2.6, metal); b.sym(-28, 5.5, 6, 1, 2.6, metal); cap(-28, -5.5, 6, 1, 2.6); cap(-28, 5.5, 6, 1, 2.6);
         nsym(b, -24.97, 0, 0.06, 4.6, 0.3, orange, 1.2); nsym(b, -28, -4.97, 5.6, 0.06, 0.16, orange, 2.2, 0.9); nsym(b, -28, 4.97, 5.6, 0.06, 0.16, orange, 2.2, 0.9);
         // control room in the centre with four doors
-        b.sym(-3.75, -5, 4.5, 1, 3.2, dark); b.sym(3.75, -5, 4.5, 1, 3.2, dark);
-        b.sym(-6, -3.25, 1, 3.5, 3.2, dark); b.sym(-6, 3.25, 1, 3.5, 3.2, dark);
+        for (let i = 0; i < 8; i++) b.rnd();
+        const P = symP(b, [0.55, 0.8, 0.95]);
+        wallRun(P, 'x', -5, 1, -6.5, 6.5, 0, 3.2, dark, [{ a: 0, w: 3, y: 0, h: 3.2 }, { a: -3.75, w: 1.8, y: 0.85, h: 1.85, glass: true }, { a: 3.75, w: 1.8, y: 0.85, h: 1.85, glass: true }]);
+        wallRun(P, 'z', -6, 1, -4.5, 4.5, 0, 3.2, dark, [{ a: 0, w: 3, y: 0, h: 3.2 }, { a: -3, w: 1.5, y: 0.85, h: 1.85, glass: true }, { a: 3, w: 1.5, y: 0.85, h: 1.85, glass: true }]);
+        b.box(0, 0, 13.2, 11.2, 0.25, dk(dark, 0.9), { y: 3.2, flat: true }); nb(b, 0, 0, 13.3, 11.3, 0.14, snow, 3.45);   // the roof
+        for (const q of [[-3.5, -2.6], [3.5, -2.6], [-3.5, 2.6], [3.5, 2.6]]) nb(b, q[0], q[1], 0.6, 0.6, 0.06, [1, 0.95, 0.8], 3.13, 1);   // ceiling lamps
         b.sym(-3.75, -5, 4.6, 1.1, 0.14, orange, { y: 2.7, e: 1, solid: false, flat: true });
         b.sym(3.75, -5, 4.6, 1.1, 0.14, orange, { y: 2.7, e: 1, solid: false, flat: true });
         cap(-3.75, -5, 4.5, 1, 3.2); cap(3.75, -5, 4.5, 1, 3.2); cap(-6, -3.25, 1, 3.5, 3.2); cap(-6, 3.25, 1, 3.5, 3.2);
-        nsym(b, -3.75, -5.53, 2.2, 0.06, 0.9, [0.55, 0.8, 0.95], 1.3, 0.5); nsym(b, 3.75, -5.53, 2.2, 0.06, 0.9, [0.55, 0.8, 0.95], 1.3, 0.5); nsym(b, -6.53, -3.25, 0.06, 1.8, 0.9, [0.55, 0.8, 0.95], 1.3, 0.5); nsym(b, -6.53, 3.25, 0.06, 1.8, 0.9, [0.55, 0.8, 0.95], 1.3, 0.5);
         nb(b, 0, 0, 10, 8, 0.02, [0.5, 0.56, 0.66]);     // metal floor inside the control room
         b.box(0, 0, 2, 2, 1.2, orange);
         nb(b, 0, 0, 2.1, 2.1, 0.1, dark, 1.1); nb(b, 0, 0, 0.16, 0.16, 5.5, metal, 1.2); nb(b, 0, 0, 1.4, 0.1, 0.1, metal, 5.2); nb(b, 0, 0, 0.1, 1.4, 0.1, metal, 4.4); nb(b, 0, 0, 0.3, 0.3, 0.3, red, 6.7, 1);
@@ -335,7 +365,11 @@
         b.sym(-10, 13, 4, 1.2, 1.2, metal); cap(-10, 13, 4, 1.2, 1.2);
         b.sym(-20, 3, 1.2, 4, 2.4, metal); cap(-20, 3, 1.2, 4, 2.4); nsym(b, -20, 3, 1.26, 4.06, 0.25, orange, 1.0);
         // watchtower with stairs and a rail
-        b.sym(-8, -15, 4, 4, 2.2, metal);
+        // (a guard hut underneath it)
+        b.rnd(); b.rnd();
+        shell(P, -8, -15, 4, 4, 1.95, metal, { rt: 0.25, eave: 0.05, roof: metal, dw: 1.4, ww: 0.7, sill: 0.9, wh: 0.7, cols: (L, c, ax) => (ax === 'x' ? [c - 1.35] : [c]), win: (ax, c0) => (ax === 'x' ? c0 > -15 : c0 < -8) });
+        P.D(-8, -15, 2.2, 2, 0.02, dk(orange, 0.7)); P.D(-8, -15, 0.5, 0.5, 0.06, [1, 0.95, 0.8], 1.88, 1); P.S(-8.9, -16.45, 1.2, 0.5, 0.7, dark); P.D(-8.9, -16.45, 0.5, 0.3, 0.3, orange, 0.7, 0.6);
+        P.D(-6.76, -12.38, 0.06, 1.2, 1.9, dk(metal, 0.6), 0);   // the door, standing open
         b.sym(-5.65, -15, 0.7, 3, 1.65, metal); b.sym(-4.95, -15, 0.7, 3, 1.1, metal); b.sym(-4.25, -15, 0.7, 3, 0.55, metal);
         nsym(b, -8, -15, 4.1, 4.1, 0.12, orange, 2.08);
         for (const p of [[-10, -17], [-10, -13], [-6, -17], [-8, -17], [-10, -15]]) nsym(b, p[0] * 0.995, p[1] * 0.995, 0.1, 0.1, 0.95, dark, 2.2);
@@ -396,7 +430,14 @@
       build(b) {
         const W = [0.94, 0.95, 0.98], W2 = [0.86, 0.89, 0.95], edge = [0.6, 0.7, 0.88], blue = [0.35, 0.6, 1.0], grey = [0.7, 0.74, 0.82];
         const hx = this.hx, hz = this.hz;
-        block(b, 0, 0, 5, 4, 2.4, W, edge);               // big block in the middle with a step on each side
+        // the big block in the middle is a room now: a wide doorway on two sides, a window either side of each, a step outside the other two walls
+        {
+          const P = oneP(b, [0.62, 0.84, 1]), cuts = [{ a: 0, w: 2, y: 0, h: 2.1 }, { a: -1.75, w: 0.8, y: 0.9, h: 0.9, glass: true }, { a: 1.75, w: 0.8, y: 0.9, h: 0.9, glass: true }];
+          wallRun(P, 'x', -1.85, 0.3, -2.5, 2.5, 0, 2.1, W, cuts); wallRun(P, 'x', 1.85, 0.3, -2.5, 2.5, 0, 2.1, W, cuts);
+          wallRun(P, 'z', -2.35, 0.3, -1.7, 1.7, 0, 2.1, W, []); wallRun(P, 'z', 2.35, 0.3, -1.7, 1.7, 0, 2.1, W, []);
+          P.S(0, 0, 5, 4, 0.3, W, 2.1); P.D(0, 0, 5.1, 4.1, 0.14, edge, 2.26); P.D(0, 0, 4.4, 3.4, 0.02, W2); P.D(0, 0, 4.4, 0.12, 0.025, edge); P.D(0, 0, 0.12, 3.4, 0.025, edge);
+          P.D(0, 0, 0.7, 0.7, 0.06, [0.8, 0.92, 1], 2.03, 1);
+        }
         block(b, -3.4, 0, 1.8, 2.4, 1.2, W2, edge);
         block(b, -7, -8, 6, 1.6, 1.7, W, edge);            // long low wall
         block(b, -7, 8.5, 1.6, 6, 2.2, W2, edge);
@@ -447,13 +488,17 @@
         const white = [0.92, 0.93, 0.96], metal = [0.5, 0.54, 0.62], dark = [0.22, 0.24, 0.3], gold = [0.95, 0.75, 0.25], cyan = [0.35, 0.9, 1], red = [1, 0.3, 0.25], rock = [0.48, 0.49, 0.54], dust = [0.5, 0.51, 0.56], panel = [0.16, 0.24, 0.55];
         const hx = this.hx, hz = this.hz;
         // a dome people live in: a stack of smaller and smaller blocks with a lit window band
-        const dome = (x, z, w, h) => {
-          b.sym(x, z, w, w, h, white);
+        const P = symP(b, [0.4, 0.92, 1]);
+        const dome = (x, z, w, h, side) => {
+          b.rnd(); b.rnd();
+          const da = shell(P, x, z, w, w, h - 0.3, white, { side, rt: 0.3, eave: 0, roof: white, dw: 1.4, ww: 1.1, sill: 0.9, wh: 1 }), f = side ? -1 : 1;
+          P.D(x, z, w - 1.6, w - 1.6, 0.02, dk(metal, 0.9)); P.D(x, z, 0.6, 0.6, 0.06, cyan, h - 0.37, 1); P.D(da, z + f * (w / 2 + 0.5), 1.6, 1, 0.03, gold);
+          P.S(x - w / 2 + 0.75, z - f * (w / 2 - 0.75), 0.8, 0.8, 0.8, metal); P.D(x - w / 2 + 0.75, z - f * (w / 2 - 0.75), 0.5, 0.5, 0.2, cyan, 0.8, 0.8);
           nsym(b, x, z, w * 0.76, w * 0.76, h * 0.34, white, h); nsym(b, x, z, w * 0.46, w * 0.46, h * 0.22, dk(white, 0.94), h * 1.34);
-          nsym(b, x, z, w + 0.08, w + 0.08, 0.34, cyan, h * 0.55, 0.8); nsym(b, x, z, w + 0.1, w + 0.1, 0.16, metal, 0.02);
+          nsym(b, x, z, w + 0.08, w + 0.08, 0.1, cyan, h - 0.3, 0.8);
           nsym(b, x, z, 0.12, 0.12, 1.3, dark, h * 1.56); nsym(b, x, z, 0.22, 0.22, 0.22, red, h * 1.56 + 1.3, 1);
         };
-        dome(-21, -10, 6, 2.6); dome(-20, 10, 5, 2.4);
+        dome(-21, -10, 6, 2.6, 0); dome(-20, 10, 5, 2.4, 2);
         // an airlock tunnel in front of each base, and a low wall
         b.sym(-24.5, 0, 1, 5, 2.2, metal); nsym(b, -23.97, 0, 0.06, 4.6, 0.3, gold, 1.1); nsym(b, -24.5, 0, 1.1, 5.1, 0.14, dark, 2.2);
         // the lander in the middle, on four legs
@@ -511,7 +556,26 @@
         const stone = [0.62, 0.6, 0.52], moss = [0.34, 0.5, 0.26], dstone = [0.46, 0.45, 0.4], trunk = [0.4, 0.28, 0.17], leaf = [0.16, 0.46, 0.2], gold = [1, 0.8, 0.25], water = [0.25, 0.6, 0.85], fire = [1, 0.6, 0.15], dirt = [0.5, 0.4, 0.28];
         const hx = this.hx, hz = this.hz;
         // the pyramid: every step is low enough to walk up
-        for (let k = 0; k < 5; k++) { const w = 12.6 - k * 2.3; b.box(0, 0, w, w, 0.55, k % 2 ? dk(stone, 0.92) : stone, { y: k * 0.55 }); nb(b, 0, 0, w + 0.06, w + 0.06, 0.06, moss, k * 0.55 + 0.25); }
+        // A passage runs straight through it from front to back, with a room in the middle where the idol stands.
+        {
+          const P1 = oneP(b, [0.6, 0.9, 0.7]), CW = 1, RM = 2.2;
+          for (let k = 0; k < 5; k++) {
+            const w = 12.6 - k * 2.3, H = w / 2, j = (b.rnd() - 0.5) * 0.07, c0 = k % 2 ? dk(stone, 0.92) : stone, c = [c0[0] + j, c0[1] + j, c0[2] + j], y = k * 0.55;
+            if (k === 4) { P1.S(0, 0, w, w, 0.55, c, y); nb(b, 0, 0, w + 0.06, w + 0.06, 0.06, moss, y + 0.25); continue; }
+            const hh = 0.55;
+            for (const e of [-1, 1]) {
+              for (const f of [-1, 1]) P1.S(e * (H + CW) / 2, f * (H + RM) / 2, H - CW, H - RM, hh, c, y);
+              P1.S(e * (H + RM) / 2, 0, H - RM, 2 * RM, hh, c, y);
+              nb(b, e * (H + 0.03), 0, 0.06, w + 0.06, 0.06, moss, y + 0.25);
+              for (const f of [-1, 1]) nb(b, e * (H + CW) / 2, f * (H + 0.03), H - CW, 0.06, 0.06, moss, y + 0.25);
+            }
+            if (k === 3) { P1.S(0, 0, 2 * CW, w, 0.2, c, y + 0.35); for (const e of [-1, 1]) P1.S(e * (CW + RM) / 2, 0, RM - CW, 2 * RM, 0.2, c, y + 0.35); }   // the ceiling of the passage and the room (level with the step, so you can still walk up and over)
+          }
+          P1.S(0, 0, 0.8, 0.8, 1, dstone); P1.D(0, 0, 0.5, 0.5, 0.6, gold, 1, 1); P1.D(0, 0, 0.9, 0.9, 0.08, gold, 0.92, 0.4);
+          P1.D(0, 0, 2 * RM, 2 * RM, 0.02, dk(dstone, 0.8)); P1.D(0, 0, 2 * CW, 12.6, 0.015, dk(dstone, 0.9));
+          for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { P1.D(q[0] * 2, q[1] * 2, 0.14, 0.14, 1.3, trunk); P1.D(q[0] * 2, q[1] * 2, 0.26, 0.26, 0.3, fire, 1.3, 1); }
+          for (const f of [-1, 1]) for (const e of [-1, 1]) P1.D(e * 1.12, f * 2.9, 0.2, 0.2, 0.3, fire, 1.5, 1);   // a torch each side of both doorways
+        }
         b.box(0, 0, 1.4, 1.4, 1.1, dstone, { y: 2.75 }); nb(b, 0, 0, 0.7, 0.7, 0.7, gold, 3.95, 1); nb(b, 0, 0, 1.6, 1.6, 0.12, gold, 3.85, 0.3);
         for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { nb(b, q[0] * 1.3, q[1] * 1.3, 0.3, 0.3, 1.5, dstone, 2.75); nb(b, q[0] * 1.3, q[1] * 1.3, 0.34, 0.34, 0.34, fire, 4.25, 1); }
         // broken walls and pillars
@@ -525,6 +589,14 @@
         for (const p of [[-15, -2], [-16, 9.5], [-9, 9], [-22, -14], [-5, -10.5], [-28, 14.5], [-13.5, 15]]) {
           b.sym(p[0], p[1], 0.9, 0.9, 4.2, trunk); nsym(b, p[0], p[1], 4.4, 4.4, 1.6, leaf, 4.0); nsym(b, p[0] + 0.5, p[1] - 0.4, 3, 3, 1.2, dk(leaf, 1.16), 5.4); nsym(b, p[0] - 0.9, p[1] + 0.7, 2.4, 2.4, 1, dk(leaf, 0.86), 3.3);
           nsym(b, p[0] + 1.4, p[1] + 1.2, 0.07, 0.07, 1.8, dk(leaf, 1.2), 2.2); nsym(b, p[0] - 1.2, p[1] - 1.5, 0.07, 0.07, 1.3, dk(leaf, 1.2), 2.7);
+        }
+        // an explorer's hut on each side, with glass in the windows
+        {
+          const P = symP(b, [0.62, 0.86, 0.8]), wd = [0.55, 0.4, 0.25];
+          shell(P, -13.5, -14.75, 5, 4.5, 3, wd, { roof: dk(leaf, 0.8), eave: 0.35, dw: 1.4, ww: 1, sill: 0.9, wh: 1.9, cols: (L, c, ax) => (ax === 'z' ? [c] : [c - 1.6, c + 1.6]), win: (ax, c0) => !(ax === 'x' && c0 < -14.75) });
+          P.D(-13.5, -14.75, 5.9, 5.4, 0.14, dk(leaf, 1.1), 3.3); P.D(-13.5, -14.6, 2.6, 2, 0.02, [0.7, 0.3, 0.25]); P.D(-13.5, -14.75, 0.4, 0.4, 0.08, fire, 2.9, 1);
+          P.S(-14.6, -16.35, 1.8, 0.7, 0.5, dk(wd, 0.8)); P.D(-14.6, -16.35, 1.7, 0.6, 0.12, [0.85, 0.82, 0.7], 0.5); P.S(-12.3, -16.4, 0.8, 0.6, 0.8, [0.6, 0.45, 0.28]); P.D(-12.3, -16.4, 0.3, 0.2, 0.3, gold, 0.8, 0.6);
+          P.D(-12.76, -11.88, 0.06, 1.2, 2.2, dk(wd, 0.6), 0);
         }
         // fallen blocks, crates and logs
         b.sym(-8, -4, 1.6, 1.6, 1.1, dstone); b.sym(-9.5, 2.5, 1.2, 2, 0.9, stone); b.sym(-17, -7, 3.4, 1, 1, trunk); nsym(b, -17, -7, 3.5, 1.06, 0.1, moss, 1);
@@ -557,9 +629,14 @@
         // battlements along the top of a wall or a tower
         const teeth = (x, z, sx, sz, y) => { if (sx >= sz) for (let u = -sx / 2 + 0.3; u <= sx / 2 - 0.2; u += 1.1) nsym(b, x + u, z, 0.55, sz + 0.04, 0.5, stone, y); else for (let u = -sz / 2 + 0.3; u <= sz / 2 - 0.2; u += 1.1) nsym(b, x, z + u, sx + 0.04, 0.55, 0.5, stone, y); };
         // the keep in the middle: four towers joined by walls, with a gate in each wall
+        const P = symP(b, [0.6, 0.8, 0.9]);
         for (const q of [[-1, -1], [1, -1]]) {
           const x = q[0] * 6.5, z = q[1] * 6.5;
-          b.sym(x, z, 3, 3, 5.4, stone); nsym(b, x, z, 3.5, 3.5, 0.5, dstone, 5.4); teeth(x, z - 1.5, 3.5, 0.5, 5.9); teeth(x, z + 1.5, 3.5, 0.5, 5.9); teeth(x - 1.5, z, 0.5, 3.5, 5.9); teeth(x + 1.5, z, 0.5, 3.5, 5.9);
+          b.rnd(); b.rnd();
+          // (a guard room in the foot of the tower: the door faces outwards, and there is a narrow window of glass)
+          shell(P, x, z, 3, 3, 2.5, stone, { side: q[0] < 0 ? 1 : 3, dw: 1.2, dh: 2.1, rt: 0.3, eave: 0, roof: dstone, ww: 0.6, sill: 1, wh: 1, cols: (L, c) => [c], win: (ax, c0) => ax === 'x' && c0 < z });
+          P.S(x, z, 3, 3, 2.6, stone, 2.8); P.D(x, z, 2.4, 2.4, 0.02, dk(wood, 0.9)); P.D(x - q[0] * 1.08, z + 1.08, 0.16, 0.16, 0.3, fire, 1.6, 1);
+          nsym(b, x, z, 3.5, 3.5, 0.5, dstone, 5.4); teeth(x, z - 1.5, 3.5, 0.5, 5.9); teeth(x, z + 1.5, 3.5, 0.5, 5.9); teeth(x - 1.5, z, 0.5, 3.5, 5.9); teeth(x + 1.5, z, 0.5, 3.5, 5.9);
           nsym(b, x, z, 0.14, 0.14, 2.6, iron, 6.4); nsym(b, x + 0.6, z, 1.1, 0.06, 0.7, q[0] * q[1] > 0 ? [0.24, 0.55, 1] : [1, 0.3, 0.25], 8.2, 0.2);
           nsym(b, x, z - 1.53 * q[1], 0.5, 0.06, 1, [0.15, 0.14, 0.14], 2.6);
         }
@@ -629,8 +706,12 @@
     if (!H) { put(R[0], R[1], R[2], R[3]); return; }
     put(R[0], R[1], H[0], R[3]); put(H[2], R[1], R[2], R[3]); put(H[0], H[3], H[2], R[3]); put(H[0], R[1], H[2], H[1]);
   }
+  // Placers for the arena maps: symP mirrors everything onto the other half, oneP places one copy (for the middle of the map).
+  function symP(b, g) { return { S: (x, z, sx, sz, h, c, y) => b.sym(x, z, sx, sz, h, c, { y: y || 0, flat: true }), D: (x, z, sx, sz, h, c, y, e) => nsym(b, x, z, sx, sz, h, c, y, e), G: (x, z, sx, sz, h, y) => { b.glass(x, z, sx, sz, h, g, y); b.glass(-x, -z, sx, sz, h, g, y); } }; }
+  function oneP(b, g) { return { S: (x, z, sx, sz, h, c, y) => b.box(x, z, sx, sz, h, c, { y: y || 0, flat: true }), D: (x, z, sx, sz, h, c, y, e) => nb(b, x, z, sx, sz, h, c, y, e), G: (x, z, sx, sz, h, y) => b.glass(x, z, sx, sz, h, g, y) }; }
   // The shell of a building: four walls with a doorway and windows, a floor for every storey, stairs between them and up to the roof.
-  //   o.floors storeys, o.side which wall has the door (0 = the +z wall, 1 = the -x wall), o.dw / o.dh the doorway,
+  //   o.floors storeys, o.side which wall has the door (0 = the +z wall, 1 = -x, 2 = -z, 3 = +x; with stairs only 0 or 1), o.dw / o.dh the doorway,
+    //   o.win(ax, c0) says whether that wall may have windows,
   //   o.cols(length, middle, ax) where the windows are, o.windows false = none, o.roof its colour, o.eave how far it sticks out, o.y the ground it stands on.
   function shell(P, x, z, sx, sz, h, wc, o) {
     o = o || {};
@@ -646,7 +727,7 @@
         da = snap(mid); cuts.push({ a: da, w: dw, y: 0, h: dh });
         if (o.windows !== false) for (let f = 1; f < F; f++) cuts.push({ a: da, w: dw, y: f * fh + sill, h: wh, glass: true });
       }
-      if (o.windows !== false) for (const a of cols(a1 - a0, mid, ax)) {
+      if (o.windows !== false && (!o.win || o.win(ax, c0))) for (const a of cols(a1 - a0, mid, ax)) {
         if (da !== null && Math.abs(a - da) < (ww + dw) / 2 + 0.35) continue;
         if (a - ww / 2 < a0 + 0.25 || a + ww / 2 > a1 - 0.25) continue;
         for (let f = 0; f < F; f++) cuts.push({ a, w: ww, y: f * fh + sill, h: wh, glass: true });
@@ -656,11 +737,11 @@
     };
     const X0 = x - sx / 2, X1 = x + sx / 2, Z0 = z - sz / 2, Z1 = z + sz / 2;
     const d0 = wall('x', Z1 - t / 2, X0, X1, x, side === 0);
-    wall('x', Z0 + t / 2, X0, X1, x, false);
+    const d2 = wall('x', Z0 + t / 2, X0, X1, x, side === 2);
     const d1 = wall('z', X0 + t / 2, Z0 + t, Z1 - t, z, side === 1);
-    wall('z', X1 - t / 2, Z0 + t, Z1 - t, z, false);
+    const d3 = wall('z', X1 - t / 2, Z0 + t, Z1 - t, z, side === 3);
     const ev = o.eave === undefined ? 0.25 : o.eave, rc = o.roof || dk(wc, 0.8), roofR = [X0 - ev, Z0 - ev, X1 + ev, Z1 + ev], rt = o.rt || 0.3;
-    if (F < 2) { slab(P, roofR, null, y0 + h, rt, rc); return side ? d1 : d0; }
+    if (F < 2) { slab(P, roofR, null, y0 + h, rt, rc); return [d0, d1, d2, d3][side]; }
     // stairs: two lanes along the back wall. Even flights climb one way in the lane by the wall, odd flights come back in the lane beside it.
     const n = Math.ceil(fh / 0.5), rise = fh / n, run = n * 0.6, lw = 1.3, u0 = x - run / 2, u1 = x + run / 2, vA = Z0 + t, vB = vA + lw, vC = vB + lw;
     const fc = o.floor || dk(wc, 0.62), sc = o.stairs || dk(wc, 0.5);
@@ -1648,7 +1729,7 @@
       let nx = e.x + e.vx * dt;
       let hit = this.overlap(nx, e.y, e.z, r, h);
       // run or fall into a pane of glass and you go straight through it
-      if (hit && this.panes.length && e.vx * e.vx + e.vz * e.vz + e.vy * e.vy > 38 && this.bash(nx, e.y, e.z, r, h, e)) hit = this.overlap(nx, e.y, e.z, r, h);
+      if (hit && this.panes.length && e.vx * e.vx + e.vz * e.vz + e.vy * e.vy > 38 && this.bash(nx + (e.vx > 0 ? 0.6 : -0.6), e.y, e.z, r, h, e)) hit = this.overlap(nx, e.y, e.z, r, h);   // (reaches glass set deep in a thick wall)
       if (hit) {
         const up = hit.maxy - e.y;
         if (up > 0 && up <= STEP && e.onGround && !this.overlap(nx, hit.maxy + 0.002, e.z, r, h)) e.y = hit.maxy + 0.002;
@@ -1661,7 +1742,7 @@
       e.x = nx;
       let nz = e.z + e.vz * dt;
       hit = this.overlap(e.x, e.y, nz, r, h);
-      if (hit && this.panes.length && e.vx * e.vx + e.vz * e.vz + e.vy * e.vy > 38 && this.bash(e.x, e.y, nz, r, h, e)) hit = this.overlap(e.x, e.y, nz, r, h);
+      if (hit && this.panes.length && e.vx * e.vx + e.vz * e.vz + e.vy * e.vy > 38 && this.bash(e.x, e.y, nz + (e.vz > 0 ? 0.6 : -0.6), r, h, e)) hit = this.overlap(e.x, e.y, nz, r, h);
       if (hit) {
         const up = hit.maxy - e.y;
         if (up > 0 && up <= STEP && e.onGround && !this.overlap(e.x, hit.maxy + 0.002, nz, r, h)) e.y = hit.maxy + 0.002;

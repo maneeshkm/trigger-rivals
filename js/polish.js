@@ -7,9 +7,10 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 43;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 44;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['Rooms on the small maps', 'Every arena map now has rooms to walk into and glass to break: a yard office, a shrine, moon domes, tower rooms and a passage through the pyramid.'],
     ['Walk into buildings', 'On the big free-for-all maps every house, hut, tent, barn and tower has a way in. Climb the stairs to the roof.'],
     ['Glass that breaks', 'Shoot a window, hit it, blow it up or sprint into it. Then climb through the gap.'],
     ['Clans with an owner', 'Make a clan, then add friends with their friend code. Officers can add members too. PROFILE, then CLAN.'],
