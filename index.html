@@ -17,8 +17,20 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 /* ---------- screens ---------- */
 .screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(8,11,22,.55)}
 .panel{zoom:var(--p);background:var(--panel);border:3px solid rgba(255,255,255,.12);border-radius:22px;padding:26px 30px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
-.logo{font-size:84px;line-height:.9;letter-spacing:-2px;font-weight:900;font-style:italic;text-align:center;text-shadow:0 6px 0 rgba(0,0,0,.35)}
-.logo b{color:var(--gold)} .logo i{color:var(--blue);font-style:inherit} .logo u{color:var(--red);text-decoration:none}
+.logo{font-size:84px;line-height:.86;letter-spacing:-2px;font-weight:900;font-style:italic;text-align:center;display:flex;flex-direction:column;align-items:center;transform:skewX(-4deg)}
+.logo b{color:var(--gold)} .logo i,.logo u{display:block;font-style:inherit;text-decoration:none;-webkit-text-stroke:2px #0b1020;paint-order:stroke fill}
+.logo i{color:#5aa2ff;background:linear-gradient(#9ccbff,#2f6fe0);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 5px 0 rgba(0,0,0,.4))}
+.logo u{color:#ff5a4d;background:linear-gradient(#ffa08f,#d92a2a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 5px 0 rgba(0,0,0,.4));margin-left:.5em}
+.logo svg{width:1.05em;height:1.05em;margin-bottom:.06em;filter:drop-shadow(0 4px 0 rgba(0,0,0,.4))}
+.logo em{display:block;width:3.2em;height:.07em;margin-top:.14em;border-radius:.04em;background:linear-gradient(90deg,transparent,var(--gold) 20%,var(--gold) 80%,transparent)}
+/* the loading screen: on screen before any of the game has arrived */
+#boot{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:radial-gradient(ellipse at 50% 40%,#1d2a55,#0a0e1c 70%);transition:opacity .4s}
+#boot.gone{opacity:0;pointer-events:none}
+#boot .logo{font-size:min(84px,13vw,22vh)}
+#boot .bar{width:min(300px,60vw);height:10px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden}
+#boot .bar i{display:block;width:40%;height:100%;border-radius:6px;background:var(--gold);animation:bootbar 1.1s ease-in-out infinite}
+#boot small{font-size:14px;font-weight:800;letter-spacing:3px;opacity:.75}
+@keyframes bootbar{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
 .tag{font-size:19px;opacity:.85;text-align:center;margin:14px 0 26px;font-weight:600}
 .tag.small{font-size:14px;opacity:.7;margin:12px 0 18px} #menu .row{margin-top:0}
 .btn{display:inline-block;padding:16px 34px;border-radius:16px;font-size:26px;font-weight:900;background:var(--gold);color:#1a1300;box-shadow:0 6px 0 #b98a00;transition:transform .06s}
@@ -182,11 +194,11 @@ body.touch #hubSettings{display:none}
 #tut{top:12%;left:50%;transform:translateX(-50%);zoom:var(--s);background:rgba(14,19,38,.9);border:2px solid var(--gold);border-radius:14px;padding:9px 22px 8px;text-align:center;min-width:430px}
 #tut.ok{border-color:#58e07c} #tut .th{display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:2px;opacity:.85} #tut .th i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden} #tut .th u{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
 #tutText{font-size:24px;font-weight:900;margin:5px 0 3px} #tut.ok #tutText{color:#7dffa0} #tut small{font-size:12px;opacity:.6}
-#tutCard{left:16px;top:36%;zoom:var(--s);width:250px;background:rgba(14,19,38,.92);border:2px solid var(--gold);border-radius:14px;padding:12px 14px;pointer-events:auto}
+#tutCard{left:16px;top:36%;z-index:6;zoom:var(--s);width:250px;background:rgba(14,19,38,.92);border:2px solid var(--gold);border-radius:14px;padding:12px 14px;pointer-events:auto}
 #tutCard b{display:block;font-size:18px;font-weight:900;color:var(--gold)} #tutCard span{display:block;font-size:13px;opacity:.85;margin:4px 0 10px} #tutCard button{border:0;font:inherit;font-weight:900;font-size:13px;border-radius:9px;padding:8px 11px;margin-right:6px;color:#fff;background:#2a3350;cursor:pointer} #tutCard #tutYes{background:#7fd24f;color:#0c1a05}
 #settings .panel{width:780px;padding:18px 26px} #settings h1{margin-bottom:2px} #settings h2{font-size:12px;letter-spacing:2px;opacity:.7;margin:12px 0 6px;text-transform:uppercase;text-align:left} #settings h2 i{font-style:normal;opacity:.7;letter-spacing:.5px;text-transform:none;margin-left:8px}
 .gseg{display:flex;gap:8px} .gseg button{flex:1;border:0;font:inherit;font-weight:900;font-size:15px;color:#fff;background:#2a3350;border-radius:10px;padding:8px 0} .gseg button.on{background:var(--gold);color:#1a1300} .gtip{font-size:13px;opacity:.75;margin-top:6px;text-align:left}
-#settings .set{margin-top:6px;justify-content:flex-start;font-size:15px} #settings .set span{width:170px;text-align:left} #settings .set input{flex:1;width:auto} #settings .set b{width:56px;text-align:right}
+#settings .set{margin-top:6px;justify-content:flex-start;font-size:15px} #settings .set span{width:205px;text-align:left} #settings .set input{flex:1;width:auto} #settings .set b{width:56px;text-align:right}
 #setKeys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px} .kbtn{display:flex;justify-content:space-between;align-items:center;gap:6px;border:0;font:inherit;font-size:12px;font-weight:700;color:#fff;background:#232b47;border-radius:9px;padding:6px 9px} .kbtn kbd{font:inherit;font-weight:900;background:rgba(255,255,255,.14);border-radius:6px;padding:2px 8px;white-space:nowrap} .kbtn.wait{outline:2px solid var(--gold)} .kbtn.wait kbd{background:var(--gold);color:#1a1300}
 #setMsg{min-height:18px;font-size:13px;margin-top:8px;opacity:.9;text-align:center} #setMsg.warn{color:#ff9d8a} #settings .row{margin-top:8px}
 #loTabB #loEmote .tile b{bottom:17px}
@@ -434,6 +446,18 @@ body.hubcur,body.hubcur *{cursor:default} body.hubcur #hubBar button{cursor:poin
 #hubBar{display:none;left:50%;bottom:156px;transform:translateX(-50%);zoom:var(--s);gap:10px;align-items:flex-end;pointer-events:auto;white-space:nowrap}
 #hud.hub:not(.range) #hubBar{display:flex}
 #hubBar button{border:0;font-family:inherit;font-weight:900;border-radius:14px;transition:transform .06s}
+#hubLeft{display:none;left:16px;top:34%;z-index:6;zoom:var(--s);flex-direction:column;align-items:flex-start;gap:8px;pointer-events:auto;width:260px}
+#hud.hub:not(.range) #hubLeft{display:flex} #hubLeft.hidden{display:none!important}
+#hubLeft button{border:0;font:inherit;font-weight:900;font-size:12px;letter-spacing:.5px;border-radius:9px;padding:8px 11px;color:#fff;background:rgba(42,51,80,.92);cursor:pointer}
+#hubLeft .hl{display:flex;gap:6px}
+#newsCard{width:100%;box-sizing:border-box;background:rgba(14,19,38,.92);border:2px solid var(--gold);border-radius:14px;padding:11px 13px}
+#newsCard>b{display:block;font-size:17px;font-weight:900;color:var(--gold);margin-bottom:4px} #newsCard button{margin:8px 6px 0 0} #newsCard #newsMore{background:var(--gold);color:#1a1300}
+.nw{text-align:left;margin-top:6px} .nw b{display:block;font-size:14px;font-weight:900} .nw span{display:block;font-size:12.5px;opacity:.8;line-height:1.3}
+#news .panel{max-width:660px} #news .nw{margin-top:9px} #news .nw b{font-size:17px;color:var(--gold)} #news .nw span{font-size:14.5px}
+#savecode .panel{max-width:640px} #savecode textarea.adin{height:66px} #savecode .lotip{min-height:38px;margin-top:10px} #savecode .row{margin-top:10px} #savecode h2{margin:12px 0 6px}
+body.touch #hubLeft{top:auto;bottom:calc(var(--t)*150px);left:calc(8px + env(safe-area-inset-left));width:230px} body.touch #newsCard .nw:nth-child(n+2),body.touch #newsCard .nw span{display:none} body.touch #newsCard{padding:8px 11px} body.touch #newsCard>b{font-size:14px;margin:0}
+.pl .pm{margin-left:auto;display:flex;gap:4px} .pl i+.pm{margin-left:0} .pl .pm button{border:0;font:inherit;font-weight:900;font-size:9px;letter-spacing:.2px;border-radius:6px;padding:4px 5px;color:#fff;background:#3a4568;cursor:pointer} .pl .pm button[data-rep]{background:#7a2f35} .pl .pm button:disabled{opacity:.5;cursor:default}
+#pausePlayers{max-width:520px;margin:0 auto 12px} #pausePlayers h2{margin:0 0 6px}
 #hubBar button:active{transform:translateY(3px)}
 #hubBar kbd{display:block;margin:4px auto 0;width:max-content;font-family:inherit;font-size:11px;font-weight:700;font-style:normal;line-height:1;letter-spacing:0;padding:3px 7px;border-radius:6px;background:rgba(0,0,0,.28);color:inherit}
 #hubPlay{font-size:36px;font-style:italic;letter-spacing:1px;padding:10px 64px 9px;background:#58d63c;color:#06280a;box-shadow:0 6px 0 #2c8a1c}
@@ -451,6 +475,11 @@ body.touch .tp{display:block} body.touch kbd,body.touch .keys,body.touch .kb{dis
 .tp{font-size:15px;font-weight:600;opacity:.8;text-align:center;margin-top:18px;line-height:1.6}
 .tb{position:absolute;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(14,20,38,.5);border:2px solid rgba(255,255,255,.55);color:#fff;font-weight:900;font-size:calc(var(--t)*12px);letter-spacing:.5px;text-shadow:0 1px 2px #000}
 .tb.down{background:rgba(255,210,63,.8);color:#1a1300;text-shadow:none;transform:scale(.93)}
+#tc .tb{transform:translate(var(--dx,0px),var(--dy,0px)) scale(var(--bs,1))} #tc .tb.down{transform:translate(var(--dx,0px),var(--dy,0px)) scale(calc(var(--bs,1)*.93))}
+body.tedit #tc>.tb{outline:2px dashed var(--gold);outline-offset:3px;z-index:60} body.tedit #tc>.tb.hidden{display:flex!important;opacity:.6} body.tedit #tDrive,body.tedit #tStrike,body.tedit #tFlare,body.tedit #tDuel,body.tedit #tDash{display:flex!important}
+#tedit{position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top));transform:translateX(-50%);z-index:70;zoom:var(--p);background:rgba(14,19,38,.95);border:2px solid var(--gold);border-radius:14px;padding:10px 16px;text-align:center;pointer-events:auto;white-space:nowrap}
+#tedit b{display:block;font-size:17px;font-weight:900;color:var(--gold)} #tedit .set{margin-top:8px;font-size:14px} #tedit .set input{width:170px} #tedit .row{margin-top:8px}
+body.tedit #hubBar,body.tedit #tTop,body.tedit #hubLeft,body.tedit #help{display:none!important}
 #tFire{width:calc(var(--t)*88px);height:calc(var(--t)*88px);right:calc(var(--t)*26px + env(safe-area-inset-right));bottom:calc(var(--t)*64px);background:rgba(255,90,77,.5);font-size:calc(var(--t)*16px)}
 #tJump{width:calc(var(--t)*60px);height:calc(var(--t)*60px);right:calc(var(--t)*130px + env(safe-area-inset-right));bottom:calc(var(--t)*22px)}
 #tReload{width:calc(var(--t)*52px);height:calc(var(--t)*52px);right:calc(var(--t)*146px + env(safe-area-inset-right));bottom:calc(var(--t)*102px);font-size:calc(var(--t)*10px)}
@@ -562,6 +591,7 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
 </style>
 </head>
 <body>
+<div id="boot"><div class="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="36" fill="none" stroke="#0b1020" stroke-width="15"/><path d="M50 14A36 36 0 0 0 50 86" fill="none" stroke="#3d8bff" stroke-width="9"/><path d="M50 14A36 36 0 0 1 50 86" fill="none" stroke="#ff5a4d" stroke-width="9"/><g stroke="#0b1020" stroke-width="13" stroke-linecap="round"><path d="M50 2V26M50 74V98M2 50H26M74 50H98"/></g><g stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M50 3V25M50 75V97M3 50H25M75 50H97"/></g><path d="M50 36l4.2 9.2 10 1.1-7.5 6.8 2.1 9.9L50 58l-8.8 5 2.1-9.9-7.5-6.8 10-1.1z" fill="#ffd23f" stroke="#0b1020" stroke-width="3" stroke-linejoin="round"/></svg><i>TRIGGER</i><u>RIVALS</u><em></em></div><div class="bar"><i></i></div><small>LOADING</small></div>
 <canvas id="gl" tabindex="0"></canvas>
 
 <div id="hud" class="hidden">
@@ -604,6 +634,10 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
   <div id="tut" class="hidden"><div class="th"><b id="tutStep"></b><i><u id="tutBar"></u></i></div><div id="tutText"></div><small id="tutTip"></small></div>
   <div id="tutCard" class="hidden"><b>FIRST TIME HERE?</b><span>Learn the controls in one minute and get $5,000.</span><button id="tutYes">START TUTORIAL</button><button id="tutNo">NO THANKS</button></div>
   <div id="clickhint" class="hidden"><span>Move the mouse to aim. Hold it at the screen edge to keep turning. P pauses.</span></div>
+  <div id="hubLeft">
+    <div id="newsCard" class="hidden"><b>WHAT'S NEW</b><div id="newsHead"></div><button id="newsMore">SEE ALL</button><button id="newsOk">OK</button></div>
+    <div class="hl"><button id="hubNews">WHAT'S NEW</button><button id="hubFeedback">FEEDBACK</button></div>
+  </div>
   <div id="hubBar">
     <button class="hbtn" id="hubLoadout">WEAPONS<kbd data-key="weapons">M</kbd></button>
     <button class="hbtn" id="hubRange">RANGE<kbd>T</kbd></button>
@@ -643,7 +677,7 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
 
 <div id="menu" class="screen">
   <div class="panel">
-    <div class="logo"><i>TRIGGER</i><br><u>RIVALS</u></div>
+    <div class="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="36" fill="none" stroke="#0b1020" stroke-width="15"/><path d="M50 14A36 36 0 0 0 50 86" fill="none" stroke="#3d8bff" stroke-width="9"/><path d="M50 14A36 36 0 0 1 50 86" fill="none" stroke="#ff5a4d" stroke-width="9"/><g stroke="#0b1020" stroke-width="13" stroke-linecap="round"><path d="M50 2V26M50 74V98M2 50H26M74 50H98"/></g><g stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M50 3V25M50 75V97M3 50H25M75 50H97"/></g><path d="M50 36l4.2 9.2 10 1.1-7.5 6.8 2.1 9.9L50 58l-8.8 5 2.1-9.9-7.5-6.8 10-1.1z" fill="#ffd23f" stroke="#0b1020" stroke-width="3" stroke-linejoin="round"/></svg><i>TRIGGER</i><u>RIVALS</u><em></em></div>
     <div class="tag">Knock out your rivals. First team to win 5 rounds takes the match.</div>
     <div class="row"><button class="btn" id="btnPlay">PLAY</button><button class="btn alt" id="btnSetup">CUSTOM MATCH</button></div>
     <div class="tag small">PLAY takes you to the lobby. Press PLAY there to jump into a random match.</div>
@@ -742,6 +776,7 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
     <div class="lfoot">
       <button class="btn" id="roomStart">START MATCH</button>
       <button class="btn alt" id="roomTeam">SWITCH TEAM</button>
+      <button class="btn alt hidden" id="roomBalance">BALANCE TEAMS</button>
       <button class="btn alt" id="roomWeapons">WEAPONS</button>
       <button class="btn alt hidden" id="roomMic">MIC: OFF</button>
       <button class="btn alt hidden" id="roomHear">VOICES: ON</button>
@@ -754,6 +789,7 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
     <h1 class="big" id="pauseTitle">PAUSED</h1>
     <div class="tag small hidden" id="pauseNet"></div>
     <div class="row hidden" id="pauseVoice" style="margin-bottom:14px"><button class="btn alt small" id="pauseMic">MIC: OFF</button><button class="btn alt small" id="pauseHear">VOICES: ON</button></div>
+    <div id="pausePlayers" class="hidden"></div>
     <div class="set"><span id="sensLbl">Mouse speed</span> <input type="range" id="sens" min="0.3" max="2.5" step="0.05"></div>
     <div class="row"><button class="btn" id="btnResume">RESUME</button><button class="btn alt" id="btnLoadout">LOADOUT</button><button class="btn alt" id="btnMute">SOUND: ON</button><button class="btn alt" id="btnSettings">SETTINGS</button><button class="btn alt hidden" id="btnAdmin">ADMIN</button><button class="btn alt" id="btnQuit">QUIT</button></div>
     <div class="keys"><kbd data-key="fwd">W</kbd><kbd data-key="left">A</kbd><kbd data-key="back">S</kbd><kbd data-key="right">D</kbd> move <kbd>Mouse</kbd> look <kbd data-key="aim">E</kbd> aim <kbd>Click</kbd> shoot <kbd data-key="reload">R</kbd> reload<br><kbd>1</kbd>-<kbd>4</kbd> swap weapon <kbd data-key="jump">Space</kbd> jump <kbd data-key="slide">C</kbd> slide <kbd data-key="emote">B</kbd> emote <kbd data-key="weapons">M</kbd> weapons <kbd data-key="sprint">Shift</kbd> sprint <kbd>Tab</kbd> scores</div>
@@ -859,36 +895,79 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
     <div class="gseg" id="setGfx"><button data-v="auto">AUTO</button><button data-v="low">LOW</button><button data-v="medium">MEDIUM</button><button data-v="high">HIGH</button></div>
     <div class="gtip" id="setGfxTip"></div>
     <h2>Sound and aim</h2>
-    <div class="set"><span>Game volume</span><input type="range" id="setVol" min="0" max="1" step="0.05"><b id="setVolN"></b></div>
+    <div class="set"><span>Master volume</span><input type="range" id="setVol" min="0" max="1" step="0.05"><b id="setVolN"></b></div>
     <div class="set"><span>Music volume</span><input type="range" id="setMusic" min="0" max="1" step="0.05"><b id="setMusicN"></b></div>
+    <div class="set"><span>Guns and effects volume</span><input type="range" id="setSfx" min="0" max="1" step="0.05"><b id="setSfxN"></b></div>
+    <div class="set"><span>Announcer volume</span><input type="range" id="setAnn" min="0" max="1" step="0.05"><b id="setAnnN"></b></div>
     <div class="set"><span>Voice chat volume</span><input type="range" id="setVoice" min="0" max="1" step="0.05"><b id="setVoiceN"></b></div>
     <div class="set"><span id="setSensLbl">Mouse speed</span><input type="range" id="setSens" min="0.3" max="2.5" step="0.05"><b id="setSensN"></b></div>
+    <h2>Language</h2>
+    <div class="gseg" id="setLang"></div>
     <h2>Crosshair</h2><div id="setXh"></div>
     <div id="setKeysBox"><h2>Keys <i>click one, then press the new key</i></h2><div id="setKeys"></div></div>
     <div id="setMsg"></div>
-    <div class="row"><button class="btn alt small" id="setCb">COLOUR-BLIND: OFF</button><button class="btn alt small" id="setBig">BIG TEXT: OFF</button></div>
+    <div class="row"><button class="btn alt small" id="setCb">COLOUR-BLIND: OFF</button><button class="btn alt small" id="setBig">BIG TEXT: OFF</button><button class="btn alt small" id="setCode">SAVE CODE</button><span id="setTouchRow"><button class="btn alt small" id="setMove">MOVE BUTTONS</button></span></div>
     <div class="row"><button class="btn alt small" id="setKc">KILLCAM: ON</button><button class="btn alt small" id="setKeysReset">RESET KEYS</button><button class="btn alt small" id="setTut">PLAY TUTORIAL</button><button class="btn small" id="setDone">DONE</button></div>
   </div>
+</div>
+
+<div id="savecode" class="screen hidden">
+  <div class="panel">
+    <h1 class="big">SAVE CODE</h1>
+    <div class="tag small">Your money, weapons, skins and level, packed into one code. Copy it here, then load it on your other device.</div>
+    <h2>This device</h2>
+    <textarea class="adin" id="scOut" readonly spellcheck="false" aria-label="Your save code"></textarea>
+    <div class="row"><button class="btn alt small" id="scCopy">COPY CODE</button><button class="btn alt small" id="scFile">SAVE TO FILE</button></div>
+    <h2>Load a code</h2>
+    <textarea class="adin" id="scIn" spellcheck="false" autocomplete="off" placeholder="Paste a save code here" aria-label="Save code to load"></textarea>
+    <div class="row"><button class="btn alt small" id="scLoad">LOAD CODE</button><button class="btn alt small" id="scPick">LOAD FROM FILE</button><input type="file" id="scFileIn" accept=".txt,text/plain" class="hidden"></div>
+    <div class="lotip" id="scMsg"></div>
+    <div class="row"><button class="btn small" id="scDone">DONE</button></div>
+  </div>
+</div>
+
+<div id="news" class="screen hidden">
+  <div class="panel">
+    <h1 class="big">WHAT'S NEW</h1>
+    <div id="newsList"></div>
+    <div class="row"><button class="btn alt small" id="newsFb">FEEDBACK</button><button class="btn small" id="newsDone">CLOSE</button></div>
+  </div>
+</div>
+
+<div id="fb" class="screen hidden">
+  <div class="panel">
+    <h1 class="big">FEEDBACK</h1>
+    <div class="tag">Found a bug, or have an idea? Tell us in the comments on the game's page.</div>
+    <div class="tag small" id="fbUrl"></div>
+    <div class="row"><button class="btn" id="fbGo">OPEN THE COMMENTS</button><button class="btn alt" id="fbDone">CLOSE</button></div>
+    <div class="tag small">Never put your real name, address or school in a comment.</div>
+  </div>
+</div>
+
+<div id="tedit" class="hidden"><b>MOVE BUTTONS</b><div class="tag small" style="margin:2px 0 0">Drag a button to where you want it.</div>
+  <div class="set"><span>Button size</span><input type="range" id="teSize" min="0.7" max="1.5" step="0.05"><b id="teSizeN"></b></div>
+  <div class="row"><button class="btn alt small" id="teReset">RESET BUTTONS</button><button class="btn small" id="teDone">DONE</button></div>
 </div>
 
 <div id="modal" class="screen hidden">
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900039"></script>
-<script src="js/render.js?v=1798900039"></script>
-<script src="js/maps.js?v=1798900039"></script>
-<script src="js/entities.js?v=1798900039"></script>
-<script src="js/net.js?v=1798900039"></script>
-<script src="js/prog.js?v=1798900039"></script>
-<script src="js/veh.js?v=1798900039"></script>
-<script src="js/more.js?v=1798900039"></script>
-<script src="js/modes.js?v=1798900039"></script>
-<script src="js/team.js?v=1798900039"></script>
-<script src="js/extra.js?v=1798900039"></script>
-<script src="js/plus.js?v=1798900039"></script>
-<script src="js/fun.js?v=1798900039"></script>
-<script src="js/all.js?v=1798900039"></script>
-<script src="js/game.js?v=1798900039"></script>
+<script src="js/core.js?v=1798900040"></script>
+<script src="js/render.js?v=1798900040"></script>
+<script src="js/maps.js?v=1798900040"></script>
+<script src="js/entities.js?v=1798900040"></script>
+<script src="js/net.js?v=1798900040"></script>
+<script src="js/prog.js?v=1798900040"></script>
+<script src="js/veh.js?v=1798900040"></script>
+<script src="js/more.js?v=1798900040"></script>
+<script src="js/modes.js?v=1798900040"></script>
+<script src="js/team.js?v=1798900040"></script>
+<script src="js/extra.js?v=1798900040"></script>
+<script src="js/plus.js?v=1798900040"></script>
+<script src="js/fun.js?v=1798900040"></script>
+<script src="js/all.js?v=1798900040"></script>
+<script src="js/polish.js?v=1798900040"></script>
+<script src="js/game.js?v=1798900040"></script>
 </body>
 </html>

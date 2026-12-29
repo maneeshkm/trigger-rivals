@@ -216,7 +216,7 @@
     setVol(v) { this.vol = v; for (const L of this.lines()) if (L.vEl) L.vEl.volume = v; },
     setHear(on) {
       this.hear = !!on;
-      for (const L of this.lines()) if (L.vEl) L.vEl.muted = !this.hear;
+      for (const L of this.lines()) if (L.vEl) L.vEl.muted = !this.hear || !!L.vOff;
       Net.ui.voice(this.hear ? 'You can hear the other players again.' : 'The other players are muted for you.');
     },
     // Ten times a second: is there sound in your microphone? The others get a little "talking" sign next to your name.
@@ -347,6 +347,7 @@
       joinT = setTimeout(() => fail('Could not connect to that room. Check the code and try again.'), 16000);
     },
     leave() {
+      this.reports = null; if (TR.Pol) TR.Pol.Mod.clear();
       if (this.state === 'off') return;
       if (this.isHost) for (const p of this.peers) { const L = p.link; L.send([['bye']]); setTimeout(() => L.close(false), 400); }
       else if (this.host) { const L = this.host; L.send([['bye']]); setTimeout(() => L.close(false), 400); }
@@ -392,6 +393,43 @@
       if (!peer) return false;
       peer.link.send([['kick']]);
       setTimeout(() => this.drop(peer), 300);
+      return true;
+    },
+    // MUTE: one player no longer hears another. The player who made the room mixes the voices, so that game does it.
+    voiceMute(pid, on) { if (this.isHost) this.muteFor(1, pid, on); else if (this.host) this.host.send([['vm', pid, on ? 1 : 0]]); },
+    muteFor(who, pid, on) {
+      if (!this.isHost || !Voice.ctx || who === pid) return;
+      const link = (id) => { const q = this.peers.find((x) => x.pid === id); return q ? q.link : null; };
+      try {
+        if (who === 1) { const L = link(pid); if (L) { L.vOff = !!on; if (L.vEl) L.vEl.muted = !Voice.hear || L.vOff; } return; }
+        const L = link(who); if (!L || !L.vMix) return;
+        if (pid === 1) { if (on) Voice.gate.disconnect(L.vMix); else Voice.gate.connect(L.vMix); }
+        else { const s2 = link(pid); if (s2 && s2.vSrc) { if (on) s2.vSrc.disconnect(L.vMix); else s2.vSrc.connect(L.vMix); } }
+      } catch (x) { /* was not connected */ }
+    },
+    // REPORT: tell the player who made the room. When half of the other players (two at least) report the same player,
+    // or the room's maker does, that player is taken out of the room.
+    report(pid) { if (this.isHost) this.reported(1, pid); else if (this.host) this.host.send([['rep', pid]]); },
+    reported(by, pid) {
+      const r = this.room, pl = r && r.players.find((p) => p.pid === pid), who = r && r.players.find((p) => p.pid === by);
+      if (!this.isHost || !pl || !who || by === pid || pid === 1) return;
+      const R = this.reports = this.reports || {}, set = R[pid] = R[pid] || {};
+      if (set[by]) return;
+      set[by] = 1;
+      const n = Object.keys(set).length, need = M.max(2, M.ceil((r.players.filter((p) => !p.spec).length - 1) / 2));
+      if (by === 1 || n >= need) {
+        const text = pl.name + ' was removed from the room after being reported';
+        delete R[pid];
+        if (this.kick(pid)) { for (const q of this.peers) if (q.pid && q.pid !== pid) q.link.send([['note', text]]); this.ui.note(text); }
+      } else this.ui.note(who.name + ' reported ' + pl.name + ' (' + n + ' of ' + need + ' needed to remove them). REPORT them yourself to remove them now.');
+    },
+    // BALANCE TEAMS: the strongest players are dealt out in turn, so strong and new players end up mixed.
+    balance() {
+      const r = this.room;
+      if (!this.isHost || !r || r.playing) return false;
+      const list = r.players.filter((p) => !p.spec).sort((a, b) => (b.lv | 0) - (a.lv | 0) || a.pid - b.pid), n = [0, 0], sum = [0, 0];
+      for (const p of list) { let t = sum[0] <= sum[1] ? 0 : 1; if (n[t] >= r.cap[t]) t = 1 - t; p.team = t; n[t]++; sum[t] += (p.lv | 0) || 1; }
+      this.changed();
       return true;
     },
     // Tell everyone in the room how it looks now (who is in, teams, mode, map).
@@ -570,6 +608,8 @@
           }
         } else if (t === 'bye') { this.drop(peer); return; }
         else if (t === 'team') this.swap(peer.pid);
+        else if (t === 'vm') this.muteFor(peer.pid, e[1] | 0, !!e[2]);
+        else if (t === 'rep') this.reported(peer.pid, e[1] | 0);
         else if (t === 'rsay') {
           const text = this.clean(e[1]);
           if (!text) continue;

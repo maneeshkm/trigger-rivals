@@ -42,7 +42,7 @@
     hurtT: 0, hurtYaw: 0, hitT: 0, hitHead: false, flashT: 0, toastT: 0, adsK: 0, helpT: 0, orbit: 0, lastCount: 0,
     shake: 0,
     // how the view and the weapon in your hands move with your body
-    feel: { yaw: 0, pitch: 0, sx: 0, sy: 0, tilt: 0, air: 0, land: 0, dip: 0, bob: 0, ground: true, vy: 0, step: 0 }
+    feel: { yaw: 0, pitch: 0, sx: 0, sy: 0, tilt: 0, air: 0, land: 0, dip: 0, bob: 0, ground: true, vy: 0, step: 0, run: 0 }
   };
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -606,6 +606,12 @@
     else if (v === G.player && Math.random() < 0.45) botSay(att, 'gotYou', 0.6 + Math.random());
     if (G.phase === 'range' && G.rangeStat) G.rangeStat.kills++;
     if (v === G.player) { $('deadTxt').textContent = 'by ' + (v.outBy || att.name); }
+    // the announcer: one rival left, or you are the last of your team
+    if (G.rule === 'ko' && G.phase === 'live' && !G.annLast && !G.player.ghost) {
+      const me = G.player.team, foes = aliveCount(1 - me), mates = aliveCount(me);
+      if (foes === 1 && teamSize(1 - me) > 1 && mates > 0) { G.annLast = true; TR.Pol.Ann.say('Last rival standing'); }
+      else if (mates === 1 && G.player.alive && teamSize(me) > 1 && foes > 0) { G.annLast = true; TR.Pol.Ann.say('You are the last one'); }
+    }
   };
   G.onPlayerHurt = function (att) {
     const p = G.player;
@@ -1032,6 +1038,8 @@
     if (G.rule !== 'ko') toast(modeName(G.mode).toUpperCase(), 'On ' + World.def.name + '.  ' + (G.rule === 'ffa' ? (World.big ? 'A very big map. Press ' + K('use') + ' beside a vehicle to drive or fly it. ' : 'Everyone is your rival. ') + 'You come back after a knockout. First to ' + FFA_GOAL + ' knockouts wins' : G.rule === 'gun' ? 'Every knockout gives you the next gun. Get a knockout with all ' + LADDER.length + ' to win' : G.rule === 'koth' ? 'Stand alone in the gold ring in the middle to score a point every second. First to ' + TR.More.HILL_GOAL + ' wins' : G.rule === 'br' ? 'Jump out of the plane when you like. Stay inside the circle: the zone shrinks. Nobody comes back. The last one standing wins' : G.rule === 'boss' ? 'You and your team against MEGA-BOT. Jump over its stomp, run from its rockets and its laser, and aim for the head' : G.rule === 'hide' ? 'Hiders look like the loose things lying around this map' : G.rule === 'tdm' ? (G.mode.moon ? 'Low gravity: you jump high and float down. Everyone carries sniper rifles. You come back after a knockout. The first team to ' + TR.Team.TDM_GOAL + ' knockouts wins' : 'Two teams. You come back after a knockout. The first team to ' + TR.Team.TDM_GOAL + ' knockouts wins') : G.rule === 'zones' ? 'Stand in the rings A, B and C to capture them. Every zone your team holds scores a point every two seconds. First to ' + TR.Team.ZONE_GOAL + ' wins' : G.rule === 'infect' ? (G.player.infected ? 'YOU are the tagger. You are fast, and one touch infects a survivor. Tag them all before the time is up' : 'One player is infected and glows green. One touch and you join them. Stay alive until the time is up') : 'Zombies come in waves. Stay alive with your team as long as you can'), 5);
     else toast('ROUND ' + G.round, (G.round === 1 ? (G.mode.name || G.mode.id) + ' on ' + World.def.name + '.  ' + (G.mode.ranked ? 'You are ' + TR.Extra.rankName() + ' with ' + TR.Extra.rp() + ' RP. Win to climb.  ' : G.mode.copy ? 'It has your weapons and does what you do. Skill ' + TR.Extra.copyPct() + '%.  ' : '') : '') + (Net.live ? 'You are on the ' + (G.player.team ? 'RED' : 'BLUE') + ' team.  ' : '') + goal, Net.live && G.round === 1 ? 6 : 3.5);
     TR.Modes.roundStart(); TR.Team.roundStart(); TR.All.roundStart();
+    G.annLast = G.ann10 = false;
+    if (G.all) TR.Pol.Ann.say('Stage ' + (G.all.i + 1) + '. ' + modeName(G.mode)); else if (G.rule === 'ko') TR.Pol.Ann.round(G.round); else if (G.round === 1) TR.Pol.Ann.say(modeName(G.mode));
     if (Net.live) Net.roundStart();
     if (G.round === 1) { chat.queue.length = 0; chat.quiet = 0; $('chatLog').textContent = ''; }
     if (G.round === 1 || Math.random() < 0.3) botSay(anyBot(), 'start', 0.8 + Math.random() * 1.5);
@@ -1062,10 +1070,11 @@
     if (G.matchOver) botSay(anyBot(), 'over', 0.5, true);
     toast(ghost ? (winner ? 'RED' : 'BLUE') + ' WINS THE ROUND' : won ? 'ROUND WON' : 'ROUND LOST', reason, 4);
     A.play(won ? 'win' : 'lose');
+    if (!G.matchOver) TR.Pol.Ann.say(ghost ? 'Round over' : won ? 'Round won' : 'Round lost');
     if (!ghost) TR.Prog.roundEnd(won);
   }
   function go() {
-    G.phase = 'live'; A.play('go'); toast('GO!', '', 0.9);
+    G.phase = 'live'; A.play('go'); toast('GO!', '', 0.9); TR.Pol.Ann.say('Fight!');
     if (!Net.live) return;
     if (Net.isHost) Net.ev(['live']);
     if (!$('loadout').classList.contains('hidden')) closeLoadout();   // the round has started: back into the game
@@ -1107,6 +1116,7 @@
     // every stage counts like a match for XP, missions, best scores and trophies
     TR.More.matchEnd(won); TR.Extra.matchEnd(won); TR.Plus.matchEnd(won); TR.Prog.matchEnd(won, res ? res.mvp : G.wins[0] > G.wins[1] ? 0 : 1);
     TR.All.record(won ? 1 : pos === 2 || pos === 3 ? 0.5 : 0);
+    TR.Pol.Ann.say(won ? 'Stage won' : 'Stage lost');
     if (TR.All.more()) { G.all.i++; allStage(); return; }
     allEnd();
   }
@@ -1125,7 +1135,7 @@
     $('resUnlock').textContent = w >= PVP_WINS ? (before < PVP_WINS ? 'PVP UNLOCKED! You beat the bots ' + PVP_WINS + ' times.' : 'PvP is unlocked.') : 'PvP unlock: ' + w + ' / ' + PVP_WINS + ' wins against bots';
     $('resMoney').textContent = 'You earned ' + cash(G.earned) + ' in this run. You now have ' + cash(S().money || 0) + '.';
     show('hud', false); show('results', true);
-    A.play(r.won ? 'win' : 'lose');
+    A.play(r.won ? 'win' : 'lose'); TR.Pol.Ann.say(r.medal ? ['', 'Bronze medal', 'Silver medal', 'Gold medal'][r.medal] || 'Victory' : 'Run over');
   }
 
   function endMatch() {
@@ -1149,7 +1159,7 @@
     $('resUnlock').textContent = ghost ? 'BACK TO ROOM lets you watch the next match, or join a team to play.' : online ? 'Online match. BACK TO ROOM lets you play again with the same friends.' : w >= PVP_WINS ? (before < PVP_WINS ? 'PVP UNLOCKED! You beat the bots ' + PVP_WINS + ' times.' : 'PvP is unlocked.') : 'PvP unlock: ' + w + ' / ' + PVP_WINS + ' wins against bots';
     $('resMoney').textContent = ghost ? 'You watched this match.' : 'You earned ' + cash(G.earned) + ' this match. You now have ' + cash(S().money || 0) + '.';
     show('hud', false); show('results', true);
-    A.play(won ? 'win' : 'lose');
+    A.play(won ? 'win' : 'lose'); TR.Pol.Ann.say(ghost ? 'Match over' : won ? 'Victory' : 'Defeat');
     // after a match against bots everybody votes for the next map (the bots too)
     if (!online && !ghost) {
       const pool = G.rule === 'ffa' || G.rule === 'br' ? TR.BIGMAPS : G.rule === 'hide' ? TR.HIDEMAPS : G.mode.moon ? [] : TR.MAPS.filter((m) => m.id !== 'moonbase' || World.def.id === 'moonbase');
@@ -1218,6 +1228,7 @@
     G.paused = p; show('pause', p); show('loadout', false); show('settings', false); show('admin', false); show('btnAdmin', isOwner()); if (p) closeChat(false);
     $('pauseTitle').textContent = Net.live ? 'MENU' : 'PAUSED';
     show('pauseNet', Net.live); if (Net.live) $('pauseNet').textContent = 'Online: the match keeps going while this menu is open.' + (Net.isHost ? ' You made this room, so QUIT closes it for everyone.' : '');
+    if (p) TR.Pol.pausePlayers();
     if (p) { $('sens').value = S().sens; $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); const lk = loLocked() || ((G.rule === 'gun' || G.fixed) && G.phase !== 'hub' && G.phase !== 'range'); $('btnLoadout').disabled = lk; $('btnLoadout').textContent = lk ? 'LOADOUT (LOCKED)' : 'LOADOUT'; }
   }
   document.addEventListener('pointerlockchange', () => {
@@ -1298,6 +1309,7 @@
       TR.Modes.replayStep(dt);
     } else if (G.phase === 'live') {
       G.roundT -= dt;
+      if (!G.ann10 && G.roundT <= 10 && G.roundT > 9 && G.rule !== 'br' && (G.rule !== 'waves' || G.all)) { G.ann10 = true; TR.Pol.Ann.say('Ten seconds'); }
       for (const c of G.chars) updateChar(c, dt);
       TR.Veh.update(dt); powStep(dt); TR.More.step(dt); TR.Extra.step(dt);
       if (!Net.live || Net.isHost) {   // online, the host decides when a round is over
@@ -1360,6 +1372,7 @@
         if (p.onGround && !F.ground && F.vy < -5) { F.land = Math.min(1, -F.vy / 15); A.play('land', 0.4 + F.land * 0.6); }
         F.land *= Math.exp(-7 * dt); F.dip += (F.land - F.dip) * Math.min(1, 20 * dt);
         F.bob += ((p.onGround && !sliding ? p.walkAmt : 0) - F.bob) * q;
+        F.run += ((p.onGround && !sliding && sp > 7.6 && !p.ads && p.fireT < -0.2 && !(p.wep && p.wep.reloadT > 0) && !p.charge ? 1 : 0) - F.run) * Math.min(1, 7 * dt);   // sprinting: the gun comes down across your body
         // footsteps: one soft tick each time a foot comes down
         const st = Math.floor(p.walkPhase / Math.PI);
         if (st !== F.step) { F.step = st; if (p.onGround && !sliding && !p.leanOn && sp > 2.5) A.play('step', sp > 7.5 ? 1 : 0.45); }
@@ -1567,10 +1580,20 @@
     const bt = mk ? -0.5 : 0, drop = mk ? 0.04 * still : 0;      // how far the body turns away from the aim, and the slight crouch
     let legL = sw, legR = -sw;
     if (mk) { legL = sw * 0.6 + 0.3 * still; legR = -sw * 0.6 - 0.26 * still; }   // front foot forward, back foot back
-    const by = c.y + hop - drop;
+    // ---- nothing snaps: jumping, landing, running and reloading each fade in and out ----
+    const an = c.an || (c.an = { air: 0, rel: 0, lean: 0, land: 0, was: 0 }), aq = G.paused ? 0 : Math.min(1, 10 * (G.dt || 0));
+    const inAir = c.onGround === false ? 1 : 0;
+    if (!inAir && an.was && an.air > 0.5) an.land = 1;
+    an.was = inAir; an.air += (inAir - an.air) * aq; an.land *= 1 - Math.min(1, aq * 0.8);
+    an.rel += ((!em && !bare && !mk && c.wep.reloadT > 0 && !c.wep.def.melee && !c.wep.def.throw ? 1 : 0) - an.rel) * aq;
+    an.lean += ((em ? 0 : c.fireT > -0.3 ? 0.25 : 1) * c.walkAmt * (1 - an.air) - an.lean) * aq;
+    if (!em) { legL = TR.lerp(legL, 0.55, an.air); legR = TR.lerp(legR, -0.4, an.air); }   // knees come up in a jump
+    const gp = c.pitch - 0.5 * an.rel;   // the gun dips while it is reloaded, and the free hand works on it
+    if (an.rel > 0.01) { armR = Math.PI / 2 + gp; armL = TR.lerp(armL, 0.95 + Math.sin(G.time * 9 + c.id) * 0.3, an.rel); }
+    const by = c.y + hop - drop + (em ? 0 : Math.abs(Math.sin(c.walkPhase)) * 0.05 * c.walkAmt * (1 - an.air) - an.land * 0.07);   // a bounce in each step, a dip on landing
     // ---- the body: legs, hips and chest ----
     const sz = c.sz || 1;
-    M.trs(base, c.x, by, c.z, 0, c.yaw + turn + bt, sz, sz, sz);
+    M.trs(base, c.x, by, c.z, mk ? 0 : -0.11 * an.lean, c.yaw + turn + bt, sz, sz, sz);   // a runner leans into it
     const hp = em ? 0 : c.pitch * 0.5;
     part(-0.15, 0.8, 0, legL, 0, -0.4, 0, 0.24, 0.8, 0.26, lg[0], lg[1], lg[2], e);
     part(0.15, 0.8, 0, legR, 0, -0.4, 0, 0.24, 0.8, 0.26, lg[0], lg[1], lg[2], e);
@@ -1617,7 +1640,7 @@
       arm(-sx, 1.34, -sz, gx - 0.03, py + ly * ca - lz * sa, ly * sa + lz * ca, -0.3, -0.95, atc, e);
       if (c.fireT > 0) {
         M.trs(m1, gx, py, 0, c.pitch, 0, 1, 1, 1); M.trs(m2, 0, oy + 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.3, 0.3, 0.3);
-        M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9);
+        M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9); flashStar(oy + 0.02, gz + (gun.muzzle - 0.1) * gs);
       }
       return;
     }
@@ -1627,12 +1650,20 @@
     part(-0.36, 1.34, 0, armL, ax, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); part(0.36, 1.34, 0, armR, 0, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); // hands
     part(-0.36, 1.34, 0, armL, ax, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); part(0.36, 1.34, 0, armR, 0, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); // shoulder pads
     const gz = -0.5 - gun.hand * gs;
-    if (!em && !bare) for (const b of gun.boxes) pieces(fin, b, (a) => { const q = finish3(fin, a[6], a); part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); });
-    if (!em && !bare && cb3) for (const a of cb3) part(0.2, 1.3, 0, c.pitch, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, a[6][0], a[6][1], a[6][2], a[7] || 0);
+    if (!em && !bare) for (const b of gun.boxes) pieces(fin, b, (a) => { const q = finish3(fin, a[6], a); part(0.2, 1.3, 0, gp, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); });
+    if (!em && !bare && cb3) for (const a of cb3) part(0.2, 1.3, 0, gp, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, a[6][0], a[6][1], a[6][2], a[7] || 0);
     if (c.fireT > 0 && !bare) {
-      M.trs(m1, 0.2, 1.3, 0, c.pitch, 0, 1, 1, 1); M.trs(m2, 0, 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.28, 0.28, 0.28);
-      M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9);
+      M.trs(m1, 0.2, 1.3, 0, gp, 0, 1, 1, 1); M.trs(m2, 0, 0.02, gz + (gun.muzzle - 0.1) * gs, 0, 0, 0.28, 0.28, 0.28);
+      M.mul(m3, base, m1); M.mul(m4, m3, m2); R.glow(m4, 1, 0.85, 0.4, 0.9); flashStar(0.02, gz + (gun.muzzle - 0.1) * gs);
     }
+  }
+
+  // The flash at the muzzle: a tongue of fire forwards and a cross of light, a little different every frame. (m3 = the gun's own space)
+  function flashStar(y, z) {
+    const r = 0.8 + Math.random() * 0.4;
+    M.trs(m2, 0, y, z - 0.2, 0, 0, 0.09, 0.09, 0.62 * r); M.mul(m4, m3, m2); R.glow(m4, 1, 0.92, 0.6, 0.8);
+    M.trs(m2, 0, y, z, 0, 0, 0.56 * r, 0.06, 0.06); M.mul(m4, m3, m2); R.glow(m4, 1, 0.8, 0.35, 0.55);
+    M.trs(m2, 0, y, z, 0, 0, 0.06, 0.5 * r, 0.06); M.mul(m4, m3, m2); R.glow(m4, 1, 0.8, 0.35, 0.55);
   }
 
   function drawPads() {
@@ -1667,6 +1698,7 @@
       const F = G.feel, h = 1 - k * 0.75;
       x += (F.sx * 0.55 + F.tilt * 0.01) * h; y += (-F.sy * 0.5 + F.air * 0.022 - F.dip * 0.05 + Math.sin(G.time * 1.7) * 0.0025) * h;
       ry += (F.sx * 1.3 - F.tilt * 0.035) * h; rx += (-F.sy * 1.1 - F.air * 0.06 + F.dip * 0.12) * h;
+      if (!w.def.melee) { x -= F.run * 0.03; y -= F.run * 0.04 + Math.abs(Math.sin(p.walkPhase)) * 0.008 * F.run; ry += F.run * 0.42; rx -= F.run * 0.1; }
     }
     const armed = !w.def.throw || remote || (w.ammo > 0 && w.reloadT <= 0);
     // ---- reloading: the moving part gets an offset, a second hand does the work ----
@@ -1701,7 +1733,7 @@
         z += smooth(0.72, 0.76, t) * (1 - smooth(0.76, 0.84, t)) * 0.04;
       }
     } else if (w.reloadT > 0) { const dip = Math.sin((1 - w.reloadT / w.reloadMax) * Math.PI); y -= dip * 0.2; rx -= dip * 0.7; }
-    if (p.swapT > 0) y -= (p.swapT / 0.3) * 0.25;
+    if (p.swapT > 0) { const sk = smooth(0, 0.3, p.swapT); y -= sk * 0.25; rx -= sk * 0.45; }   // the new weapon swings up into place
     const sc = 0.72 * (ps[4] || 1);
     M.trs(base, x, y, z - 0.1, rx, ry, sc, sc, sc);
     const tc = TR.TEAM_COL[0];
@@ -1736,7 +1768,10 @@
       }
     }
     if (w.def.fx && p.kick > 0.08) for (let i = 1; i <= 4; i++) vbox([-0.07 * i * p.kick, 0.02 * i, -0.2 - 0.03 * i, 0.012, 0.05, 0.3], 0.78, 0.45, 1, 1); // purple trail behind the blade
-    if (p.fireT > 0) { const s = 0.09 + Math.random() * 0.06; vbox([0, 0.02, gun.muzzle - 0.04, s, s, s], 1, 0.9, 0.5, 1); }
+    if (p.fireT > 0) {
+      const s = 0.09 + Math.random() * 0.06; vbox([0, 0.02, gun.muzzle - 0.04, s, s, s], 1, 0.9, 0.5, 1);
+      vbox([0, 0.02, gun.muzzle - 0.15, 0.04, 0.04, 0.26], 1, 0.95, 0.7, 1); vbox([0, 0.02, gun.muzzle - 0.05, s * 2.4, 0.026, 0.026], 1, 0.8, 0.35, 1); vbox([0, 0.02, gun.muzzle - 0.05, 0.026, s * 2.4, 0.026], 1, 0.8, 0.35, 1);
+    }
   }
 
   // ---------- weather: small things drifting through the air, different on every map ----------
@@ -1745,13 +1780,14 @@
     dust: { n: 60, cols: [[1, 0.95, 0.8]], size: 0.04, fall: 0.07, drift: 0.4, glow: 0.45 },
     sparks: { n: 90, cols: [[0.3, 1, 0.95], [1, 0.35, 0.9], [0.7, 0.45, 1]], size: 0.06, fall: -0.35, drift: 0.35, glow: 0.9 },
     sparkle: { n: 50, cols: [[0.75, 0.88, 1], [1, 1, 1]], size: 0.05, fall: -0.12, drift: 0.3, glow: 0.6 },
+    motes: { n: 46, cols: [[1, 0.97, 0.85]], size: 0.028, fall: 0.05, drift: 0.55, glow: 0.3 },   // dust in the air where there is no other weather
     rain: { n: 230, cols: [[0.6, 0.72, 0.95], [0.72, 0.8, 1]], size: 0.02, fall: 17, drift: 0.04, glow: 0, tall: 17 }
   };
   // the sky of the match that is on (time of day and weather can be picked for matches against bots)
   const envNow = () => (G.env && G.envDef === World.def ? G.env : World.def.env);
   const flakes = [];
   function drawWeather() {
-    const w = WEATHER[envNow().weather];
+    const w = WEATHER[envNow().weather] || (R.lights > 0 && !World.big ? WEATHER.motes : null);
     if (!w) return;
     const cam = G.cam, t = G.time, B = 15, H = 11, wrap = (v, m) => ((v % m) + m) % m;
     while (flakes.length < w.n) flakes.push([Math.random() * 2 * B, Math.random() * H, Math.random() * 2 * B, Math.random() * 6.283]);
@@ -1779,7 +1815,7 @@
     }
     TR.Veh.draw(); if (G.inMatch) { TR.More.draw(); TR.Team.draw(); }
     TR.Plus.draw(); TR.Fun.draw();
-    TR.Phys.draw(); FX.draw();
+    TR.Phys.draw(); FX.draw(); TR.Pol.shadows();
     if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium && !G.replay && !G.player.prop && !G.player.ride) drawViewmodel(); }
     R.render(G.cam, TR.Plus.env(envNow(), G.paused ? 0 : G.dt || 0));
   }
@@ -1808,7 +1844,7 @@
     const p = G.player, w = p.wep;
     TR.Veh.hud(); powHud(p); TR.More.hud(); TR.Fun.hud(); TR.All.hud();
     const hub = G.phase === 'hub' || G.phase === 'range';
-    if (hub) { hudBody(dt, p, w); if (G.phase === 'range') rangeHud(); return; }
+    if (hub) { hudBody(dt, p, w); if (G.phase === 'range') rangeHud(); TR.Pol.hud(); return; }
     $('top').classList.toggle('alt', G.rule !== 'ko');
     if (G.rule !== 'ko') { modeHud(); hudBody(dt, p, w); minimap(); return; }
     setText($('topL'), 'BLUE'); setText($('topR'), 'RED');
@@ -2673,7 +2709,7 @@
     const cap = Array.isArray(r.cap) ? r.cap : [3, 3], players = Array.isArray(r.players) ? r.players : [], V = Net.voice;
     for (let t = 0; t < 2; t++) {
       const mine = players.filter((p) => p.team === t);
-      let h = mine.map((p) => '<div class="pl' + (p.pid === Net.pid ? ' you' : '') + '">' + esc(p.name) + (p.pid === Net.pid ? ' (you)' : '') + (p.lv ? TR.Prog.badge(p.lv) : '') + (V.talking[p.pid] ? ' \u{1F50A}' : '') + (p.pid === 1 ? '<i>HOST</i>' : '') + '</div>').join('');
+      let h = mine.map((p) => '<div class="pl' + (p.pid === Net.pid ? ' you' : '') + '">' + esc(p.name) + (p.pid === Net.pid ? ' (you)' : '') + (p.lv ? TR.Prog.badge(p.lv) : '') + (V.talking[p.pid] ? ' \u{1F50A}' : '') + (p.pid === 1 ? '<i>HOST</i>' : '') + TR.Pol.Mod.btns(p) + '</div>').join('');
       for (let i = mine.length; i < Math.min(8, cap[t] | 0); i++) h += r.bots ? '<div class="pl open">Bot<i>BOT</i></div>' : '<div class="pl open">Open place</div>';
       const el = $(t ? 'roomR' : 'roomB');
       if (el._h !== h) { el._h = h; el.innerHTML = h; }
@@ -2718,6 +2754,7 @@
     show('roomStart', host); $('roomStart').disabled = !!r.playing;
     show('roomHostOnly', !host);
     show('roomCopy', true); show('roomAdmin', isOwner() && host);
+    show('roomBalance', host && !big && players.filter((p) => !p.spec).length > 2); $('roomBalance').disabled = !!r.playing;
   }
   // START MATCH (only the player who made the room): work out who plays where, then tell everyone.
   function roomStart() {
@@ -2756,7 +2793,7 @@
       e = e || {};
       const mine = e.pid === Net.pid, team = ffa ? (mine ? 0 : 1) : e.team === 1 ? 1 : 0;   // (Free-for-all: on your screen you are blue and everyone else is red)
       const c = new TR.Char(i, e.pid ? Net.name(e.name, i + 1) : Net.clean(e.name, 12) || 'Bot', team, mine, cleanLoadout(e.lo));
-      c.human = !!e.pid; c.lv = e.pid ? TR.clamp(e.lv | 0, 0, 100) : 0;
+      c.human = !!e.pid; c.pid = e.pid | 0; c.lv = e.pid ? TR.clamp(e.lv | 0, 0, 100) : 0;
       if (e.hp > 0) c.hpFixed = Math.min(SOLO_HP, +e.hp);
       c.dmgMul = TR.clamp(+e.dm || 1, 0.1, 3);
       if (mine) { G.player = c; Bots.init(c, TR.DIFFS.l3, 'attack', 0); }   // (the bot brain on your own player is only used by the ?auto test mode)
@@ -2791,10 +2828,10 @@
     room() { renderRoom(); if (!Net.live && !$('online').classList.contains('hidden')) { openRoom(); $('roomLog').textContent = ''; roomLine('', Net.isHost ? 'Room ' + Net.code + ' is open.' : 'You joined room ' + Net.code + '.'); } },
     closed(text) { enterHub(true); modal('ROOM CLOSED', text); },
     note(text) { roomLine('', text); if (Net.live) feed(esc(text)); },
-    roomSay(name, text) { roomLine(name, text); if ($('room').classList.contains('hidden') === false) A.play('chat', 0.5); },
+    roomSay(name, text) { if (TR.Pol.Mod.mutedName(name)) return; roomLine(name, text); if ($('room').classList.contains('hidden') === false) A.play('chat', 0.5); },
     start: netMatch,
     loadout: cleanLoadout,
-    say(c, text) { say(c, text); },
+    say(c, text) { if (c && c.pid && TR.Pol.Mod.isMuted(c.pid)) return; say(c, text); },
     round(n, wins) {
       if (!G.inMatch) return;
       G.round = TR.clamp(n | 0, 1, 99); if (Array.isArray(wins)) G.wins = [TR.clamp(wins[0] | 0, 0, WIN_ROUNDS), TR.clamp(wins[1] | 0, 0, WIN_ROUNDS)];
@@ -2939,11 +2976,12 @@
     if (!I.touch) $('help').textContent = keyHelp();
     document.querySelectorAll('[data-key]').forEach((el) => { el.textContent = K(el.dataset.key); });
   }
-  const GFX_TIP = { auto: 'Auto: the game picks what runs smoothly on this device.', low: 'Low: fastest. No shadows and simpler textures.', medium: 'Medium: shadows on, simpler textures.', high: 'High: sharpest picture and soft shadows. Needs a fast computer.' };
+  const GFX_TIP = { auto: 'Auto: the game picks what runs smoothly on this device.', low: 'Low: fastest. Simple round shadows, no light from explosions, no dust in the air.', medium: 'Medium: real shadows and light from explosions, simpler textures.', high: 'High: sharpest picture, soft shadows and the most lights. Needs a fast computer.' };
   function applyGfx() {
     const q = S().gfx || 'auto';
     R.low = q === 'low' || q === 'medium' || (q === 'auto' && I.touch);
     R.shadows = q !== 'low'; R.soft = q === 'high';
+    R.lights = q === 'low' ? 0 : R.low ? 2 : 4;   // how many flashes may light the world at once
     perf.t = perf.n = 0; perf.skip = 1;
   }
   let setBack = '', bindWait = null;   // where DONE goes back to; the action that is waiting for its new key
@@ -2958,7 +2996,7 @@
     $('setSens').value = S().sens; $('setSensN').textContent = (+S().sens).toFixed(2) + 'x';
     $('setSensLbl').textContent = I.touch ? 'Look speed' : 'Mouse speed';
     show('setKeysBox', !I.touch);
-    TR.Plus.renderCross(); lookBtns();
+    TR.Plus.renderCross(); lookBtns(); TR.Pol.settings();
     show('setTut', G.inMatch && (G.phase === 'hub' || G.phase === 'range') && !Net.live);
     const box = $('setKeys'); box.innerHTML = '';
     for (const b of BINDS) {
@@ -3087,6 +3125,7 @@
     };
     document.addEventListener('touchstart', (e) => {
       I.lastTouch = performance.now(); setTouch(true);
+      if (G.tedit) return;   // (the buttons are being moved about)
       for (const t of e.changedTouches) {
         const el = t.target.closest ? t.target.closest('.tb') : null;
         if (el) { e.preventDefault(); held[t.identifier] = el; press(el, true); if (el.classList.contains('lk')) looks[t.identifier] = [t.clientX, t.clientY]; continue; }
@@ -3100,6 +3139,7 @@
     }, { passive: false });
     document.addEventListener('touchmove', (e) => {
       I.lastTouch = performance.now();
+      if (G.tedit) return;
       for (const t of e.changedTouches) {
         const id = t.identifier;
         if (id === sId) {
@@ -3157,7 +3197,7 @@
       if (perf.t >= 2.5) {
         const avg = perf.t / perf.n; perf.t = perf.n = 0;
         if (perf.skip > 0) perf.skip--;
-        else if (avg > 0.0235) { if (!R.low) R.low = true; else if (R.shadows) R.shadows = false; perf.skip = 1; }
+        else if (avg > 0.0235) { if (!R.low) { R.low = true; R.lights = 2; } else if (R.shadows) { R.shadows = false; R.lights = 0; } perf.skip = 1; }
       }
     }
     TR.Fun.pad(dt);   // a controller, if one is plugged in
@@ -3168,7 +3208,7 @@
     if (G.inMatch) { if (!G.paused || Net.live) { const as = adminSpeed(); for (let i = 0; i < TR.debug.speed * (as > 1 ? as : 1) && G.inMatch; i++) update(as < 1 ? dt * as : dt); if (G.inMatch) { hud(dt); adminHud(dt); } } }
     else menuCam(dt);
     if (Net.on) Net.tick();
-    A.music(G.inMatch && (G.phase === 'countdown' || G.phase === 'live' || G.phase === 'roundEnd') ? 'match' : 'lobby');
+    A.music(TR.Pol.tune());   // a tune for the kind of map, and the racing one for the last seconds
     draw();
     I.endFrame();
   }
@@ -3290,6 +3330,19 @@
     kcBtn(); $('setKc').onclick = () => { S().killcam = S().killcam === false; TR.save.store(); A.init(); A.play('ui'); kcBtn(); };
     $('setMusic').oninput = (e) => { S().music = parseFloat(e.target.value); A.init(); A.setMusic(S().music); TR.save.store(); $('setMusicN').textContent = Math.round(S().music * 100) + '%'; };
     A.setMusic(S().music >= 0 ? S().music : 0.5);
+    TR.Pol.init({
+      // a screen opened from the lobby or the pause menu: the game waits behind it (quiet = no pause menu is shown)
+      pause(on, quiet) {
+        if (!G.inMatch) return;
+        if (on) { I.keys = {}; I.L = I.R = false; G.paused = true; show('pause', false); show('loadout', false); unlock(); }
+        else { setPaused(false); if (G.phase !== 'hub' && !quiet) lock(); }
+      },
+      note(text) { if (!$('room').classList.contains('hidden')) roomLine('', text); else notice('ONLINE', text); },
+      roster() { roomRoster(); },
+      settings() { renderSettings(); show('settings', true); },
+      modal
+    });
+    $('roomBalance').onclick = () => { A.init(); if (Net.balance()) { A.play('buy'); roomLine('', 'Teams balanced: strong and new players are mixed.'); for (const q of Net.peers || []) if (q.pid) q.link.send([['note', 'The teams were balanced.']]); } };
     hubBtn('tutNo', () => { S().tut = 1; TR.save.store(); show('tutCard', false); });
     A.vol = S().vol >= 0 ? S().vol : 1; Net.voice.setVol(S().voiceVol >= 0 ? S().voiceVol : 1);
     applyKeys(); applyGfx(); TR.Plus.applyCross(); TR.Fun.applyLook(); fit();
@@ -3308,6 +3361,7 @@
     };
     initChat(); initOnline();
     enterHub(true); // you spawn in the lobby straight away
+    TR.Pol.ready();
     // an invite link (?room=CODE) opens the online screen with the code already typed in
     const invite = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
     if (/^[A-Z]{5}$/.test(invite)) { toOnline(true, true); if (!$('online').classList.contains('hidden')) { $('onCode').value = invite; onStatus($('onName').value ? 'Press JOIN to enter your friend\'s room.' : 'Type a name, then press JOIN to enter your friend\'s room.'); } }

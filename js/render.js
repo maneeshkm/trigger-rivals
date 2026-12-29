@@ -3,15 +3,16 @@
   'use strict';
   const TR = window.TR, M = TR.M;
   const STRIDE = 21; // 16 matrix + 4 colour (rgb + glow) + 1 alpha
-  const MAX_OP = 6000, MAX_BL = 3000, MAX_VM = 200;
-  const R = TR.R = { ok: false, width: 1, height: 1, WEAPON_ROWS: 210, shadows: true, low: false, soft: false, shadowR: 48, shadowSize: 2048, shadowC: null, near: 0.08, far: 320 };   // low: lighter drawing for phones; shadowR: how wide the shadows reach // WEAPON_ROWS: how many chunky pixels tall the weapon layer is
+  const MAX_OP = 6000, MAX_BL = 3000, MAX_VM = 200, MAX_SH = 160, MAX_LT = 4;
+  const R = TR.R = { ok: false, width: 1, height: 1, WEAPON_ROWS: 210, shadows: true, low: false, soft: false, shadowR: 48, shadowSize: 2048, shadowC: null, near: 0.08, far: 320, lights: 4 };   // lights: how many flashes (explosions, gun fire) may light the world at once   // low: lighter drawing for phones; shadowR: how wide the shadows reach // WEAPON_ROWS: how many chunky pixels tall the weapon layer is
 
   let gl, canvas, prog, U, skyProg, SU, cubeVBO, skyVAO;
   const stat = { vao: null, buf: null, n: 0 };
   // each kind of moving thing has its own buffer, sent to the graphics card once a frame (sending one buffer twice in a frame is slow)
-  const dynOp = { vao: null, buf: null }, dynBl = { vao: null, buf: null }, dynVm = { vao: null, buf: null };
-  const op = new Float32Array(STRIDE * MAX_OP), bl = new Float32Array(STRIDE * MAX_BL), vm = new Float32Array(STRIDE * MAX_VM);
-  let opN = 0, blN = 0, vmN = 0;
+  const dynOp = { vao: null, buf: null }, dynBl = { vao: null, buf: null }, dynVm = { vao: null, buf: null }, dynSh = { vao: null, buf: null };
+  const op = new Float32Array(STRIDE * MAX_OP), bl = new Float32Array(STRIDE * MAX_BL), vm = new Float32Array(STRIDE * MAX_VM), sh = new Float32Array(STRIDE * MAX_SH);
+  let opN = 0, blN = 0, vmN = 0, shN = 0;
+  const lts = [], ltPos = new Float32Array(4 * MAX_LT), ltCol = new Float32Array(3 * MAX_LT);
   const proj = M.create(), view = M.create(), vp = M.create(), vmProj = M.create();
 
   const VS = `#version 300 es
@@ -36,6 +37,7 @@ precision highp float;
 in vec3 vN; in vec3 vW; in vec4 vColor; in float vAlpha; in vec3 vLocal; in vec3 vLN; in vec3 vScale;
 uniform vec3 uSun, uSunCol, uAmb, uFog, uCam;
 uniform float uFogD, uGrid, uNoFog, uShadowOn, uTexel, uQ;
+uniform vec4 uLP[4]; uniform vec3 uLC[4]; uniform int uLN;
 uniform mat4 uLVP;
 uniform highp sampler2DShadow uShadow;
 uniform lowp sampler3D uNoise;
@@ -83,6 +85,13 @@ void main(){
   lit *= mix(0.8, 1.0, edge);
   // a soft shine where the sun bounces towards your eye
   if (uNoFog < 0.5 && d > 0.0) { vec3 h = normalize(normalize(uCam - vW) + uSun); lit += uSunCol * pow(max(dot(n, h), 0.0), 40.0) * 0.16 * sh; }
+  // a flash close by (an explosion, gun fire) lights up what is around it for a moment
+  for (int i = 0; i < 4; i++) {
+    if (i >= uLN) break;
+    vec3 dl = uLP[i].xyz - vW;
+    float q = 1.0 - dot(dl, dl) / (uLP[i].w * uLP[i].w);
+    if (q > 0.0) lit += base * uLC[i] * q * q * (0.45 + 0.55 * max(dot(n, normalize(dl)), 0.0));
+  }
   lit = mix(lit, base * 1.25, vColor.a);
   float dist = length(vW - uCam);
   float f = (1.0 - exp(-dist * dist * uFogD * uFogD)) * (1.0 - uNoFog);
@@ -285,7 +294,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) return false;
     prog = link(VS, FS);
-    U = uniforms(prog, ['uVP', 'uSun', 'uSunCol', 'uAmb', 'uFog', 'uCam', 'uFogD', 'uGrid', 'uNoFog', 'uShadowOn', 'uTexel', 'uQ', 'uLVP', 'uShadow', 'uNoise']);
+    U = uniforms(prog, ['uVP', 'uSun', 'uSunCol', 'uAmb', 'uFog', 'uCam', 'uFogD', 'uGrid', 'uNoFog', 'uShadowOn', 'uTexel', 'uQ', 'uLVP', 'uShadow', 'uNoise', 'uLP', 'uLC', 'uLN']);
     makeNoise();
     shProg = link(SHADOW_VS, SHADOW_FS);
     ShU = uniforms(shProg, ['uVP']);
@@ -298,7 +307,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.bufferData(gl.ARRAY_BUFFER, cubeData(), gl.STATIC_DRAW);
     stat.buf = gl.createBuffer();
     stat.vao = makeInstancedVAO(stat.buf);
-    for (const [d, max] of [[dynOp, MAX_OP], [dynBl, MAX_BL], [dynVm, MAX_VM]]) {
+    for (const [d, max] of [[dynOp, MAX_OP], [dynBl, MAX_BL], [dynVm, MAX_VM], [dynSh, MAX_SH]]) {
       d.buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, d.buf);
       gl.bufferData(gl.ARRAY_BUFFER, STRIDE * 4 * max, gl.DYNAMIC_DRAW);
@@ -328,7 +337,11 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     stat.n = boxes.length; statVer++;
   };
 
-  R.begin = function () { opN = blN = vmN = 0; };
+  R.begin = function () { opN = blN = vmN = shN = 0; lts.length = 0; };
+  // A dark see-through box: the soft shadow under a player or a vehicle.
+  R.shade = function (m, a) { if (shN < MAX_SH) put(sh, shN++, m, 0, 0, 0, 1, a); };
+  // A flash of light at a point: rad = how far it reaches.
+  R.light = function (x, y, z, rad, r, g, b) { if (lts.length < 24) lts.push([x, y, z, rad, r, g, b]); };
   R.box = function (m, r, g, b, e) { if (opN < MAX_OP) put(op, opN++, m, r, g, b, e || 0, 1); };
   R.glow = function (m, r, g, b, a) { if (blN < MAX_BL) put(bl, blN++, m, r, g, b, 1, a); };
   R.vm = function (m, r, g, b, e) { if (vmN < MAX_VM) put(vm, vmN++, m, r, g, b, e || 0, 1); };
@@ -356,7 +369,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     resize();
     const aspect = canvas.width / canvas.height;
     if (!shTex) shadowTarget(R.low ? 1024 : R.shadowSize);
-    upload(dynOp, op, opN); upload(dynBl, bl, blN); upload(dynVm, vm, vmN);
+    upload(dynOp, op, opN); upload(dynBl, bl, blN); upload(dynVm, vm, vmN); upload(dynSh, sh, shN);
     const lit = shadowPass(env);
     gl.viewport(0, 0, canvas.width, canvas.height);
     M.perspective(proj, cam.fov, aspect, R.near, R.far);
@@ -394,6 +407,16 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.uniformMatrix4fv(U.uLVP, false, lightVP);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.uniform1i(U.uShadow, 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, noiseTex); gl.uniform1i(U.uNoise, 2); gl.activeTexture(gl.TEXTURE0);
+    // the flashes of light: the strongest few near the camera are used
+    let ln = 0;
+    if (R.lights > 0 && lts.length) {
+      const score = (l) => (l[4] + l[5] + l[6]) * l[3] / (4 + Math.hypot(l[0] - cam.x, l[1] - cam.y, l[2] - cam.z));
+      if (lts.length > R.lights) lts.sort((a, b) => score(b) - score(a));
+      ln = Math.min(R.lights, MAX_LT, lts.length);
+      for (let i = 0; i < ln; i++) { const l = lts[i]; ltPos[i * 4] = l[0]; ltPos[i * 4 + 1] = l[1]; ltPos[i * 4 + 2] = l[2]; ltPos[i * 4 + 3] = l[3]; ltCol[i * 3] = l[4]; ltCol[i * 3 + 1] = l[5]; ltCol[i * 3 + 2] = l[6]; }
+      gl.uniform4fv(U.uLP, ltPos); gl.uniform3fv(U.uLC, ltCol);
+    }
+    gl.uniform1i(U.uLN, ln);
 
     gl.uniform1f(U.uGrid, 1);
     gl.bindVertexArray(stat.vao);
@@ -402,9 +425,12 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.uniform1f(U.uGrid, 0);
     drawDyn(dynOp, opN);
 
+    // soft shadows under players and vehicles: dark, see-through, drawn over the ground
+    gl.enable(gl.BLEND); gl.depthMask(false);
+    gl.uniform1f(U.uNoFog, 1); gl.uniform1f(U.uShadowOn, 0); gl.uniform1i(U.uLN, 0);
+    if (shN) { gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); drawDyn(dynSh, shN); }
     // glowing things: additive, no depth writes
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
-    gl.uniform1f(U.uNoFog, 1); gl.uniform1f(U.uShadowOn, 0);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
     drawDyn(dynBl, blN);
     gl.disable(gl.BLEND); gl.depthMask(true);
 

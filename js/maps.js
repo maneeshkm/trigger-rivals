@@ -1343,6 +1343,7 @@
       const b = builder(def), P = def.pal, hx = def.hx, hz = def.hz;
       if (def.sea) def.land = [];
       def.build(b);
+      if (TR.Decor) TR.Decor(b, def);   // lamps, signs and plants along the walls (js/polish.js)
       this.water = def.sea ? def.land : null;   // a map of islands: everything that is not on this list of rectangles is sea
       b.box(0, -hz - 0.5, 2 * hx + 2, 1, 6, P.wall, { flat: true });
       b.box(0, hz + 0.5, 2 * hx + 2, 1, 6, P.wall, { flat: true });

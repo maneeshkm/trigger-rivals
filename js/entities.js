@@ -14,44 +14,44 @@
 
   TR.WEAPONS = {
     rifle: { name: 'Vector AR', slot: 'primary', dmg: 20, rate: 9, mag: 30, reload: 3, spread: 0.014, adsMul: 0.35, auto: true, range: 110, pellets: 1, zoom: 1.3, head: 1.5, kick: 0.012, snd: 'rifle', far: [28, 70], best: 20, kind: 'Assault', tip: 'Steady all-rounder' },
-    shotgun: { name: 'Boomstick', slot: 'primary', dmg: 11, rate: 1.25, mag: 6, reload: 3, spread: 0.075, adsMul: 0.8, auto: false, range: 45, pellets: 9, zoom: 1.15, head: 1.2, kick: 0.05, snd: 'shotgun', far: [8, 26], best: 6, kind: 'Shotgun', tip: 'Huge damage at close range' },
+    shotgun: { name: 'Boomstick', slot: 'primary', dmg: 11, rate: 1.45, mag: 6, reload: 3, spread: 0.075, adsMul: 0.8, auto: false, range: 45, pellets: 9, zoom: 1.15, head: 1.2, kick: 0.05, snd: 'shotgun', far: [8, 26], best: 6, kind: 'Shotgun', tip: 'Huge damage at close range' },
     sniper: { name: 'Longshot', slot: 'primary', dmg: 90, rate: 0.85, mag: 5, reload: 3, spread: 0.035, adsMul: 0.01, auto: false, range: 160, pellets: 1, zoom: 3.4, head: 2, kick: 0.06, snd: 'sniper', far: [200, 300], best: 32, move: 0.95, scope: true, kind: 'Sniper', tip: 'Press E to scope in' },
-    pistol: { name: 'Sidekick', slot: 'secondary', dmg: 24, rate: 5.5, mag: 12, reload: 3, spread: 0.016, adsMul: 0.5, auto: false, range: 80, pellets: 1, zoom: 1.2, head: 1.5, kick: 0.016, snd: 'pistol', far: [18, 50], best: 12, kind: 'Pistol', tip: 'Quick backup gun' },
+    pistol: { name: 'Sidekick', slot: 'secondary', dmg: 26, rate: 5.5, mag: 12, reload: 3, spread: 0.016, adsMul: 0.5, auto: false, range: 80, pellets: 1, zoom: 1.2, head: 1.5, kick: 0.016, snd: 'pistol', far: [18, 50], best: 12, kind: 'Pistol', tip: 'Quick backup gun' },
     smg: { name: 'Buzz SMG', slot: 'primary', dmg: 13, rate: 14, mag: 36, reload: 3, spread: 0.032, adsMul: 0.5, auto: true, range: 80, pellets: 1, zoom: 1.2, head: 1.4, kick: 0.008, snd: 'smg', far: [12, 40], best: 11, move: 1.06, kind: 'SMG', tip: 'Fast fire, best up close' },
     burst: { name: 'Triple Tap', slot: 'primary', burst: 3, dmg: 24, rate: 15, mag: 30, reload: 3, spread: 0.012, adsMul: 0.3, auto: false, range: 120, pellets: 1, zoom: 1.4, head: 1.6, kick: 0.01, snd: 'rifle', far: [34, 80], best: 24, kind: 'Burst rifle', tip: 'Three quick shots per click' },
     lmg: { name: 'Heavy Hail', slot: 'primary', dmg: 17, rate: 11, mag: 80, reload: 3, spread: 0.03, adsMul: 0.45, auto: true, range: 110, pellets: 1, zoom: 1.25, head: 1.4, kick: 0.01, snd: 'rifle', far: [26, 70], best: 18, move: 0.88, kind: 'Machine gun', tip: 'Huge magazine, slow to carry and reload' },
-    rpg: { name: 'Sky Hammer', slot: 'primary', proj: 'rocket', speed: 36, blast: 6.5, dmg: 135, rate: 1, mag: 1, reload: 3, spread: 0, adsMul: 1, auto: false, range: 120, pellets: 1, zoom: 1.2, head: 1, kick: 0.07, snd: 'rocket', far: [200, 300], best: 22, move: 0.92, kind: 'Rocket launcher', tip: 'One big rocket. Explodes where it lands' },
+    rpg: { name: 'Sky Hammer', slot: 'primary', proj: 'rocket', speed: 36, blast: 6.5, dmg: 160, rate: 1, mag: 1, reload: 3, spread: 0, adsMul: 1, auto: false, range: 120, pellets: 1, zoom: 1.2, head: 1, kick: 0.07, snd: 'rocket', far: [200, 300], best: 22, move: 0.92, kind: 'Rocket launcher', tip: 'One big rocket. Explodes where it lands' },
     launcher: { name: 'Thumper', slot: 'primary', proj: 'lob', speed: 27, blast: 5, dmg: 95, rate: 1.5, mag: 4, reload: 3, spread: 0, adsMul: 1, auto: false, range: 80, pellets: 1, zoom: 1.15, head: 1, kick: 0.05, snd: 'thump', far: [200, 300], best: 16, kind: 'Grenade launcher', tip: 'Lobs four grenades that burst on impact' },
-    revolver: { name: 'Big Iron', slot: 'secondary', dmg: 52, rate: 1.9, mag: 6, reload: 3, spread: 0.01, adsMul: 0.4, auto: false, range: 100, pellets: 1, zoom: 1.3, head: 1.6, kick: 0.045, snd: 'revolver', far: [25, 60], best: 16, kind: 'Revolver', tip: 'Slow but hits hard' },
+    revolver: { name: 'Big Iron', slot: 'secondary', dmg: 55, rate: 2.1, mag: 6, reload: 3, spread: 0.01, adsMul: 0.4, auto: false, range: 100, pellets: 1, zoom: 1.3, head: 1.6, kick: 0.045, snd: 'revolver', far: [25, 60], best: 16, kind: 'Revolver', tip: 'Slow but hits hard' },
     uzi: { name: 'Pocket Storm', slot: 'secondary', dmg: 10, rate: 16, mag: 28, reload: 3, spread: 0.042, adsMul: 0.6, auto: true, range: 60, pellets: 1, zoom: 1.15, head: 1.3, kick: 0.007, snd: 'smg', far: [9, 30], best: 8, kind: 'Machine pistol', tip: 'Sprays bullets, wild past close range' },
     bat: { name: 'Slugger', slot: 'melee', melee: true, dmg: 50, rate: 1.7, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 3.0, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'punch', far: [9, 9], best: 1.5, kind: 'Bat', tip: 'Slow swing, long reach' },
-    katana: { name: 'Long Edge', slot: 'melee', melee: true, reflect: true, dmg: 85, rate: 2.2, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 3.2, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, kind: 'Katana', tip: 'Big damage. E reflects gun shots for 5 seconds' },
-    fists: { name: 'Bare hands', slot: 'melee', melee: true, doubleJump: true, dmg: 34, rate: 2.6, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 2.5, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'punch', far: [9, 9], best: 1.5, kind: 'Fists', tip: 'Punch up close. Lets you double jump' },
+    katana: { name: 'Long Edge', slot: 'melee', melee: true, reflect: true, dmg: 72, rate: 2.4, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 3.2, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, kind: 'Katana', tip: 'Big damage. E reflects gun shots for 5 seconds' },
+    fists: { name: 'Bare hands', slot: 'melee', melee: true, doubleJump: true, dmg: 38, rate: 2.6, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 2.5, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'punch', far: [9, 9], best: 1.5, kind: 'Fists', tip: 'Punch up close. Lets you double jump' },
     balisong: { name: 'Butterfly knife', slot: 'melee', melee: true, fx: true, backstab: true, dmg: 40, rate: 3.4, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 2.7, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, move: 1.12, kind: 'Balisong', tip: 'Click: 40. E: backstab knockout, 1 second reload' },
     heavyrifle: { name: 'Bruiser AR', slot: 'primary', dmg: 27, rate: 6.5, mag: 25, reload: 3, spread: 0.02, adsMul: 0.4, auto: true, range: 110, pellets: 1, zoom: 1.3, head: 1.5, kick: 0.02, snd: 'rifle', far: [30, 75], best: 20, kind: 'Heavy rifle', tip: 'Slower fire, harder hits' },
     carbine: { name: 'Double Tap', slot: 'primary', burst: 2, dmg: 30, rate: 13, mag: 24, reload: 3, spread: 0.013, adsMul: 0.35, auto: false, range: 110, pellets: 1, zoom: 1.3, head: 1.5, kick: 0.012, snd: 'pistol', far: [26, 65], best: 18, move: 1.04, kind: 'Carbine', tip: 'Two quick shots per click' },
     minigun: { name: 'Buzzsaw', slot: 'primary', dmg: 9, rate: 22, mag: 150, reload: 3, spread: 0.04, adsMul: 0.7, auto: true, range: 90, pellets: 1, zoom: 1.1, head: 1.2, kick: 0.004, snd: 'smg', far: [20, 55], best: 14, move: 0.8, kind: 'Minigun', tip: 'A storm of bullets. Very heavy to carry' },
-    dbarrel: { name: 'Twin Thunder', slot: 'primary', dmg: 13, rate: 3, mag: 2, reload: 3, spread: 0.1, adsMul: 0.85, auto: false, range: 35, pellets: 12, zoom: 1.1, head: 1.2, kick: 0.08, snd: 'shotgun', far: [6, 20], best: 5, kind: 'Double barrel', tip: 'Two giant blasts, then reload' },
+    dbarrel: { name: 'Twin Thunder', slot: 'primary', dmg: 12, rate: 3, mag: 2, reload: 3, spread: 0.1, adsMul: 0.85, auto: false, range: 35, pellets: 12, zoom: 1.1, head: 1.2, kick: 0.08, snd: 'shotgun', far: [6, 20], best: 5, kind: 'Double barrel', tip: 'Two giant blasts, then reload' },
     autoshot: { name: 'Street Sweeper', slot: 'primary', dmg: 8, rate: 4, mag: 8, reload: 3, spread: 0.085, adsMul: 0.8, auto: true, range: 40, pellets: 7, zoom: 1.15, head: 1.2, kick: 0.035, snd: 'shotgun', far: [7, 22], best: 6, kind: 'Auto shotgun', tip: 'Hold the trigger for blast after blast' },
     dmr: { name: 'Marksman', slot: 'primary', dmg: 48, rate: 3.2, mag: 10, reload: 3, spread: 0.02, adsMul: 0.1, auto: false, range: 150, pellets: 1, zoom: 2.2, head: 1.8, kick: 0.03, snd: 'revolver', far: [60, 120], best: 28, kind: 'Marksman rifle', tip: 'Fast, accurate single shots' },
     heavysniper: { name: 'Wall Breaker', slot: 'primary', dmg: 150, rate: 0.55, mag: 3, reload: 3, spread: 0.04, adsMul: 0.005, auto: false, range: 180, pellets: 1, zoom: 4, head: 2, kick: 0.09, snd: 'sniper', far: [200, 300], best: 36, move: 0.88, scope: true, kind: 'Heavy sniper', tip: 'One shot knocks out most rivals. Very slow' },
-    crossbow: { name: 'Silent Bolt', slot: 'primary', dmg: 110, rate: 1, mag: 1, reload: 3, spread: 0.012, adsMul: 0.2, auto: false, range: 140, pellets: 1, zoom: 1.8, head: 1.6, kick: 0.02, snd: 'bolt', tracer: [0.95, 0.85, 0.5], far: [80, 140], best: 24, kind: 'Crossbow', tip: 'One heavy bolt at a time' },
+    crossbow: { name: 'Silent Bolt', slot: 'primary', dmg: 150, rate: 1, mag: 1, reload: 3, spread: 0.012, adsMul: 0.2, auto: false, range: 140, pellets: 1, zoom: 1.8, head: 1.6, kick: 0.02, snd: 'bolt', tracer: [0.95, 0.85, 0.5], far: [80, 140], best: 24, kind: 'Crossbow', tip: 'One heavy bolt at a time' },
     laser: { name: 'Sun Beam', slot: 'primary', dmg: 8, rate: 20, mag: 60, reload: 3, spread: 0.002, adsMul: 1, auto: true, range: 120, pellets: 1, zoom: 1.4, head: 1.3, kick: 0.001, snd: 'laser', tracer: [0.4, 1, 1], far: [40, 90], best: 20, kind: 'Laser rifle', tip: 'A steady beam with no recoil' },
     minirockets: { name: 'Hornet', slot: 'primary', proj: 'rocket', speed: 44, blast: 3.6, dmg: 60, rate: 2.5, mag: 4, reload: 3, spread: 0, adsMul: 1, auto: false, range: 120, pellets: 1, zoom: 1.2, head: 1, kick: 0.03, snd: 'rocket', far: [200, 300], best: 20, kind: 'Mini rockets', tip: 'Four small rockets, quick to fire' },
     handcannon: { name: 'Hand Cannon', slot: 'secondary', dmg: 62, rate: 2.4, mag: 5, reload: 3, spread: 0.012, adsMul: 0.4, auto: false, range: 100, pellets: 1, zoom: 1.3, head: 1.6, kick: 0.055, snd: 'revolver', far: [24, 60], best: 15, kind: 'Hand cannon', tip: 'A pistol that hits like a rifle' },
-    dualies: { name: 'Twin Sidekicks', slot: 'secondary', dmg: 19, rate: 9.5, mag: 24, reload: 3, spread: 0.03, adsMul: 0.7, auto: true, range: 70, pellets: 1, zoom: 1.1, head: 1.4, kick: 0.012, snd: 'pistol', far: [14, 40], best: 10, kind: 'Dual pistols', tip: 'A pistol in each hand' },
+    dualies: { name: 'Twin Sidekicks', slot: 'secondary', dmg: 17, rate: 9.5, mag: 24, reload: 3, spread: 0.03, adsMul: 0.7, auto: true, range: 70, pellets: 1, zoom: 1.1, head: 1.4, kick: 0.012, snd: 'pistol', far: [14, 40], best: 10, kind: 'Dual pistols', tip: 'A pistol in each hand' },
     hammer: { name: 'Big Bonk', slot: 'melee', melee: true, dmg: 115, rate: 0.95, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 3.1, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'punch', far: [9, 9], best: 1.5, move: 0.92, kind: 'Hammer', tip: 'Very slow, very heavy hit' },
     spear: { name: 'Long Poke', slot: 'melee', melee: true, dmg: 58, rate: 1.8, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 4.3, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, kind: 'Spear', tip: 'The longest reach of all' },
     tommy: { name: 'Drum Roll', slot: 'primary', dmg: 15, rate: 12.5, mag: 50, reload: 3, spread: 0.034, adsMul: 0.55, auto: true, range: 85, pellets: 1, zoom: 1.2, head: 1.4, kick: 0.009, snd: 'smg', far: [14, 44], best: 12, kind: 'Drum SMG', tip: 'A 50 round drum that keeps on going' },
-    scout: { name: 'Quickscope', slot: 'primary', dmg: 68, rate: 1.5, mag: 6, reload: 3, spread: 0.03, adsMul: 0.02, auto: false, range: 150, pellets: 1, zoom: 2.6, head: 2, kick: 0.04, snd: 'sniper', far: [200, 300], best: 28, move: 1.06, scope: true, kind: 'Scout rifle', tip: 'A light sniper you can run with' },
-    flamer: { name: 'Dragon Breath', slot: 'primary', flame: true, dmg: 8, rate: 16, mag: 80, reload: 3, spread: 0.09, adsMul: 0.9, auto: true, range: 11, pellets: 2, zoom: 1.05, head: 1, kick: 0, snd: 'flame', far: [9, 11], best: 5, kind: 'Flamethrower', tip: 'A short cone of fire. Deadly up close' },
+    scout: { name: 'Quickscope', slot: 'primary', dmg: 75, rate: 1.5, mag: 6, reload: 3, spread: 0.03, adsMul: 0.02, auto: false, range: 150, pellets: 1, zoom: 2.6, head: 2, kick: 0.04, snd: 'sniper', far: [200, 300], best: 28, move: 1.06, scope: true, kind: 'Scout rifle', tip: 'A light sniper you can run with' },
+    flamer: { name: 'Dragon Breath', slot: 'primary', flame: true, dmg: 7, rate: 16, mag: 80, reload: 3, spread: 0.09, adsMul: 0.9, auto: true, range: 11, pellets: 2, zoom: 1.05, head: 1, kick: 0, snd: 'flame', far: [9, 11], best: 5, kind: 'Flamethrower', tip: 'A short cone of fire. Deadly up close' },
     railgun: { name: 'Rail Lance', slot: 'primary', pierce: true, dmg: 95, rate: 0.8, mag: 2, reload: 3, spread: 0.004, adsMul: 0.5, auto: false, range: 170, pellets: 1, zoom: 2, head: 1.6, kick: 0.05, snd: 'rail', tracer: [0.7, 0.5, 1], far: [200, 300], best: 26, kind: 'Railgun', tip: 'One beam that goes through every rival in the line' },
     bouncer: { name: 'Pinball', slot: 'primary', proj: 'bounce', speed: 24, blast: 4.6, dmg: 90, rate: 1.6, mag: 5, reload: 3, spread: 0, adsMul: 1, auto: false, range: 80, pellets: 1, zoom: 1.15, head: 1, kick: 0.04, snd: 'thump', far: [200, 300], best: 14, kind: 'Bounce launcher', tip: 'Grenades that bounce round corners, then burst' },
     plasma: { name: 'Star Spitter', slot: 'primary', proj: 'rocket', glow: [0.45, 1, 0.55], speed: 34, blast: 2.6, dmg: 36, rate: 5, mag: 14, reload: 3, spread: 0, adsMul: 1, auto: true, range: 120, pellets: 1, zoom: 1.2, head: 1, kick: 0.006, snd: 'laser', far: [200, 300], best: 16, kind: 'Plasma gun', tip: 'A stream of glowing bolts that pop on impact' },
     flare: { name: 'Hot Shot', slot: 'secondary', proj: 'lob', burn: 3.5, speed: 30, blast: 3, dmg: 45, rate: 1, mag: 1, reload: 3, spread: 0, adsMul: 1, auto: false, range: 80, pellets: 1, zoom: 1.15, head: 1, kick: 0.04, snd: 'thump', far: [200, 300], best: 12, kind: 'Flare gun', tip: 'One burning flare that leaves a pool of fire' },
-    sawedoff: { name: 'Stubby', slot: 'secondary', dmg: 11, rate: 2.6, mag: 2, reload: 3, spread: 0.11, adsMul: 0.9, auto: false, range: 28, pellets: 8, zoom: 1.1, head: 1.2, kick: 0.07, snd: 'shotgun', far: [5, 16], best: 4, kind: 'Sawed-off', tip: 'A pocket shotgun with two shells' },
-    zapper: { name: 'Zap Pistol', slot: 'secondary', dmg: 28, rate: 4, mag: 10, reload: 3, spread: 0.004, adsMul: 1, auto: false, range: 100, pellets: 1, zoom: 1.3, head: 1.5, kick: 0.002, snd: 'laser', tracer: [0.4, 1, 1], far: [200, 300], best: 14, kind: 'Laser pistol', tip: 'No recoil and no drop-off at range' },
-    axe: { name: 'Chopper', slot: 'melee', melee: true, dmg: 72, rate: 1.5, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 2.9, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, kind: 'Axe', tip: 'A heavy chop' },
+    sawedoff: { name: 'Stubby', slot: 'secondary', dmg: 10, rate: 2, mag: 2, reload: 3, spread: 0.11, adsMul: 0.9, auto: false, range: 28, pellets: 8, zoom: 1.1, head: 1.2, kick: 0.07, snd: 'shotgun', far: [5, 16], best: 4, kind: 'Sawed-off', tip: 'A pocket shotgun with two shells' },
+    zapper: { name: 'Zap Pistol', slot: 'secondary', dmg: 28, rate: 4.5, mag: 10, reload: 3, spread: 0.004, adsMul: 1, auto: false, range: 100, pellets: 1, zoom: 1.3, head: 1.5, kick: 0.002, snd: 'laser', tracer: [0.4, 1, 1], far: [200, 300], best: 14, kind: 'Laser pistol', tip: 'No recoil and no drop-off at range' },
+    axe: { name: 'Chopper', slot: 'melee', melee: true, dmg: 72, rate: 1.7, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 2.9, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'slash', far: [9, 9], best: 1.5, kind: 'Axe', tip: 'A heavy chop' },
     chainsaw: { name: 'Ripper', slot: 'melee', melee: true, dmg: 13, rate: 12, mag: 1, reload: 0, spread: 0, adsMul: 1, auto: true, range: 2.6, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'saw', far: [9, 9], best: 1.5, move: 0.95, kind: 'Chainsaw', tip: 'Hold click to keep it cutting' },
     // ---- explosive utilities (key 4): hold click to wind up, let go to throw ----
     grenade: { name: 'Boom ball', slot: 'grenade', throw: true, util: 'frag', fuse: 1.7, blast: 6, col: [0.22, 0.42, 0.2], dmg: 120, rate: 1, mag: 1, reload: 3, spread: 0, adsMul: 1, auto: false, range: 0, pellets: 1, zoom: 1, head: 1, kick: 0, snd: 'throw', far: [9, 9], best: 9, kind: 'Grenade', tip: 'Hold click to wind up, let go to throw. The blast launches you' }
@@ -81,7 +81,7 @@
   TR.DIFFS = {
     l1: { name: 'Level 1', tip: 'Dumb bots', react: 1.6, aim: 0.2, turn: 2.4, dmg: 0.3, speed: 4.2, pause: 3.2, see: 22, nade: 0, dodge: 0 },
     l2: { name: 'Level 2', tip: 'Medium', react: 0.95, aim: 0.105, turn: 3.6, dmg: 0.42, speed: 4.9, pause: 2.0, see: 38, nade: 0.5, dodge: 0.5 },
-    l3: { name: 'Level 3', tip: 'Smart', react: 0.62, aim: 0.066, turn: 5.4, dmg: 0.58, speed: 5.6, pause: 1.3, see: 55, nade: 1, dodge: 1 }
+    l3: { name: 'Level 3', tip: 'Smart', react: 0.62, aim: 0.066, turn: 5.4, dmg: 0.58, speed: 5.6, pause: 1.3, see: 55, nade: 1, dodge: 1, smart: 15 }   // smart: 1 stay together, 2 focus fire, 4 cover to reload, 8 grenades at groups (16 hide when hurt and 32 flank were measured and did not help)
   };
 
   // ---------- gun models ----------
@@ -766,8 +766,10 @@
   // ---------- effects ----------
   const m0 = M.create();
   const FX = TR.FX = {
-    parts: [], tracers: [], beams: [], puffs: [], marks: [],
-    clear() { this.parts.length = 0; this.tracers.length = 0; this.beams.length = 0; this.puffs.length = 0; this.marks.length = 0; },
+    parts: [], tracers: [], beams: [], puffs: [], marks: [], lights: [],
+    clear() { this.parts.length = 0; this.tracers.length = 0; this.beams.length = 0; this.puffs.length = 0; this.marks.length = 0; this.lights.length = 0; },
+    // A flash that lights up the world around it for a moment (an explosion, gun fire).
+    light(x, y, z, rad, c, life) { if (TR.R.lights > 0 && this.lights.length < 16) this.lights.push({ x, y, z, rad, r: c[0], g: c[1], b: c[2], life, max: life }); },
     // A soft cube that drifts and fades: flames and mist glow, smoke is solid grey. grow = how much bigger it gets.
     puff(x, y, z, vx, vy, vz, life, size, c, glow, grow) {
       if (this.puffs.length < 520) this.puffs.push({ x, y, z, vx, vy, vz, life, max: life, size, r: c[0], g: c[1], b: c[2], glow: glow || 0, grow: grow || 0 });
@@ -781,7 +783,8 @@
     casing(c) {
       if (this.parts.length >= 400) return;
       const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw), fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-      this.parts.push({ x: c.x + rx * 0.3 + fx * 0.55, y: c.y + 1.42, z: c.z + rz * 0.3 + fz * 0.55, vx: rx * (2 + Math.random()) + c.vx, vy: 2.2 + Math.random(), vz: rz * (2 + Math.random()) + c.vz, life: 0.9, size: 0.05, r: 0.9, g: 0.72, b: 0.25 });
+      const shell = c.wep && c.wep.def.pellets > 1;   // a shotgun throws out a fat red shell, everything else a brass case
+      this.parts.push({ x: c.x + rx * 0.3 + fx * 0.55, y: c.y + 1.42, z: c.z + rz * 0.3 + fz * 0.55, vx: rx * (2 + Math.random()) + c.vx, vy: 2.2 + Math.random(), vz: rz * (2 + Math.random()) + c.vz, life: 1.3, size: shell ? 0.07 : 0.045, long: 2.1, r: shell ? 0.8 : 0.9, g: shell ? 0.14 : 0.72, b: shell ? 0.12 : 0.25 });
     },
     burst(x, y, z, c, n, speed, size) {
       for (let i = 0; i < n && this.parts.length < 400; i++) {
@@ -789,8 +792,10 @@
         this.parts.push({ x, y, z, vx: Math.cos(a) * q * s, vy: Math.abs(u) * s + 1, vz: Math.sin(a) * q * s, life: 0.5 + Math.random() * 0.5, size: (size || 0.14) * (0.6 + Math.random() * 0.8), r: c[0], g: c[1], b: c[2] });
       }
     },
-    tracer(ax, ay, az, bx, by, bz, c) {
-      if (this.tracers.length < 120) this.tracers.push({ ax, ay, az, bx, by, bz, life: 0.07, r: c[0], g: c[1], b: c[2] });
+    // The bright line a bullet draws. heavy = a big shot, which also leaves a thin trail hanging in the air for a moment.
+    tracer(ax, ay, az, bx, by, bz, c, heavy) {
+      if (this.tracers.length < 140) this.tracers.push({ ax, ay, az, bx, by, bz, life: 0.1, max: 0.1, w: heavy ? 0.05 : 0.035, r: c[0], g: c[1], b: c[2] });
+      if (heavy && TR.R.lights > 0 && this.tracers.length < 140) this.tracers.push({ ax, ay, az, bx, by, bz, life: 0.55, max: 0.55, w: 0.022, trail: 1, r: 0.8, g: 0.82, b: 0.86 });
     },
     beam(x, z, c, life) { this.beams.push({ x, z, r: c[0], g: c[1], b: c[2], life, max: life }); },
     update(dt) {
@@ -810,19 +815,27 @@
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       }
       for (let i = this.marks.length - 1; i >= 0; i--) { this.marks[i].life -= dt; if (this.marks[i].life <= 0) this.marks.splice(i, 1); }
+      for (let i = this.lights.length - 1; i >= 0; i--) { this.lights[i].life -= dt; if (this.lights[i].life <= 0) this.lights.splice(i, 1); }
     },
     draw() {
       const R = TR.R;
       for (const p of this.parts) {
         const s = p.size * Math.min(1, p.life * 3);
-        M.trs(m0, p.x, p.y, p.z, p.life * 6, p.life * 8, s, s, s);
+        M.trs(m0, p.x, p.y, p.z, p.life * 6, p.life * 8, s, s, s * (p.long || 1));
         R.box(m0, p.r, p.g, p.b, 0.35);
       }
+      for (const l of this.lights) { const k = l.life / l.max; R.light(l.x, l.y, l.z, l.rad * (0.7 + 0.3 * k), l.r * k, l.g * k, l.b * k); }
       for (const t of this.tracers) {
         const dx = t.bx - t.ax, dy = t.by - t.ay, dz = t.bz - t.az, len = Math.hypot(dx, dy, dz);
         if (len < 0.01) continue;
-        M.trs(m0, (t.ax + t.bx) / 2, (t.ay + t.by) / 2, (t.az + t.bz) / 2, Math.asin(dy / len), Math.atan2(-dx, -dz), 0.035, 0.035, len);
-        R.glow(m0, t.r, t.g, t.b, Math.min(1, t.life * 14) * 0.9);
+        const k = t.life / (t.max || 0.07), rx0 = Math.asin(dy / len), ry0 = Math.atan2(-dx, -dz);
+        if (t.trail) { M.trs(m0, (t.ax + t.bx) / 2, (t.ay + t.by) / 2 + (1 - k) * 0.12, (t.az + t.bz) / 2, rx0, ry0, t.w * (1 + (1 - k) * 2.5), t.w * (1 + (1 - k) * 2.5), len); R.glow(m0, t.r, t.g, t.b, k * 0.13); continue; }
+        // the bullet's streak: its tail shortens towards where it hit, so it reads as something flying, not a rod
+        const a = 1 - k, sx0 = t.ax + dx * a * 0.7, sy0 = t.ay + dy * a * 0.7, sz0 = t.az + dz * a * 0.7, l2 = len * (1 - a * 0.7);
+        M.trs(m0, (sx0 + t.bx) / 2, (sy0 + t.by) / 2, (sz0 + t.bz) / 2, rx0, ry0, t.w, t.w, l2);
+        R.glow(m0, t.r, t.g, t.b, Math.min(1, k * 1.6) * 0.9);
+        M.trs(m0, (sx0 + t.bx) / 2, (sy0 + t.by) / 2, (sz0 + t.bz) / 2, rx0, ry0, t.w * 2.6, t.w * 2.6, l2);
+        R.glow(m0, t.r, t.g, t.b, Math.min(1, k * 1.6) * 0.16);
       }
       for (const p of this.puffs) {
         const k = p.life / p.max, s = p.size * (1 + (1 - k) * p.grow);
@@ -968,6 +981,7 @@
         // a bounce launcher grenade behaves like a thrown one: it bounces, then bursts on a short fuse or when it touches a rival
         if (d.proj === 'bounce') { shot.util = 'frag'; shot.fuse = 1.6; shot.touch = true; shot.col = [0.25, 0.45, 0.9]; } else shot.kind = d.proj;
         if (!TR.Net.live || TR.Net.nade(shot)) TR.Nades.list.push(shot);   // online, only the shooter's own game launches it
+        FX.light(shot.x, shot.y, shot.z, 8, d.glow || [1, 0.7, 0.35], 0.1);
         const ear0 = G.player;
         A.play(d.snd, c === ear0 ? 1 : TR.clamp(1 - Math.hypot(c.x - ear0.x, c.z - ear0.z) / 55, 0, 1) * 0.55);
         if (w.ammo <= 0) this.reload(c);
@@ -1029,7 +1043,7 @@
           // a tongue of fire instead of a tracer
           const fl = Math.min(0.75, t / 15);
           FX.puff(ox + rx * 0.2 - ux * 0.16 + dx * 1.1, oy - uy * 0.2 - 0.12 + dy * 1.1, oz + rz * 0.2 - uz * 0.16 + dz * 1.1, dx * 15, dy * 15 + 0.6, dz * 15, fl, 0.16, [1, 0.5 + Math.random() * 0.3, 0.12], 0.75, 3.2);
-        } else if (t > md + 0.5) FX.tracer(mx, my, mz, hx, hy, hz, col);
+        } else if (t > md + 0.5) FX.tracer(mx, my, mz, hx, hy, hz, col, d.dmg >= 45 && d.pellets === 1);
         const hitOne = (e, hd, tt) => {
           const px = ox + dx * tt, py = oy + dy * tt, pz = oz + dz * tt;
           const fall = tt <= d.far[0] ? 1 : tt >= d.far[1] ? 0.45 : 1 - 0.55 * (tt - d.far[0]) / (d.far[1] - d.far[0]);
@@ -1046,6 +1060,8 @@
         }
       }
       if (!d.tracer && !d.flame && (c === G.player || Math.random() < 0.5)) FX.casing(c);
+      // the flash at the muzzle lights the walls around the shooter for an instant (not with a silencer)
+      if (!d.flame && !d.sil && Math.abs(c.x - G.cam.x) + Math.abs(c.z - G.cam.z) < 60) { const lc = d.tracer || [1, 0.78, 0.42]; FX.light(ox + fx * 0.9, oy - 0.1 + fy * 0.9, oz + fz * 0.9, d.pellets > 1 || d.dmg >= 45 ? 9 : 6.5, lc, 0.07); }
       // (no recoil: shooting never moves your view, it stays exactly where you aim)
       const ear = G.player;
       const vol = (c === ear ? 1 : TR.clamp(1 - Math.hypot(c.x - ear.x, c.z - ear.z) / 55, 0, 1) * 0.55) * (d.sil ? 0.35 : 1);   // (a silencer is quiet)
@@ -1277,7 +1293,8 @@
     blast(n, o) {
       o = o || {};
       const G = TR.G, R = n.radius || this.RADIUS, ear = G.player, col = o.col || [1, 0.75, 0.25], big = R >= 3;
-      this.blasts.push({ x: n.x, y: n.y, z: n.z, life: 0.35, r: R, col: o.col });
+      this.blasts.push({ x: n.x, y: n.y, z: n.z, life: 0.35, r: R, col: o.col, big });
+      FX.light(n.x, n.y + 0.7, n.z, R * 2.4 + 5, o.col ? [col[0] * 1.6, col[1] * 1.6, col[2] * 1.6] : [2.2, 1.5, 0.7], big ? 0.5 : 0.3);
       if (big && ear.alive) G.shake = Math.max(G.shake || 0, TR.clamp(1.25 - Math.hypot(n.x - ear.x, n.y - ear.y - 1, n.z - ear.z) / (R * 3.2), 0, 1));
       FX.burst(n.x, n.y + 0.2, n.z, col, big ? 30 : 8, 9, 0.22); if (big) FX.burst(n.x, n.y + 0.2, n.z, [0.4, 0.4, 0.42], 14, 5, 0.3);
       A.play(o.snd || 'boom', TR.clamp(1.1 - Math.hypot(n.x - ear.x, n.z - ear.z) / 50, 0, 1) * (big ? 1 : 0.4));
@@ -1352,6 +1369,12 @@
       for (const b of this.blasts) {
         const k = 1 - b.life / 0.35, s = 1 + k * b.r * 1.3;
         M.trs(m0, b.x, b.y + 0.3, b.z, k * 2, k * 3, s, s, s); const bc = b.col || [1, 0.7, 0.25]; R.glow(m0, bc[0], bc[1], bc[2], 0.55 * (1 - k));
+        // a white-hot heart, a second ball turning the other way and a ring racing out along the ground
+        M.trs(m0, b.x, b.y + 0.3, b.z, -k * 3, -k * 2, s * 0.55, s * 0.55, s * 0.55); R.glow(m0, 1, 0.97, 0.85, 0.7 * (1 - k) * (1 - k));
+        if (b.big) {
+          M.trs(m0, b.x, b.y + 0.3, b.z, 0.8 - k, 1.1 + k * 2, s * 0.8, s * 0.8, s * 0.8); R.glow(m0, bc[0], bc[1] * 0.8, bc[2] * 0.6, 0.3 * (1 - k));
+          const rs = 1 + k * b.r * 2.6; M.trs(m0, b.x, Math.max(0.08, b.y - 0.1), b.z, 0, k, rs, 0.06, rs); R.glow(m0, bc[0], bc[1], bc[2], 0.28 * (1 - k));
+        }
       }
       for (const z of this.zones) {
         if (z.type === 'fire') {
@@ -1791,7 +1814,7 @@
   // ---------- bots ----------
   const Bots = TR.Bots = {
     init(c, diff, role, laneZ) {
-      c.bot = { diff, role, laneZ, gx: 0, gz: 0, path: [], pi: 0, repathT: 0, target: null, targetDist: 20, reactT: 0, burstT: 0, pauseT: 0, semiT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, scanT: Math.random() * 0.2, alert: null, alertT: 0, stuckT: 0, lx: 0, lz: 0, patrol: null, patrolT: 0, nadeT: 4 + Math.random() * 9, hitSeen: -99 };
+      c.bot = { diff, role, laneZ, gx: 0, gz: 0, path: [], pi: 0, repathT: 0, target: null, targetDist: 20, reactT: 0, burstT: 0, pauseT: 0, semiT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, scanT: Math.random() * 0.2, alert: null, alertT: 0, stuckT: 0, lx: 0, lz: 0, patrol: null, patrolT: 0, nadeT: 4 + Math.random() * 9, hitSeen: -99, coverT: 0, coverCd: 0, coverX: 0, coverZ: 0, flank: Math.random() < 0.4 ? (Math.random() < 0.5 ? 1 : -1) : 0 };
     },
 
     // Decide where this bot wants to go right now: toward the nearest rival, but never deep into the rivals' spawn area.
@@ -1804,6 +1827,17 @@
         if (dist < bd) { bd = dist; best = e; }
       }
       let gx = best ? best.x : side * World.hx * 0.3, gz = best ? best.z : b.laneZ * 0.5;
+      if ((b.diff.smart & 33) && best && !G.ffa && !World.big && !c.wep.def.melee) {
+        // Level 3 works as a team: stay near a team mate when outnumbered, and some come round the side instead of straight on
+        let foes = 0, mates = 0, mate = null, md = 1e9;
+        for (const e of G.chars) {
+          if (!e.alive || e === c) continue;
+          const dd = Math.hypot(e.x - c.x, e.z - c.z);
+          if (TR.foe(c, e)) { if (dd < 26) foes++; } else { if (dd < 16) mates++; if (dd < md) { md = dd; mate = e; } }
+        }
+        if ((b.diff.smart & 1) && mate && foes > mates + 1 && md > 6 && md < 40) { gx = mate.x; gz = mate.z; }
+        else if ((b.diff.smart & 32) && b.flank && bd > 16) { const px = -(best.z - c.z) / bd, pz = (best.x - c.x) / bd; gx += px * 9 * b.flank; gz += pz * 9 * b.flank; }
+      }
       const lure = bd > 9 ? TR.More.lure(c) : null;   // a supply crate close by is worth the walk (unless a rival is right here)
       if (lure) { gx = lure.x; gz = lure.z; }
       if (b.pingT > G.time && !(best && bd < 10)) { gx = b.pingX; gz = b.pingZ; }   // a team mate pinged a spot: go there (unless a rival is right here)
@@ -1824,6 +1858,7 @@
           if (Math.abs(px) < World.hx - 1 && Math.abs(pz) < World.hz - 1 && px * side <= lim && !Nav.blockedAt(px, pz)) { gx = px; gz = pz; break search; }
         }
       }
+      if (b.coverT > 0) { gx = b.coverX; gz = b.coverZ; }   // heading for cover: that comes first
       b.gx = gx; b.gz = gz;
     },
 
@@ -1856,12 +1891,38 @@
           if (!World.clear(c.x, cy2, c.z, ex2, ey2, ez2)) continue;
           if (TR.Nades.smoked(c.x, cy2, c.z, ex2, ey2, ez2)) continue;
           if (e.prop && !TR.Modes.spotted(c, e, dist)) continue;   // hide and seek: a crate that keeps still fools a seeker
-          const score = dist * (b.target === e ? 0.8 : 1);
+          let score = dist * (b.target === e ? 0.8 : 1);
+          if (b.diff.smart & 2) {
+            // Level 3 finishes off a hurt rival first, and joins a team mate who is already shooting at one
+            if (e.hp < e.maxHp * 0.5) score *= 0.75;
+            for (const m of G.chars) if (m !== c && m.alive && m.bot && !TR.foe(c, m) && m.bot.target === e) { score *= 0.82; break; }
+          }
           if (score < bestScore) { bestScore = score; best = e; }
         }
-        if (best !== b.target) { b.target = best; if (best) b.reactT = b.diff.react * (0.7 + Math.random() * 0.6); }
+        if (best !== b.target) {
+          b.target = best; if (best) b.reactT = b.diff.react * (0.7 + Math.random() * 0.6);
+          // ...and calls it out: team mates close by turn to look that way
+          if (best && (b.diff.smart & 2) && !G.ffa) for (const m of G.chars) if (m !== c && m.alive && m.bot && !m.isPlayer && !TR.foe(c, m) && !m.bot.target && Math.hypot(m.x - c.x, m.z - c.z) < 30) { m.bot.alert = best; m.bot.alertT = 2.5; }
+        }
       }
       const t = b.target && b.target.alive ? b.target : null;
+
+      // --- Level 3 takes cover: while it reloads, or when it is badly hurt, it ducks behind the nearest thing that hides it ---
+      b.coverT -= dt; b.coverCd -= dt;
+      if ((b.diff.smart & 20) && t && !d.melee && !c.zombie && b.coverT <= 0 && b.coverCd <= 0 && c.protectT <= 0 && (((b.diff.smart & 4) && c.wep.reloadT > 0.8) || ((b.diff.smart & 16) && c.hp < c.maxHp * 0.4))) {
+        b.coverCd = 1.2;   // (not found: look again in a moment)
+        const ex = t.x, ey = t.y + 1.55 * (t.sz || 1), ez = t.z;
+        let bx = 0, bz = 0, bd2 = 1e9;
+        for (let r = 2.5; r <= 8.5; r += 3) for (let a = 0; a < 10; a++) {
+          const px = c.x + Math.cos(a * 0.628 + r) * r, pz = c.z + Math.sin(a * 0.628 + r) * r;
+          if (Math.abs(px) > World.hx - 1 || Math.abs(pz) > World.hz - 1 || Nav.blockedAt(px, pz)) continue;
+          if (World.clear(ex, ey, ez, px, c.y + 1.3, pz) || !Nav.walkable(c.x, c.z, px, pz)) continue;   // the rival can still see that spot, or a wall is in the way
+          const dd = r + Math.hypot(px - ex, pz - ez) * 0.05;
+          if (dd < bd2) { bd2 = dd; bx = px; bz = pz; }
+        }
+        if (bd2 < 1e9) { b.coverX = bx; b.coverZ = bz; b.coverT = c.wep.reloadT > 0.8 ? c.wep.reloadT + 0.3 : 3.2; b.coverCd = b.coverT + 4; b.repathT = 0; }
+      }
+      if (b.coverT > 0 && c.wep.reloadT <= 0 && c.hp >= c.maxHp * 0.4) b.coverT = 0;   // loaded again and not badly hurt: back into the fight
 
       // --- pick a route ---
       b.repathT -= dt;
@@ -1885,7 +1946,7 @@
       if (hasWp) { const dx = tx - c.x, dz = tz - c.z, l = Math.hypot(dx, dz) || 1; wx = dx / l; wz = dz / l; }
       let sp = b.diff.speed * (d.move || 1) * (c.spd || 1) * World.wade(c);
       if (c.slowT > 0) { sp *= 0.4; if (Math.random() < dt * 9) FX.burst(c.x, c.y + 1, c.z, [0.6, 0.9, 1], 1, 1.4, 0.1); } // frozen feet
-      if (t) {
+      if (t && !(b.coverT > 0)) {
         const dx = t.x - c.x, dz = t.z - c.z, dist = Math.hypot(dx, dz) || 1;
         b.strafeT -= dt;
         // dodge: when a shot lands, the better bots change direction and sometimes jump
@@ -1925,7 +1986,9 @@
       if (b.diff.nade && b.nadeT <= 0 && nt && c.protectT <= 0 && c.swapT <= 0) {
         const ui = c.weapons.findIndex((x) => x.def.throw && x.def.util !== 'satchel' && x.def.util !== 'mine'), ndx = nt.x - c.x, ndz = nt.z - c.z, nd = Math.hypot(ndx, ndz);
         b.nadeT = 1.5;   // not now: look again in a moment
-        if (ui >= 0 && c.weapons[ui].ammo > 0 && c.weapons[ui].reloadT <= 0 && nd > 7 && nd < 25 && Math.random() < b.diff.nade * 0.6) {
+        let bunch = 0;
+        if (b.diff.smart & 8) for (const e of G.chars) if (e.alive && e !== nt && TR.foe(c, e) && Math.hypot(e.x - nt.x, e.z - nt.z) < 5) bunch++;
+        if (ui >= 0 && c.weapons[ui].ammo > 0 && c.weapons[ui].reloadT <= 0 && nd > 7 && nd < 25 && (bunch > 0 || Math.random() < b.diff.nade * 0.6)) {
           const keep = c.cur, yaw = c.yaw, pitch = c.pitch, power = TR.clamp((Math.sqrt(18 * nd) * 1.06 - 7) / 15, 0.2, 1), sp = 7 + 15 * power;
           c.cur = ui; c.yaw = Math.atan2(-ndx, -ndz) + (Math.random() - 0.5) * 0.14;
           c.pitch = 0.5 * Math.asin(TR.clamp(18 * nd / (sp * sp), 0, 1)) - 0.14;   // the angle that lands it at that distance

@@ -116,16 +116,43 @@
   I.endFrame = function () { I.just = {}; I.mdx = 0; I.mdy = 0; I.wheel = 0; I.justL = false; I.justR = false; };
 
   // ---------- save data (works even when storage is blocked) ----------
+  // The save is stored scrambled, with a check number, so it cannot simply be opened and edited by hand.
+  // (It lives in the browser, so this only makes cheating harder. It cannot make it impossible.)
+  const SAVE_KEY = 'trigger-rivals-save2', OLD_KEY = 'trigger-rivals-save', SALT = 'tr#save#2';
+  function sum(str) {
+    let a = 0x811c9dc5, b = 0x1b873593;
+    for (let i = 0; i < str.length; i++) { const ch = str.charCodeAt(i); a = Math.imul(a ^ ch, 16777619); b = (Math.imul(b + ch, 0x85ebca6b) ^ (b >>> 13)) | 0; }
+    return ('0000000' + (a >>> 0).toString(16)).slice(-8) + ('0000000' + (b >>> 0).toString(16)).slice(-8);
+  }
+  const mix = (bin) => { let o = ''; for (let i = 0; i < bin.length; i++) o += String.fromCharCode(bin.charCodeAt(i) ^ ((i * 31 + 7 + SALT.charCodeAt(i % SALT.length)) & 255)); return o; };
   TR.save = {
     data: { botWins: 0, primary: 'rifle', perk: 'armor', mode: '3v3', map: 'random', diff: 'l3', emote: 'wave', money: 0, owned: {}, secondary: 'pistol', melee: 'fists', util: 'grenade', sens: 1, muted: false },
+    sum,
+    // text <-> scrambled text. tag says what it is: 'TR2' the save in this browser, 'TRV' a save code to carry to another device.
+    pack(obj, tag) { const b = btoa(mix(unescape(encodeURIComponent(JSON.stringify(obj))))); return (tag || 'TR2') + '.' + b + '.' + sum(SALT + (tag || 'TR2') + b); },
+    unpack(str, tag) {
+      try {
+        const m = String(str || '').trim().split('.');
+        if (m.length !== 3 || m[0] !== (tag || 'TR2') || sum(SALT + m[0] + m[1]) !== m[2]) return null;
+        const o = JSON.parse(decodeURIComponent(escape(mix(atob(m[1])))));
+        return o && typeof o === 'object' && !Array.isArray(o) ? o : null;
+      } catch (e) { return null; }
+    },
     load() {
       try {
-        const s = window.localStorage.getItem('trigger-rivals-save');
-        if (s) Object.assign(this.data, JSON.parse(s));
+        const L = window.localStorage, s = L.getItem(SAVE_KEY);
+        let o = s ? this.unpack(s) : null;
+        if (s && !o) { o = this.unpack(L.getItem(SAVE_KEY + '-b')); this.restored = !!o; this.lost = !o; }   // edited or broken: the copy from the last visit is used
+        if (!s) {
+          // first visit with this build: the old plain save moves over, once
+          const old = L.getItem(OLD_KEY);
+          if (old) { try { o = JSON.parse(old); } catch (e) { o = null; } if (o) { Object.assign(this.data, o); this.store(); return; } }   // (the old one is left alone, so an older copy of the game still opens)
+        }
+        if (o) { Object.assign(this.data, o); if (!this.restored) L.setItem(SAVE_KEY + '-b', s); else this.store(); }
       } catch (e) { /* storage unavailable: play without saving */ }
     },
     store() {
-      try { window.localStorage.setItem('trigger-rivals-save', JSON.stringify(this.data)); } catch (e) { /* ignore */ }
+      try { window.localStorage.setItem(SAVE_KEY, this.pack(this.data)); } catch (e) { /* ignore */ }
     }
   };
 
@@ -170,8 +197,53 @@
       }
     }
   };
+  // The other match tunes are built from a short recipe: which chords, how the bass walks, where the drums fall,
+  // a broken chord on top and a small melody made from the notes of the chord that is playing (so it always fits).
+  function recipe(o) {
+    return {
+      bpm: o.bpm, bars: 16, chords: o.chords,
+      play(A, n, bar, s, t, ch, sd) {
+        const tr = o.tr || 0;
+        const b = o.bass[s]; if (b) A.mNote(ch[0] + tr + (b === 2 ? 12 : 0), t, sd * o.bl, 'triangle', o.bv || 0.3);
+        if (o.kick.includes(s)) A.mDrum('kick', t, o.kv || 0.45);
+        if (o.snare.includes(s)) A.mDrum('snare', t, o.sv || 0.15);
+        if (o.hat && s % o.hat === 0) A.mDrum('hat', t, s % 4 === 2 ? 0.08 : 0.045);
+        if (o.arp && s % o.arp.every === 0) A.mNote(ch[1 + o.arp.pat[(s / o.arp.every) % o.arp.pat.length]] + tr + o.arp.oct, t, sd * o.arp.len, o.arp.wave, o.arp.vol);
+        if (o.lead && o.when(bar)) for (const q of o.lead[bar % o.lead.length]) if (q[0] === s) A.mNote(ch[1 + q[1]] + tr + q[2], t, sd * q[3] * 0.95, o.lw || 'square', o.lv || 0.06);
+      }
+    };
+  }
+  Object.assign(TUNES, {
+    // night maps: slow and dark, a pulsing bass and a thin high line
+    night: recipe({ bpm: 112, tr: -2, chords: [AM, AM, F, G, AM, AM, F, EM, DM, DM, AM, AM, F, G, EM, EM], bass: [1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 0, 1], bl: 1.4, kick: [0, 8, 11], snare: [4, 12], hat: 2,
+      arp: { every: 4, pat: [0, 2, 1, 2], oct: 12, len: 3, wave: 'triangle', vol: 0.06 }, lead: [[[0, 2, 12, 6], [8, 1, 12, 4], [12, 0, 12, 4]], [[0, 1, 12, 8], [10, 2, 12, 6]]], when: (bar) => bar % 8 >= 4, lv: 0.045 }),
+    // snow maps: bright bells over a soft beat
+    frost: recipe({ bpm: 122, tr: 3, chords: [C, G, AM, F, C, G, F, G, AM, F, C, G, AM, F, G, G], bass: [1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 2, 0, 0, 0], bl: 3, kick: [0, 8], snare: [4, 12], hat: 4, sv: 0.1,
+      arp: { every: 2, pat: [0, 1, 2, 1, 2, 1, 0, 2], oct: 24, len: 1.6, wave: 'triangle', vol: 0.07 }, lead: [[[0, 2, 12, 4], [4, 1, 12, 2], [6, 2, 12, 2], [8, 0, 24, 6]], [[0, 0, 24, 3], [3, 2, 12, 1], [4, 1, 12, 4], [8, 2, 12, 4], [12, 1, 12, 4]]], when: (bar) => bar % 8 < 4, lw: 'triangle', lv: 0.1 }),
+    // jungle, castle, desert: a marching drum and a tune like an old adventure
+    quest: recipe({ bpm: 126, chords: [DM, C, DM, AM, DM, C, F, AM, F, C, DM, DM, F, G, AM, AM], bass: [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 2, 0], bl: 2, kick: [0, 3, 6, 8, 11, 14], snare: [4, 12, 15], hat: 0, kv: 0.32, sv: 0.12,
+      arp: { every: 2, pat: [0, 2, 1, 2], oct: 12, len: 0.9, wave: 'square', vol: 0.03 }, lead: [[[0, 0, 12, 3], [3, 1, 12, 1], [4, 2, 12, 4], [8, 1, 12, 2], [10, 2, 12, 2], [12, 0, 24, 4]], [[0, 2, 12, 2], [2, 1, 12, 2], [4, 0, 12, 4], [8, 1, 12, 8]]], when: (bar) => bar % 4 < 2 || bar >= 12, lv: 0.065 }),
+    // the moon and the arena in the clouds: slow, wide and floating
+    space: recipe({ bpm: 100, tr: 5, chords: [C, EM, F, G, C, EM, F, F, AM, EM, F, C, DM, F, G, G], bass: [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], bl: 7, kick: [0], snare: [8], hat: 0, kv: 0.3, sv: 0.08,
+      arp: { every: 1, pat: [0, 1, 2, 1, 0, 2, 1, 2], oct: 12, len: 1.2, wave: 'triangle', vol: 0.055 }, lead: [[[0, 2, 24, 8], [8, 1, 24, 8]], [[0, 0, 24, 6], [6, 1, 24, 2], [8, 2, 24, 8]]], when: (bar) => bar % 8 >= 2 && bar % 8 < 6, lw: 'triangle', lv: 0.08 }),
+    // the very big maps: quick and bold, with a rolling snare
+    big: recipe({ bpm: 138, tr: 2, chords: [C, G, AM, EM, F, C, F, G, C, G, AM, EM, F, G, C, C], bass: [1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 2, 0], bl: 1.6, kick: [0, 8], snare: [4, 7, 12, 14, 15], hat: 2, sv: 0.13,
+      arp: { every: 2, pat: [0, 1, 2, 1], oct: 12, len: 0.9, wave: 'square', vol: 0.035 }, lead: [[[0, 0, 12, 2], [2, 1, 12, 2], [4, 2, 12, 4], [8, 0, 24, 4], [12, 2, 12, 4]], [[0, 2, 12, 3], [3, 0, 24, 1], [4, 2, 12, 4], [8, 1, 12, 8]]], when: (bar) => bar % 8 < 4 || bar >= 12, lv: 0.07 }),
+    // the last seconds of a round: a racing pulse that climbs
+    tense: {
+      bpm: 156, bars: 8, chords: [AM, AM, AM, AM, F, F, EM, EM],
+      play(A, n, bar, s, t, ch, sd) {
+        const up = bar >> 1;
+        A.mNote(ch[0] + (s % 2 ? 12 : 0) + up, t, sd * 0.8, 'triangle', 0.3);
+        if (s % 4 === 0) A.mDrum('kick', t, 0.5);
+        A.mDrum('hat', t, s % 2 ? 0.05 : 0.1);
+        if (s === 4 || s === 12 || (bar % 2 && s >= 12)) A.mDrum('snare', t, 0.14);
+        if (s % 8 === 0) A.mNote(ch[3] + 12 + up, t, sd * 3, 'square', 0.06); else if (s % 8 === 4) A.mNote(ch[2] + 12 + up, t, sd * 3, 'square', 0.06);
+      }
+    }
+  });
   const A = TR.audio = {
-    ctx: null, master: null, noiseBuf: null, muted: false, vol: 1,
+    ctx: null, master: null, sfx: null, noiseBuf: null, muted: false, vol: 1, sfxVol: 1,
     init() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -180,6 +252,7 @@
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.4 * this.vol;
       this.master.connect(this.ctx.destination);
+      this.sfx = this.ctx.createGain(); this.sfx.gain.value = this.sfxVol; this.sfx.connect(this.master);   // guns, steps and beeps: their own volume
       // Retro noise: a random on/off signal that only changes every few samples, like an old game console.
       // Four versions, from hissy to rumbly.
       const len = (this.ctx.sampleRate * 0.7) | 0;
@@ -213,6 +286,7 @@
       s.connect(g); g.connect(this.mGain); s.start(t); s.stop(t + d + 0.02);
     },
     // Call every frame with the tune that should be playing. Notes are booked a moment ahead, so the beat stays steady.
+    hasTune(n) { return !!TUNES[n]; },
     music(want) {
       const c = this.ctx; if (!c || c.state !== 'running' || !this.noiseBufs) return;
       if (!this.mGain) { this.mGain = c.createGain(); this.mGain.gain.value = this.musicVol * 0.9; this.mGain.connect(this.master); }
@@ -228,6 +302,7 @@
     },
     setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.4 * this.vol; },
     setVol(v) { this.vol = v; if (this.master) this.master.gain.value = this.muted ? 0 : 0.4 * v; },
+    setSfx(v) { this.sfxVol = v; if (this.sfx) this.sfx.gain.value = v; },
     // Volume that falls in 12 flat steps instead of a smooth fade.
     steps(g, vol, t, dur) { for (let i = 0; i < 12; i++) g.gain.setValueAtTime(vol * (1 - i / 12), t + dur * i / 12); g.gain.setValueAtTime(0, t + dur); },
     // A beep from a square or triangle wave. A slide between two notes jumps from note to note.
@@ -242,7 +317,7 @@
         o.frequency.setValueAtTime(440 * Math.pow(2, Math.round(12 * Math.log2(f / 440)) / 12), t + dur * i / n);
       }
       this.steps(g, vol * (tri ? 1.5 : 0.7), t, dur);
-      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+      o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + dur + 0.02);
     },
     noise(dur, vol, freq, type) {
       const c = this.ctx; if (!c) return;
@@ -251,7 +326,7 @@
       s.buffer = this.noiseBufs[type === 'highpass' || freq > 3000 ? 0 : freq > 1500 ? 1 : freq > 650 ? 2 : 3];
       const g = c.createGain();
       this.steps(g, vol * 0.42, t, dur);
-      s.connect(g); g.connect(this.master); s.start(t); s.stop(t + dur + 0.02);
+      s.connect(g); g.connect(this.sfx); s.start(t); s.stop(t + dur + 0.02);
     },
     play(name, vol) {
       if (!this.ctx) return;
