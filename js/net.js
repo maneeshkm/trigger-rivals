@@ -293,10 +293,12 @@
     clean(text, max) {
       return String(text == null ? '' : text).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max || 80).replace(BAD, (w) => '*'.repeat(w.length));
     },
+    bare(text) { return String(text == null ? '' : text).replace(/^\[[A-Z0-9]{2,4}\] /, ''); },
+    // what the room list says about a player's clan: the tag in front, the star, and a short clan id
+    clanOf(pl, name, lo) { const C = TR.Clan; pl.name = (C ? C.prefix(lo) : '') + name; if (C && C.star(lo)) pl.cs = 1; else delete pl.cs; const k = C ? C.key(lo) : ''; if (k) pl.ck = k; else delete pl.ck; return pl; },
     name(text, pid) {
-      // a clan tag in front, like [TRV], stays on
-      const m = /^\[([A-Z0-9]{2,4})\] /.exec(String(text == null ? '' : text)), n = this.nick(m ? String(text).slice(m[0].length) : text) || 'Player ' + (pid || 1);
-      return m && this.clean(m[1], 4).indexOf('*') < 0 ? '[' + m[1] + '] ' + n : n;
+      // a clan tag in front, like [TRV], is taken off here: it is put back from the player's checked clan card (see clan.js)
+      return this.nick(this.bare(text)) || 'Player ' + (pid || 1);
     },
     // the name you chose for yourself, tidied up; empty when there is none (or it was not a friendly word)
     nick(text) {
@@ -315,7 +317,7 @@
         sig = signal(PRE + code, {
           open: () => {
             this.on = true; this.state = 'room'; this.code = code; startTicker();
-            this.room = Object.assign({ code, playing: false, players: [{ pid: 1, name: this.name(name, 1), team: 0, lv: TR.Prog.level() }] }, set);
+            this.room = Object.assign({ code, playing: false, players: [this.clanOf({ pid: 1, name: '', team: 0, lv: TR.Prog.level() }, this.name(name, 1), this.ui.myLoadout ? this.ui.myLoadout() : null)] }, set);
             this.ui.room();
           },
           fail: (why) => { if (this.state !== 'opening') return; if (why === 'taken' && n < 5) tryCode(n + 1); else { this.reset(); this.ui.status(FAIL[why] || FAIL.offline, true); } },
@@ -589,9 +591,11 @@
           if (this.locked) { peer.link.send([['no', 'locked']]); setTimeout(() => this.drop(peer), 500); return; }   // (the owner locked the door)
           const spec = !!e[5], nSpec = r.players.filter((p) => p.spec).length;   // (someone who only watches takes no place on a team)
           if (e[1] !== VERSION || (spec ? nSpec >= MAX_SPEC : r.players.length - nSpec >= M.min(MAX_PLAYERS, r.cap[0] + r.cap[1]))) { peer.link.send([['no', e[1] !== VERSION ? 'version' : 'full']]); setTimeout(() => this.drop(peer), 500); return; }
-          peer.pid = nextPid++; peer.name = this.name(e[2], peer.pid); peer.lo = this.ui.loadout(e[3]);
-          while (r.players.some((p) => p.name === peer.name)) peer.name = (peer.name.slice(0, 10) + ' ' + peer.pid).slice(0, 12);
-          const t0 = this.teamSize(0), t1 = this.teamSize(1), team = spec ? 2 : t1 < r.cap[1] && (t1 < t0 || t0 >= r.cap[0]) ? 1 : 0, pl = { pid: peer.pid, name: peer.name, team, lv: M.max(1, M.min(100, e[4] | 0)) };
+          peer.pid = nextPid++; peer.lo = this.ui.loadout(e[3]);
+          let nick = this.name(e[2], peer.pid);
+          while (r.players.some((p) => this.bare(p.name) === nick)) nick = (nick.slice(0, 10) + ' ' + peer.pid).slice(0, 12);
+          const t0 = this.teamSize(0), t1 = this.teamSize(1), team = spec ? 2 : t1 < r.cap[1] && (t1 < t0 || t0 >= r.cap[0]) ? 1 : 0, pl = this.clanOf({ pid: peer.pid, name: '', team, lv: M.max(1, M.min(100, e[4] | 0)) }, nick, peer.lo);
+          peer.name = pl.name;
           if (spec) pl.spec = true;
           peer.spec = spec; r.players.push(pl);
           peer.link.send([['welcome', peer.pid, r]]);

@@ -590,6 +590,7 @@
       if (document.activeElement !== nm) nm.value = TR.Net.nick(S().name);
       document.querySelectorAll('#pfTabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === this.tab));
       if (this.tab === 'friends') { this.friendsRender(); return; }
+      if (this.tab === 'clan') { TR.Clan.render(body); return; }
       if (this.tab === 'tro') { body.innerHTML = TR.Plus.trophiesHtml(); return; }
       if (this.tab === 'best') { body.innerHTML = TR.Plus.bestsHtml(); return; }
       if (this.tab === 'hist') { body.innerHTML = TR.Fun.histHtml(); return; }

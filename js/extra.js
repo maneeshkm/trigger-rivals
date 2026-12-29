@@ -234,7 +234,7 @@
       msg('Pick a tool, then click or drag on the squares. Blue starts on the left, red on the right.');
     },
     // ---- clans ----
-    clan() { const c = String(S().clan || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); return c.length >= 2 && TR.Net.clean(c, 4).indexOf('*') < 0 ? c : ''; },
+    clan() { return TR.Clan ? TR.Clan.tag() : ''; },   // (the tag of the clan you made or were added to: see clan.js)
     tagged(name) { const c = this.clan(); return c ? '[' + c + '] ' + name : name; },
     // some bots belong to a clan too (always the same one)
     botTag(name) { let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const T = ['ACE', 'NOVA', 'ZAP', 'OWL', 'FOX']; return h % 3 === 0 ? '[' + T[h % T.length] + '] ' + name : name; },

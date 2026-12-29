@@ -46,7 +46,7 @@
   };
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const nameHtml = (c) => '<span class="' + (c.team === 0 ? 'cb' : 'cr') + '">' + (c.loadout && c.loadout.own ? '\u{1F451} ' : '') + esc(c.name) + '</span>';
+  const nameHtml = (c) => '<span class="' + (c.team === 0 ? 'cb' : 'cr') + '">' + crown(c) + esc(c.name) + '</span>';
   function setText(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
   function show(id, on) { $(id).classList.toggle('hidden', !on); }
 
@@ -768,7 +768,10 @@
   // is this the owner's proof? (asked for loadouts that come from other computers)
   function ownerOk(p) { if (typeof p !== 'string' || p.length !== 64) return false; if (!(p in proofSeen)) proofSeen[p] = sha256(p) === OWNER_H2; return proofSeen[p]; }
   const ownsCharm = (id) => (TR.CHARMS[id].owner ? isOwner() : !!(S().owned && S().owned['c_' + id]));
-  const crown = (c) => (c.loadout && c.loadout.own ? '\u{1F451} ' : '');   // the owner's name carries a crown
+  // the owner's name carries a crown, an admin's a shield, and the game owner's clan a star
+  const crown = (c) => { const lo = c.loadout; return lo ? (lo.own ? '\u{1F451} ' : lo.adm ? '\u{1F6E1}\uFE0F ' : '') + (lo.cl && TR.Clan.star(lo) ? '\u2605 ' : '') : ''; };
+  // admin powers: the owner has them, and so does a friend the owner gave an admin pass to (see clan.js)
+  const isAdmin = () => isOwner() || TR.Clan.isAdmin();
   const PUBLIC_URL = 'https://maneeshkm.github.io/trigger-rivals/';   // where invite links point when the game runs inside another page
   G.publicUrl = PUBLIC_URL;
   const ALL_FREE = false;
@@ -799,7 +802,8 @@
     if (!KOFX[S().ko] || !ownsKo(S().ko)) S().ko = '';
     if (!TR.CHARMS[S().charm] || !ownsCharm(S().charm)) S().charm = '';
     if (!TR.Plus.ownsPet(S().pet)) S().pet = '';
-    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit, skins: mySkins(), ko: S().ko, charm: S().charm, own: ownerProof, vp: ownsVp(S().vp) ? S().vp : '', title: TR.More.myTitle(), att: TR.Extra.attFor([S().primary, S().secondary]), pet: S().pet };
+    return { guns: [S().primary, S().secondary, S().melee, S().util], perk: S().perk, skin: S().skin, fit: S().fit, skins: mySkins(), ko: S().ko, charm: S().charm, own: ownerProof, vp: ownsVp(S().vp) ? S().vp : '', title: TR.More.myTitle(), att: TR.Extra.attFor([S().primary, S().secondary]), pet: S().pet,
+      cl: TR.Clan.token(), rv: TR.Clan.outList(), adm: isOwner() ? '' : TR.Clan.passToken() };
   }
   // one skin for every weapon that has one, picked at random, so bots show the skins too
   function botSkins() { const o = {}; for (const id in TR.SKINS) { const w = TR.SKINS[id].wep; if (!o[w] || Math.random() < 0.5) o[w] = id; } return o; }
@@ -817,8 +821,10 @@
     const guns = [PRIMARIES.includes(g[0]) ? g[0] : PRIMARIES[0], SECONDARIES.includes(g[1]) ? g[1] : SECONDARIES[0]];
     if (g.length > 2) guns.push(MELEES.includes(g[2]) ? g[2] : MELEES[0], UTILS.includes(g[3]) ? g[3] : UTILS[0]);
     const boss = ownerOk(lo && lo.own), ch = lo && TR.CHARMS[lo.charm];   // only the real owner may show the owner's things
+    TR.Clan.see(lo);   // (a newer "removed" list of a clan travels with loadouts)
     return { guns, perk, skin: lo && FINISHES[lo.skin] ? lo.skin : '', fit: lo && OUTFITS[lo.fit] && !OUTFITS[lo.fit].hidden && (!OUTFITS[lo.fit].owner || boss) ? lo.fit : '', skins: cleanSkins(lo && lo.skins), ko: lo && KOFX[lo.ko] ? lo.ko : '',
-      charm: ch && (!ch.owner || boss) ? lo.charm : '', own: boss ? lo.own : '', vp: lo && TR.VPAINTS[lo.vp] ? lo.vp : '', title: lo && TR.More.TITLES[lo.title] ? lo.title : '', pet: lo && TR.Plus.PETS[lo.pet] ? lo.pet : '' };
+      charm: ch && (!ch.owner || boss) ? lo.charm : '', own: boss ? lo.own : '', vp: lo && TR.VPAINTS[lo.vp] ? lo.vp : '', title: lo && TR.More.TITLES[lo.title] ? lo.title : '', pet: lo && TR.Plus.PETS[lo.pet] ? lo.pet : '',
+      cl: TR.Clan.card(lo), rv: TR.Clan.outOf(lo), adm: lo && !boss && TR.Clan.passOk(lo.adm) ? lo.adm : '' };   // only a checked clan card or admin pass is kept
   }
   const pvpOpen = () => ALL_FREE || S().botWins >= PVP_WINS;   // online play opens after 3 wins against bots (open for everyone in test mode)
 
@@ -919,7 +925,7 @@
     });
     TR.Prog.card(); $('hubDaily').classList.toggle('ready', dayReady());
     show('tutCard', !S().tut);   // first time here: offer the tutorial
-    show('hubAdmin', isOwner());
+    show('hubAdmin', isAdmin());
     if (G.ownerNew) { G.ownerNew = false; toast('\u{1F451} WELCOME, OWNER', 'You are signed in on this device. The Founder outfit and crown charm are on.', 8); }
     else if (S().tut && dayReady()) toast('\u{1F381} DAILY REWARD READY', I.touch ? 'Tap DAILY to claim it and take your free lucky spin.' : 'Press DAILY (or G) to claim it and take your free lucky spin.', 7);
     else toast(isOwner() ? '\u{1F451} LOBBY' : 'LOBBY', I.touch ? 'Tap PLAY for a random match, or walk onto a pad to pick a mode.' : 'Press PLAY (or Enter) for a random match, or walk onto a pad to pick a mode.', 6);
@@ -1225,7 +1231,7 @@
   function setPaused(p) {
     if (!G.inMatch) return;
     if (p && G.ew) ewClose();
-    G.paused = p; show('pause', p); show('loadout', false); show('settings', false); show('admin', false); show('btnAdmin', isOwner()); if (p) closeChat(false);
+    G.paused = p; show('pause', p); show('loadout', false); show('settings', false); show('admin', false); show('btnAdmin', isAdmin()); if (p) closeChat(false);
     $('pauseTitle').textContent = Net.live ? 'MENU' : 'PAUSED';
     show('pauseNet', Net.live); if (Net.live) $('pauseNet').textContent = 'Online: the match keeps going while this menu is open.' + (Net.isHost ? ' You made this room, so QUIT closes it for everyone.' : '');
     if (p) TR.Pol.pausePlayers();
@@ -2281,18 +2287,18 @@
   // Only opens for the signed-in owner. Everything here changes this device's own game: there is no server behind
   // the game, so it cannot see or change other players. The match powers work against bots and are off in online rooms.
   G.admin = {};   // the powers that are switched on (they last until you switch them off or close the game)
-  G.adm = (k) => !!G.admin[k] && isOwner() && !Net.live;
+  G.adm = (k) => !!G.admin[k] && isAdmin() && !Net.live;
   const ADMIN_POWERS = [['god', 'GOD MODE', 'Nothing can hurt you'], ['ammo', 'ENDLESS AMMO', 'Never reload'], ['onehit', 'ONE-HIT KNOCKOUTS', 'Every hit of yours is a knockout'], ['aim', 'PERFECT AIM', 'Shots go exactly where you point'],
     ['fast', 'SUPER SPEED', 'Run almost twice as fast'], ['jump', 'SUPER JUMP', 'Jump much higher'], ['moon', 'LOW GRAVITY', 'Float like on the moon'], ['fly', 'FLY', 'Hold Space to rise, C to sink'],
     ['wall', 'SEE THROUGH WALLS', 'Rival name tags show through walls'], ['hide', 'INVISIBLE TO BOTS', 'Rival bots never spot you'], ['peace', 'BOTS HOLD FIRE', 'Rival bots do not attack'], ['freeze', 'FREEZE RIVALS', 'Rival bots stand still']];
   const AD_TABS = [['acc', 'ACCOUNT'], ['pow', 'POWERS'], ['match', 'MATCH'], ['tools', 'TOOLS'], ['room', 'ROOM']];
   const BUILD = ((document.querySelector('script[src*="game.js?v="]') || {}).src || '').split('v=')[1] || 'unknown';
-  let adTab = 'acc', adSure = 0, adWep = 'rpg', adVeh = 'buggy', adSave = '', adFps = { n: 0, t: 0, v: 0 };
-  const adminSpeed = () => (isOwner() && !Net.live && G.inMatch && G.admin.speed > 0 ? G.admin.speed : 1);
+  let adTab = 'acc', adSure = 0, adWep = 'rpg', adVeh = 'buggy', adSave = '', adFps = { n: 0, t: 0, v: 0 }, adPass = { fid: '', note: '', out: '' };
+  const adminSpeed = () => (isAdmin() && !Net.live && G.inMatch && G.admin.speed > 0 ? G.admin.speed : 1);
   function adMsg(text, warn) { const el = $('adTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); }
   function adminTick(dt) {
     const p = G.player;
-    if (!p || !p.alive || !isOwner() || Net.live) return;
+    if (!p || !p.alive || !isAdmin() || Net.live) return;
     if (G.admin.god && p.hp < p.maxHp) p.hp = p.maxHp;
     if (G.admin.ammo) for (const w of p.weapons) { if (w.def && w.def.mag && w.ammo < w.def.mag) w.ammo = w.def.mag; w.reloadT = 0; }
     if (!G.inMatch || G.phase === 'hub' || p.veh || p.ride) return;
@@ -2321,7 +2327,7 @@
   function renderAdmin() {
     const p = G.player, online = Net.live || Net.on, fight = G.inMatch && G.phase === 'live' && !online && !!p && !p.ghost, ko = fight && G.rule === 'ko', F = { off: !fight };
     const canBot = fight && ['ko', 'ffa', 'tdm', 'koth', 'zones', 'gun'].indexOf(G.rule) >= 0;
-    $('adTabs').innerHTML = AD_TABS.map((t) => '<button class="' + (t[0] === adTab ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('');
+    $('adTabs').innerHTML = AD_TABS.concat(isOwner() ? [['pass', 'PASSES']] : []).map((t) => '<button class="' + (t[0] === adTab ? 'on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>').join('');
     let h = '';
     if (adTab === 'acc') {
       h += adRow('Money', 'you have <b>' + cash(S().money || 0) + '</b>', adBtn('money', '+ $10,000', { v: 10000 }) + adBtn('money', '+ $100,000', { v: 100000 }) + adBtn('money', '+ $1,000,000', { v: 1000000 }) + '<input class="adin" id="adMoneyIn" type="number" min="0" step="1000" placeholder="amount">' + adBtn('setMoney', 'SET MONEY'));
@@ -2348,8 +2354,15 @@
     } else if (adTab === 'tools') {
       h += adRow('Screen', '', adBtn('fps', 'FPS AND POSITION: ' + (G.admin.fps ? 'ON' : 'OFF'), { on: !!G.admin.fps }) + adBtn('nohud', 'HIDE THE SCREEN PANELS: ' + (G.admin.nohud ? 'ON' : 'OFF'), { on: !!G.admin.nohud }));
       h += adRow('Build', 'this game is build <b>' + esc(BUILD) + '</b>', adBtn('build', 'CHECK THE PUBLIC LINK'));
-      h += adRow('Play numbers', 'how often the public link was opened and played', adBtn('nums', 'SHOW THE NUMBERS')) + '<div id="adNums"></div>';
+      if (isOwner()) h += adRow('Play numbers', 'how often the public link was opened and played', adBtn('nums', 'SHOW THE NUMBERS')) + '<div id="adNums"></div>';
       h += '<div class="adnote">Tip for screenshots: switch on FLY and FREEZE RIVALS in POWERS, then HIDE THE SCREEN PANELS here. U opens this panel again.</div>';
+    } else if (adTab === 'pass') {
+      const list = Array.isArray(S().passes) ? S().passes : [];
+      h += '<h2>Give a friend admin powers <i>ask for their friend code: they find it under PROFILE, then CLAN</i></h2><div class="adrow"><input class="adin" id="adPassFid" type="text" maxlength="6" autocomplete="off" spellcheck="false" placeholder="FRIEND CODE"><input class="adin" id="adPassNote" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="THEIR NAME">' +
+        adBtn('passMake', '1 DAY', { v: 1 }) + adBtn('passMake', '7 DAYS', { v: 7 }) + adBtn('passMake', '30 DAYS', { v: 30 }) + adBtn('passMake', 'NO END DATE', { v: 0 }) + '</div>';
+      h += '<textarea class="adin" id="adPassOut" readonly spellcheck="false" placeholder="The pass shows here. Send it to your friend: they paste it under PROFILE, then CLAN, and press USE CODE."></textarea><div class="adrow" style="margin-top:8px">' + adBtn('passCopy', 'COPY THE PASS', { off: !adPass.out }) + '</div>';
+      h += adRow('Passes you gave', list.length ? 'this list is only a note for you' : 'none yet', list.map((q) => adBtn('passForget', esc((q.n || q.f) + ' \u00b7 ' + q.f + ' \u00b7 ' + (q.e ? (q.e < Math.floor(Date.now() / 86400000) ? 'ended' : 'until ' + new Date(q.e * 86400000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })) : 'no end date')).toUpperCase() + ' \u2715', { v: q.f })).join(''));
+      h += '<div class="adnote">An admin gets this panel: money, levels, unlocks, the powers against bots and the room controls. They do not get your owner look or the play numbers, and they cannot make passes. A pass works on one device only and cannot be taken back early, so pick an end date if you are not sure.</div>';
     } else {
       const r = Net.room, mine = Net.on && Net.isHost && r;
       if (!mine) h += '<div class="adnote">Make an online room first (ONLINE, CREATE ROOM). In a room you made, you can lock the door and remove a player. There are no match powers online.</div>';
@@ -2361,6 +2374,7 @@
     }
     $('adBody').innerHTML = h;
     if ($('adSave')) $('adSave').value = adSave;
+    if ($('adPassFid')) { $('adPassFid').value = adPass.fid; $('adPassNote').value = adPass.note; $('adPassOut').value = adPass.out; }
   }
   // what each button does. Returns the line to show (or nothing).
   const AD = {
@@ -2466,19 +2480,39 @@
       fetch(PUBLIC_URL + '?t=' + Date.now()).then((r) => r.text()).then((t) => { const m = /game\.js\?v=(\d+)/.exec(t), v = m ? m[1] : ''; adMsg(!v ? 'Could not read the build of the public link.' : v === BUILD ? 'The public link is on the same build as this game: ' + v + '.' : 'The public link is on build ' + v + '. This game is build ' + BUILD + '.', !v || v !== BUILD); }, () => adMsg('Could not reach the public link from here. This game is build ' + BUILD + '.', true));
       return null;
     },
-    nums() { setTimeout(adminNumbers, 0); return null; },
+    nums() { if (isOwner()) setTimeout(adminNumbers, 0); return null; },
+    passMake(v) {
+      if (!isOwner()) return;
+      const fid = adPass.fid = adPass.fid.toUpperCase().replace(/[^A-Z0-9]/g, ''), note = adPass.note = Net.clean(adPass.note, 12).replace(/[^\w \-]/g, '').trim();
+      if (!/^[A-Z2-9]{6}$/.test(fid)) { adPass.out = ''; return ['Type your friend\'s friend code first: 6 letters and numbers.', true]; }
+      if (fid === TR.More.fid()) { adPass.out = ''; return ['That is your own code. You are the owner already.', true]; }
+      const code = TR.Clan.passMake(fid, +v);
+      if (!code) { adPass.out = ''; return ['The pass could not be made on this device. Sign in again with your owner link.', true]; }
+      const list = (Array.isArray(S().passes) ? S().passes : []).filter((q) => q.f !== fid);
+      list.unshift({ f: fid, n: note, e: +v > 0 ? Math.floor(Date.now() / 86400000) + (+v) : 0 }); S().passes = list.slice(0, 30); TR.save.store();
+      adPass.out = code; A.play('buy');
+      return 'Admin pass for ' + (note || fid) + ', good ' + TR.Clan.passText(code) + '. Send it to them: they paste it under PROFILE, then CLAN.';
+    },
+    passCopy() {
+      if (!adPass.out) return;
+      const no = () => adMsg('Could not copy by itself. Select the pass and copy it.', true);
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(adPass.out).then(() => adMsg('Pass copied. Send it to your friend.'), no); else no(); } catch (x) { no(); }
+      A.play('ui'); return null;
+    },
+    passForget(v) { S().passes = (Array.isArray(S().passes) ? S().passes : []).filter((q) => q.f !== v); TR.save.store(); A.play('ui'); return 'Taken off your list. The pass itself keeps working until its end date.'; },
     lock() { if (!Net.on || !Net.isHost) return; Net.locked = !Net.locked; A.play('ui'); return Net.locked ? 'The room is locked. Nobody new can come in until you unlock it.' : 'The room is open again.'; },
     kick(v) { const q = Net.room && (Net.room.players || []).find((x) => x.pid === +v); if (!q || !Net.kick(+v)) return ['That player is not in the room any more.', true]; A.play('ui'); return q.name + ' was removed from the room.'; }
   };
   function adReload() { if (TR.debug.noReload) return; setTimeout(() => location.reload(), 900); }
   function adminClick(e) {
     const tab = e.target.closest('#adTabs button'), pw = e.target.closest('.adt'), b = e.target.closest('.adb');
-    if (!isOwner()) return;
+    if (!isAdmin()) return;
     A.init();
-    if (tab) { adTab = tab.dataset.t; adSure = 0; A.play('ui'); renderAdmin(); adMsg(''); return; }
+    if (tab) { if (tab.dataset.t === 'pass' && !isOwner()) return; adTab = tab.dataset.t; adSure = 0; A.play('ui'); renderAdmin(); adMsg(''); return; }
     if (pw) { const k = pw.dataset.p, a = ADMIN_POWERS.find((x) => x[0] === k); if (!a || Net.live || Net.on) return; G.admin[k] = !G.admin[k]; A.play('ui'); renderAdmin(); adMsg(a[1] + ' is ' + (G.admin[k] ? 'on. It stays on until you switch it off or close the game.' : 'off.')); return; }
     if (!b || b.disabled || !AD[b.dataset.a]) return;
     if ($('adSave')) adSave = $('adSave').value;
+    if ($('adPassFid')) { adPass.fid = $('adPassFid').value; adPass.note = $('adPassNote').value; }
     if (b.dataset.a !== 'reset') adSure = 0;
     const out = AD[b.dataset.a](b.dataset.v);
     if ($('admin').classList.contains('hidden')) return;
@@ -2487,16 +2521,18 @@
     if (Array.isArray(out)) adMsg(out[0], out[1]); else adMsg(out || '');
   }
   function adminHud(dt) {
-    if (!G.admin.fps || !isOwner()) return;
+    if (!G.admin.fps || !isAdmin()) return;
     const f = adFps, p = G.player; f.n++; f.t += dt;
     if (f.t < 0.5) return;
     f.v = Math.round(f.n / f.t); f.n = 0; f.t = 0;
     setText($('adHud'), f.v + ' FPS   x ' + p.x.toFixed(1) + '  y ' + p.y.toFixed(1) + '  z ' + p.z.toFixed(1) + '   ' + (World.def ? World.def.name : '') + '   ' + G.chars.length + ' players   build ' + BUILD);
   }
   function openAdmin() {
-    if (!isOwner()) return;
+    if (!isAdmin()) return;
+    if (adTab === 'pass' && !isOwner()) adTab = 'acc';
     I.keys = {}; I.L = I.R = false;
     if (G.inMatch) { G.paused = true; show('pause', false); show('loadout', false); unlock(); }
+    setText($('adTitle'), (isOwner() ? '\u{1F451}' : '\u{1F6E1}\uFE0F') + ' ADMIN PANEL');
     show('admin', true); adSure = 0; renderAdmin();
     adMsg('Only your owner account can open this panel. It changes your own game on this device.');
   }
@@ -2554,6 +2590,10 @@
   }
   // Owner code: unlocks the balisong on this device without paying.
   function redeem() {
+    if (/^(A1|C1)\./.test($('loCode').value.trim())) {   // a clan invite or an admin pass
+      const out = TR.Clan.use($('loCode').value); A.init(); A.play(out[1] ? 'empty' : 'level'); loMsg(out[0], !!out[1]); if (!out[1]) $('loCode').value = '';
+      return;
+    }
     if (ownerSignIn($('loCode').value)) {   // the owner's key also works here, for places where the link cannot be used
       S().ownerKey = $('loCode').value.trim(); S().owned = S().owned || {}; S().owned.balisong = true; S().fit = 'founder'; S().charm = 'crown'; TR.save.store(); $('loCode').value = '';
       A.init(); A.play('level'); loMsg('Signed in as the owner. The Founder outfit and the Founder\'s Crown charm are yours, and they are on.'); renderLoadout(true);
@@ -2665,7 +2705,7 @@
   function myName() {
     const raw = Net.clean($('onName').value, 12);
     S().name = raw; TR.save.store();
-    return TR.Extra.tagged(Net.name(raw, 1 + ((Math.random() * 98) | 0)));
+    return Net.name(raw, 1 + ((Math.random() * 98) | 0));   // (your clan tag is added from your clan card)
   }
   function openRoom() {
     G.inMatch = false; G.paused = false; G.phase = '';
@@ -2709,7 +2749,7 @@
     const cap = Array.isArray(r.cap) ? r.cap : [3, 3], players = Array.isArray(r.players) ? r.players : [], V = Net.voice;
     for (let t = 0; t < 2; t++) {
       const mine = players.filter((p) => p.team === t);
-      let h = mine.map((p) => '<div class="pl' + (p.pid === Net.pid ? ' you' : '') + '">' + esc(p.name) + (p.pid === Net.pid ? ' (you)' : '') + (p.lv ? TR.Prog.badge(p.lv) : '') + (V.talking[p.pid] ? ' \u{1F50A}' : '') + (p.pid === 1 ? '<i>HOST</i>' : '') + TR.Pol.Mod.btns(p) + '</div>').join('');
+      let h = mine.map((p) => '<div class="pl' + (p.pid === Net.pid ? ' you' : '') + '">' + (p.cs ? '\u2605 ' : '') + esc(p.name) + (p.pid === Net.pid ? ' (you)' : '') + (p.ck && p.pid !== Net.pid && p.ck === TR.Clan.myKey() ? '<i class="mate">CLAN</i>' : '') + (p.lv ? TR.Prog.badge(p.lv) : '') + (V.talking[p.pid] ? ' \u{1F50A}' : '') + (p.pid === 1 ? '<i>HOST</i>' : '') + TR.Pol.Mod.btns(p) + '</div>').join('');
       for (let i = mine.length; i < Math.min(8, cap[t] | 0); i++) h += r.bots ? '<div class="pl open">Bot<i>BOT</i></div>' : '<div class="pl open">Open place</div>';
       const el = $(t ? 'roomR' : 'roomB');
       if (el._h !== h) { el._h = h; el.innerHTML = h; }
@@ -2753,7 +2793,7 @@
         : 'Waiting for ' + ((players.find((p) => p.pid === 1) || {}).name || 'the host') + ' to start the match.';
     show('roomStart', host); $('roomStart').disabled = !!r.playing;
     show('roomHostOnly', !host);
-    show('roomCopy', true); show('roomAdmin', isOwner() && host);
+    show('roomCopy', true); show('roomAdmin', isAdmin() && host);
     show('roomBalance', host && !big && players.filter((p) => !p.spec).length > 2); $('roomBalance').disabled = !!r.playing;
   }
   // START MATCH (only the player who made the room): work out who plays where, then tell everyone.
@@ -2789,10 +2829,11 @@
     World.load(def); FX.clear();
     G.all = null; World.grav = 0; G.env = null; G.sky = null; G.pings = []; G.rules = TR.Fun.cleanRules(cfg.rules); G.rulesNext = null; G.fixed = !!G.rules.snipe; TR.Fun.matchStart();
     G.chars = []; G.earned = 0;
+    for (const e of list) if (e && e.lo) TR.Clan.see(e.lo);   // (learn every clan's newest "removed" list before the names are made)
     list.forEach((e, i) => {
       e = e || {};
-      const mine = e.pid === Net.pid, team = ffa ? (mine ? 0 : 1) : e.team === 1 ? 1 : 0;   // (Free-for-all: on your screen you are blue and everyone else is red)
-      const c = new TR.Char(i, e.pid ? Net.name(e.name, i + 1) : Net.clean(e.name, 12) || 'Bot', team, mine, cleanLoadout(e.lo));
+      const lo = cleanLoadout(e.lo), mine = e.pid === Net.pid, team = ffa ? (mine ? 0 : 1) : e.team === 1 ? 1 : 0;   // (Free-for-all: on your screen you are blue and everyone else is red)
+      const c = new TR.Char(i, e.pid ? TR.Clan.prefix(lo) + Net.name(e.name, i + 1) : Net.clean(e.name, 12) || 'Bot', team, mine, lo);
       c.human = !!e.pid; c.pid = e.pid | 0; c.lv = e.pid ? TR.clamp(e.lv | 0, 0, 100) : 0;
       if (e.hp > 0) c.hpFixed = Math.min(SOLO_HP, +e.hp);
       c.dmgMul = TR.clamp(+e.dm || 1, 0.1, 3);
@@ -2831,6 +2872,7 @@
     roomSay(name, text) { if (TR.Pol.Mod.mutedName(name)) return; roomLine(name, text); if ($('room').classList.contains('hidden') === false) A.play('chat', 0.5); },
     start: netMatch,
     loadout: cleanLoadout,
+    myLoadout: () => myLoadout(),
     say(c, text) { if (c && c.pid && TR.Pol.Mod.isMuted(c.pid)) return; say(c, text); },
     round(n, wins) {
       if (!G.inMatch) return;
@@ -3304,7 +3346,7 @@
       if (inHub && e.code === 'KeyJ') { openProfile(); return; }
       if (inHub && e.code === 'KeyO') { toOnline(); return; }
       if (code === 'KeyN' && Net.live && Net.voice.ok) { Net.voice.setMic(!Net.voice.mic); return; }
-      if (e.code === 'KeyU' && isOwner()) { if ($('admin').classList.contains('hidden')) openAdmin(); else closeAdmin(); return; }
+      if (e.code === 'KeyU' && isAdmin()) { if ($('admin').classList.contains('hidden')) openAdmin(); else closeAdmin(); return; }
       if (code === 'KeyM') { if ($('loadout').classList.contains('hidden')) openLoadout(); else closeLoadout(); }
       else if (code === 'KeyP') { if (G.paused) { setPaused(false); lock(); } else { setPaused(true); unlock(); } }
       else if (e.code === 'Escape' && !document.pointerLockElement && !G.paused) setPaused(true);
@@ -3330,6 +3372,16 @@
     kcBtn(); $('setKc').onclick = () => { S().killcam = S().killcam === false; TR.save.store(); A.init(); A.play('ui'); kcBtn(); };
     $('setMusic').oninput = (e) => { S().music = parseFloat(e.target.value); A.init(); A.setMusic(S().music); TR.save.store(); $('setMusicN').textContent = Math.round(S().music * 100) + '%'; };
     A.setMusic(S().music >= 0 ? S().music : 0.5);
+    TR.Clan.init({
+      modal,
+      // your clan or your admin pass changed: the tag in front of your name and the ADMIN button follow
+      refresh() {
+        const p = G.player;
+        if (p && !Net.live && (G.phase === 'hub' || !G.inMatch)) { p.name = playerName(); if (p.loadout) { p.loadout.cl = TR.Clan.token(); p.loadout.rv = TR.Clan.outList(); p.loadout.adm = isOwner() ? '' : TR.Clan.passToken(); } }
+        if (G.inMatch && G.phase === 'hub') show('hubAdmin', isAdmin());
+        if (Net.on) Net.setLoadout(myLoadout());   // (in a room: the others learn about it straight away)
+      }
+    });
     TR.Pol.init({
       // a screen opened from the lobby or the pause menu: the game waits behind it (quiet = no pause menu is shown)
       pause(on, quiet) {

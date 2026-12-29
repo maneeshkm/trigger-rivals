@@ -7,9 +7,10 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 41;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 42;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['Clans with an owner', 'Make a clan, then add friends with their friend code. Officers can add members too. PROFILE, then CLAN.'],
     ['Left-handed buttons', 'On a phone, swap the stick and the buttons. SETTINGS, then LEFT-HANDED.'],
     ['Your language', 'The game starts in the language of your device when it has it. Change it in SETTINGS.'],
     ['Tips while it loads', 'The loading screen shows a new tip each time.'],
