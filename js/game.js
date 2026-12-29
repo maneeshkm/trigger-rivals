@@ -1015,7 +1015,7 @@
   }
 
   function startRound() {
-    FX.clear(); TR.Nades.clear(); TR.Phys.scatter();
+    FX.clear(); TR.Nades.clear(); TR.Phys.scatter(); World.glassReset();
     TR.Veh.reset(); TR.More.roundStart();
     for (const q of G.pows || []) q.t = 0;   // every power-up is back for the new round
     G.teamKills = [0, 0]; G.teamDmg = [0, 0]; G.roundT = TR.Team.TIMES[G.rule] || (G.ffa ? (World.big ? BIG_TIME : FFA_TIME) : G.rule === 'boss' ? 300 : ROUND_TIME); G.phase = 'countdown'; G.lastCount = 4;
@@ -1348,7 +1348,7 @@
       if (G.phaseT <= 0) { if (G.matchOver) { endPodium(); endMatch(); return; } if (!Net.live || Net.isHost) { G.round++; startRound(); } }
     }
     TR.Plus.step(dt); TR.Fun.step(dt); TR.All.step(dt);
-    FX.update(dt); TR.Nades.update(dt); TR.Phys.update(dt); chatStep();
+    FX.update(dt); TR.Nades.update(dt); TR.Phys.update(dt); if (World.panes.length) World.glassTick(dt); chatStep();
     // camera
     const cam = G.cam, d = p.wep ? p.wep.def : null;
     cam.roll = 0;
@@ -1821,7 +1821,7 @@
     }
     TR.Veh.draw(); if (G.inMatch) { TR.More.draw(); TR.Team.draw(); }
     TR.Plus.draw(); TR.Fun.draw();
-    TR.Phys.draw(); FX.draw(); TR.Pol.shadows();
+    TR.Phys.draw(); FX.draw(); TR.Pol.shadows(); if (World.panes.length) World.drawGlass(G.cam);
     if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium && !G.replay && !G.player.prop && !G.player.ride) drawViewmodel(); }
     R.render(G.cam, TR.Plus.env(envNow(), G.paused ? 0 : G.dt || 0));
   }

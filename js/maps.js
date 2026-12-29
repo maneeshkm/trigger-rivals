@@ -599,6 +599,111 @@
   ];
 
 
+  // ---------- buildings you can walk into ----------
+  // P places the boxes: P.S a solid one, P.D a decoration, P.G a pane of glass. Each takes (x, z, size x, size z, height, colour, from y).
+  // One wall with doorways and windows cut out of it. ax 'x': the wall runs along x at z = c0; ax 'z': it runs along z at x = c0.
+  // cuts: [{ a: middle along the wall, w: width, y: bottom, h: height, glass }]. Openings one above the other share a and w.
+  function wallRun(P, ax, c0, th, a0, a1, y0, h, col, cuts) {
+    const put = (a, w, y, hh) => { if (w < 0.02 || hh < 0.02) return; if (ax === 'x') P.S(a, c0, w, th, hh, col, y0 + y); else P.S(c0, a, th, w, hh, col, y0 + y); };
+    const colsOf = [];
+    for (const q of cuts) { let k = colsOf.find((v) => Math.abs(v.a - q.a) < 0.01); if (!k) colsOf.push(k = { a: q.a, w: q.w, list: [] }); k.list.push(q); }
+    colsOf.sort((p, q) => p.a - q.a);
+    let cur = a0;
+    for (const k of colsOf) {
+      const l = k.a - k.w / 2, r = k.a + k.w / 2;
+      put((cur + l) / 2, l - cur, 0, h);                                   // the wall up to this opening
+      let y = 0;
+      for (const q of k.list.sort((p, v) => p.y - v.y)) {
+        put(k.a, k.w, y, q.y - y);
+        if (q.glass) { if (ax === 'x') P.G(k.a, c0, k.w, 0.08, q.h, y0 + q.y); else P.G(c0, k.a, 0.08, k.w, q.h, y0 + q.y); }
+        y = q.y + q.h;
+      }
+      put(k.a, k.w, y, h - y);
+      cur = r;
+    }
+    put((cur + a1) / 2, a1 - cur, 0, h);
+  }
+  // A flat slab with one hole in it (for stairs). Rectangles are [x0, z0, x1, z1].
+  function slab(P, R, H, y, th, col) {
+    const put = (x0, z0, x1, z1) => { if (x1 - x0 > 0.05 && z1 - z0 > 0.05) P.S((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, th, col, y); };
+    if (!H) { put(R[0], R[1], R[2], R[3]); return; }
+    put(R[0], R[1], H[0], R[3]); put(H[2], R[1], R[2], R[3]); put(H[0], H[3], H[2], R[3]); put(H[0], R[1], H[2], H[1]);
+  }
+  // The shell of a building: four walls with a doorway and windows, a floor for every storey, stairs between them and up to the roof.
+  //   o.floors storeys, o.side which wall has the door (0 = the +z wall, 1 = the -x wall), o.dw / o.dh the doorway,
+  //   o.cols(length, middle, ax) where the windows are, o.windows false = none, o.roof its colour, o.eave how far it sticks out, o.y the ground it stands on.
+  function shell(P, x, z, sx, sz, h, wc, o) {
+    o = o || {};
+    const t = o.t || 0.3, F = o.floors || 1, fh = h / F, y0 = o.y || 0, side = o.side || 0;
+    const dw = o.dw || 1.8, dh = Math.min(o.dh || 2.3, fh);
+    const snap = (v) => Math.floor(v) + 0.5;   // a doorway sits on the middle of a square of the bots' map, so the bots find it
+    const sill = o.sill === undefined ? 0.9 : o.sill, wh = o.wh || Math.min(1.9, fh - sill - 0.4), ww = o.ww || 1.3;   // (tall enough to climb through once the glass is gone)
+    const cols = o.cols || ((L, c) => { const r = []; for (let u = -L / 2 + 1.6; u <= L / 2 - 1.5; u += 2.7) r.push(c + u); return r; });
+    const wall = (ax, c0, a0, a1, mid, door) => {
+      const cuts = [];
+      let da = null;
+      if (door) {
+        da = snap(mid); cuts.push({ a: da, w: dw, y: 0, h: dh });
+        if (o.windows !== false) for (let f = 1; f < F; f++) cuts.push({ a: da, w: dw, y: f * fh + sill, h: wh, glass: true });
+      }
+      if (o.windows !== false) for (const a of cols(a1 - a0, mid, ax)) {
+        if (da !== null && Math.abs(a - da) < (ww + dw) / 2 + 0.35) continue;
+        if (a - ww / 2 < a0 + 0.25 || a + ww / 2 > a1 - 0.25) continue;
+        for (let f = 0; f < F; f++) cuts.push({ a, w: ww, y: f * fh + sill, h: wh, glass: true });
+      }
+      wallRun(P, ax, c0, t, a0, a1, y0, h, wc, cuts);
+      return da;
+    };
+    const X0 = x - sx / 2, X1 = x + sx / 2, Z0 = z - sz / 2, Z1 = z + sz / 2;
+    const d0 = wall('x', Z1 - t / 2, X0, X1, x, side === 0);
+    wall('x', Z0 + t / 2, X0, X1, x, false);
+    const d1 = wall('z', X0 + t / 2, Z0 + t, Z1 - t, z, side === 1);
+    wall('z', X1 - t / 2, Z0 + t, Z1 - t, z, false);
+    const ev = o.eave === undefined ? 0.25 : o.eave, rc = o.roof || dk(wc, 0.8), roofR = [X0 - ev, Z0 - ev, X1 + ev, Z1 + ev], rt = o.rt || 0.3;
+    if (F < 2) { slab(P, roofR, null, y0 + h, rt, rc); return side ? d1 : d0; }
+    // stairs: two lanes along the back wall. Even flights climb one way in the lane by the wall, odd flights come back in the lane beside it.
+    const n = Math.ceil(fh / 0.5), rise = fh / n, run = n * 0.6, lw = 1.3, u0 = x - run / 2, u1 = x + run / 2, vA = Z0 + t, vB = vA + lw, vC = vB + lw;
+    const fc = o.floor || dk(wc, 0.62), sc = o.stairs || dk(wc, 0.5);
+    for (let f = 1; f <= F; f++) {
+      const H = f % 2 ? [u0, vA, u1, vB] : [u0, vB, u1, vC];
+      if (f === F) slab(P, roofR, H, y0 + h, rt, rc); else slab(P, [X0 + t, Z0 + t, X1 - t, Z1 - t], H, y0 + f * fh - 0.25, 0.25, fc);
+    }
+    for (let j = 0; j < F; j++) for (let i = 0; i < n; i++) {
+      const u = j % 2 ? u1 - (i + 0.5) * 0.6 : u0 + (i + 0.5) * 0.6;
+      P.S(u, (j % 2 ? vB : vA) + lw / 2, 0.6, lw, (i + 1) * rise, sc, y0 + j * fh);
+    }
+    return side ? d1 : d0;
+  }
+  // A tower you climb on the inside: steps wind up round the walls to a deck at the top.
+  function tower(P, x, z, w, h, wc, sc) {
+    const t = 0.3, wi = w - 2 * t, c = wi / 4, da = Math.floor(x) + 0.5;
+    const back = []; for (let y = 2.6; y + 1.2 < h - 0.6; y += 3) back.push({ a: x, w: 1.1, y, h: 1.2, glass: true });
+    wallRun(P, 'x', z + w / 2 - t / 2, t, x - w / 2, x + w / 2, 0, h, wc, [{ a: da, w: 1.4, y: 0, h: 2.3 }]);
+    wallRun(P, 'x', z - w / 2 + t / 2, t, x - w / 2, x + w / 2, 0, h, wc, back);
+    wallRun(P, 'z', x - w / 2 + t / 2, t, z - wi / 2, z + wi / 2, 0, h, wc, []);
+    wallRun(P, 'z', x + w / 2 - t / 2, t, z - wi / 2, z + wi / 2, 0, h, wc, []);
+    const ring = [[-1.5, 1.5], [-1.5, 0.5], [-1.5, -0.5], [-1.5, -1.5], [-0.5, -1.5], [0.5, -1.5], [1.5, -1.5], [1.5, -0.5], [1.5, 0.5], [1.5, 1.5], [0.5, 1.5], [-0.5, 1.5]];
+    const n = Math.round(h / 0.5);
+    for (let k = 0; k < n; k++) {
+      const q = ring[k % 12], top = (k + 1) * 0.5, last = k === n - 1;
+      if (k < 2) P.S(x + q[0] * c, z + q[1] * c, c, c, top, sc, 0); else P.S(x + q[0] * c, z + q[1] * c, c, c, last ? 0.15 : 0.25, sc, top - (last ? 0.15 : 0.25));
+    }
+    // the deck: open above the last five steps, so your head has room on the way up (you are still half over the step behind you when you step up)
+    P.S(x, z, 2 * c, 2 * c, 0.15, sc, h - 0.15);
+    for (let r = 0; r < 12; r++) { let open = false; for (let k = n - 5; k < n; k++) if (k % 12 === r) open = true; if (!open) P.S(x + ring[r][0] * c, z + ring[r][1] * c, c, c, 0.15, sc, h - 0.15); }
+    P.D(da - 0.74, z + w / 2 + 0.62, 0.08, 1.2, 2.2, dk(wc, 0.45), 0);          // the door, standing open
+  }
+  // An airfield control tower: the climbing tower with a room of glass on top.
+  function ctower(P, x, z, h, wc) {
+    const cab = [0.3, 0.34, 0.4], white = [0.93, 0.93, 0.9];
+    tower(P, x, z, 5, h, wc, dk(wc, 0.6));
+    P.S(x, z + 3.1, 7.4, 1.2, 0.3, cab, h - 0.3); P.S(x, z - 3.1, 7.4, 1.2, 0.3, cab, h - 0.3); P.S(x - 3.1, z, 1.2, 5, 0.3, cab, h - 0.3); P.S(x + 3.1, z, 1.2, 5, 0.3, cab, h - 0.3);
+    const panes = (m, g) => [-g, 0, g].map((u) => ({ a: m + u, w: 1.9, y: 0.9, h: 1.3, glass: true }));
+    wallRun(P, 'x', z + 3.55, 0.3, x - 3.7, x + 3.7, h, 2.8, cab, panes(x, 2.25)); wallRun(P, 'x', z - 3.55, 0.3, x - 3.7, x + 3.7, h, 2.8, cab, panes(x, 2.25));
+    wallRun(P, 'z', x - 3.55, 0.3, z - 3.4, z + 3.4, h, 2.8, cab, panes(z, 2.1)); wallRun(P, 'z', x + 3.55, 0.3, z - 3.4, z + 3.4, h, 2.8, cab, panes(z, 2.1));
+    P.S(x, z, 8, 8, 0.3, white, h + 2.8);
+  }
+
   // ---------- the very big maps (Free-for-all only) ----------
   // A town in the middle, two airfields with runways, army camps, farms, hills and ponds, with vehicles parked all over.
   // Like every map they are point-symmetric: whatever is built on one half is mirrored on the other.
@@ -606,6 +711,7 @@
     const hx = def.hx, hz = def.hz, fx = T.flip || 1, keep = [], veh = def.vehicles = [];
     const S = (x, z, sx, sz, h, c, y) => b.sym(x * fx, z, sx, sz, h, c, { y: y || 0, flat: true });   // solid
     const D = (x, z, sx, sz, h, c, y, e) => nsym(b, x * fx, z, sx, sz, h, c, y, e);                      // decoration
+    const P = { S, D, G: (x, z, sx, sz, h, y) => { b.glass(x * fx, z, sx, sz, h, T.glass, y); b.glass(-x * fx, -z, sx, sz, h, T.glass, y); } };   // (for the walk-in buildings)
     const hold = (x, z, sx, sz) => keep.push([x * fx - sx / 2, z - sz / 2, x * fx + sx / 2, z + sz / 2]);  // ground that stays clear of trees and rocks
     const taken = (x, z, m) => {
       for (const k of keep) if ((x > k[0] - m && x < k[2] + m && z > k[1] - m && z < k[3] + m) || (-x > k[0] - m && -x < k[2] + m && -z > k[1] - m && -z < k[3] + m)) return true;
@@ -623,20 +729,17 @@
 
     // ---- houses ----
     function house(x, z, sx, sz, h, wc, rc, steps) {
-      S(x, z, sx, sz, h, wc);
-      D(x, z, sx + 0.5, sz + 0.5, 0.3, rc, h); D(x, z, sx - 1.4, sz - 1.4, 0.45, dk(rc, 0.85), h + 0.3);
-      D(x, z, sx + 0.12, sz + 0.12, 0.5, dk(wc, 0.72), 0);
-      const floors = Math.max(1, Math.floor((h - 0.6) / 3.1));
-      for (let f = 0; f < floors; f++) {
-        const y = 1.3 + f * 3.1;
-        for (let u = -sx / 2 + 1.6; u <= sx / 2 - 1.5; u += 2.7) for (const q of [-1, 1]) {
-          if (f === 0 && q === 1 && Math.abs(u) < 1.4) continue;   // (the door is here)
-          D(x + u, z + q * (sz / 2 + 0.03), 1.1, 0.07, 1.3, T.glass, y, 0.3); D(x + u, z + q * (sz / 2 + 0.05), 1.3, 0.07, 0.12, dk(wc, 0.6), y - 0.14);
-        }
-        for (let u = -sz / 2 + 1.6; u <= sz / 2 - 1.5; u += 2.7) for (const q of [-1, 1]) D(x + q * (sx / 2 + 0.03), z + u, 0.07, 1.1, 1.3, T.glass, y, 0.3);
-      }
-      D(x, z + sz / 2 + 0.04, 1.3, 0.09, 2.2, T.door, 0); D(x, z + sz / 2 + 0.55, 2.6, 1.1, 0.12, dk(rc, 0.9), 2.5);
-      D(x + sx * 0.24, z - sz * 0.2, 1.5, 1.5, 1.0, grey, h + 0.3); D(x - sx * 0.25, z + sz * 0.15, 0.7, 0.7, 1.6, dk(wc, 0.7), h + 0.3);
+      // you can walk in: a doorway at the front, windows of real glass, a floor on every storey and stairs up to the roof
+      const floors = Math.max(1, Math.floor((h - 0.6) / 3.1)), fh = h / floors, wood = [0.5, 0.36, 0.22];
+      const da = shell(P, x, z, sx, sz, h, wc, { floors, roof: rc });
+      D(x, z, sx - 0.6, sz - 0.6, 0.04, dk(wc, 0.55), 0);                                             // the floor inside
+      D(x + sx / 2 + 0.28, z, 0.06, sz + 0.56, 0.3, dk(rc, 0.8), h + 0.3); D(x - sx / 2 - 0.28, z, 0.06, sz + 0.56, 0.3, dk(rc, 0.8), h + 0.3);
+      D(x, z + sz / 2 + 0.28, sx + 0.5, 0.06, 0.3, dk(rc, 0.8), h + 0.3); D(x, z - sz / 2 - 0.28, sx + 0.5, 0.06, 0.3, dk(rc, 0.8), h + 0.3);   // a low rim round the roof
+      D(da - 0.94, z + sz / 2 + 0.65, 0.08, 1.3, 2.2, T.door, 0); D(da, z + sz / 2 + 0.55, 2.6, 1.1, 0.12, dk(rc, 0.9), 2.5);   // the door stands open, under a little roof
+      D(x + sx * 0.3, z + sz * 0.26, 1.5, 1.5, 1.0, grey, h + 0.3); D(x - sx * 0.32, z + sz * 0.2, 0.7, 0.7, 1.6, dk(wc, 0.7), h + 0.3);
+      // a little furniture: a table in the corner, a rug, and a lamp on every ceiling
+      S(x + sx / 2 - 1.3, z + sz / 2 - 1.5, 1.4, 1.0, 0.75, wood); D(x - 1.2, z + sz * 0.16, 2.6, 1.8, 0.05, T.roofs[Math.abs(Math.round(x + z)) % T.roofs.length], 0);
+      for (let f = 0; f < floors; f++) D(x, z + sz * 0.2, 0.5, 0.5, 0.08, [1, 0.95, 0.8], (f + 1) * fh - (f === floors - 1 ? 0.08 : 0.33), 1);
       if (steps) {
         // outside steps up to the roof
         const n = Math.round(h / 0.5);
@@ -699,9 +802,8 @@
         crate(b, (x + 4) * fx, hz0 - 5, 1.6, 1.6, 1.4, [0.42, 0.5, 0.3]); crate(b, (x + 4.6) * fx, hz0 + 5.4, 1.3, 1.3, 1.1, [0.72, 0.55, 0.35]);
       }
       // control tower
-      S(-164, 36, 5, 5, 13, [0.82, 0.82, 0.8]); S(-164, 36, 7.4, 7.4, 2.8, [0.3, 0.34, 0.4], 13); D(-164, 36, 7.5, 7.5, 1.3, T.glass, 13.9, 0.35);
-      D(-164, 36, 8, 8, 0.3, white, 15.8); D(-164, 36, 0.2, 0.2, 5, dark, 16.1); D(-164, 36, 0.4, 0.4, 0.4, [1, 0.2, 0.2], 21, 1);
-      for (let y = 2; y < 12; y += 3) D(-164, 38.53, 1.2, 0.07, 1.2, T.glass, y, 0.3);
+      ctower(P, -164, 36, 13, [0.82, 0.82, 0.8]);                                  // (you climb it on the inside)
+      D(-164, 36, 0.2, 0.2, 5, dark, 16.1); D(-164, 36, 0.4, 0.4, 0.4, [1, 0.2, 0.2], 21, 1);
       // helipad
       D(-152, -36, 11, 11, 0.07, dark); D(-152, -36, 9.6, 9.6, 0.1, [0.32, 0.33, 0.36]);
       for (const q of [-1, 1]) D(-152 + q * 1.6, -36, 0.6, 4.6, 0.12, white); D(-152, -36, 3.2, 0.6, 0.12, white);
@@ -722,7 +824,10 @@
       for (let u = -21; u <= 21; u += 7) { if (Math.abs(u) < 6) continue; S(cx - 32.5, cz + u, 1.2, 6, 1.5, T.sand); S(cx + 32.5, cz + u, 1.2, 6, 1.5, T.sand); }
       for (const [tx, tz] of [[-22, -16], [-10, -16], [2, -16], [-22, 15], [-10, 15]]) {
         const x = cx + tx, z = cz + tz;
-        S(x, z, 6, 4.4, 2.0, T.canvas); D(x, z, 6.2, 2.8, 0.7, dk(T.canvas, 0.9), 2.0); D(x, z, 6.3, 1.0, 0.4, dk(T.canvas, 0.8), 2.7); D(x - 3.03, z, 0.07, 1.3, 1.7, dk(T.canvas, 0.5), 0);
+        // a tent you can walk into: the flap at one end is open
+        const dz = shell(P, x, z, 6, 4.4, 2.0, T.canvas, { t: 0.2, side: 1, windows: false, dw: 1.6, dh: 9, roof: T.canvas, eave: 0.1, rt: 0.2 });
+        D(x, z, 6.2, 2.8, 0.7, dk(T.canvas, 0.9), 2.2); D(x, z, 6.3, 1.0, 0.4, dk(T.canvas, 0.8), 2.9); D(x - 3.3, dz - 0.84, 0.6, 0.07, 1.9, dk(T.canvas, 0.5), 0);
+        D(x, z, 5.6, 4, 0.04, dk(T.canvas, 0.6), 0); S(x + 1.9, z - 1.2, 1.9, 0.9, 0.45, dk(T.canvas, 1.25)); D(x + 2.5, z - 1.2, 0.5, 0.7, 0.12, [0.9, 0.9, 0.86], 0.45);   // a camp bed
       }
       for (const [tx, tz] of [[-28, -23], [28, 23]]) {
         // a watchtower
@@ -746,8 +851,14 @@
     {
       const cx = -76, cz = -100;
       hold(cx, cz, 70, 58);
-      S(cx - 14, cz - 8, 14, 10, 6.6, T.barn); D(cx - 14, cz - 8, 14.6, 7, 1.2, dk(T.barn, 0.6), 6.6); D(cx - 14, cz - 8, 14.7, 3.4, 1.0, dk(T.barn, 0.5), 7.8);
-      D(cx - 14, cz - 2.96, 3.6, 0.08, 4, white, 0); D(cx - 14, cz - 2.9, 3.0, 0.08, 3.4, dk(T.barn, 0.8), 0.2); D(cx - 14, cz - 2.94, 1.4, 0.07, 1.2, white, 4.8);
+      {
+        // the barn: the big doors stand open, with bales of hay inside
+        const bx = cx - 14, bz = cz - 8, da = shell(P, bx, bz, 14, 10, 6.6, T.barn, { dw: 3.6, dh: 4, windows: false, roof: dk(T.barn, 0.6), eave: 0.3 });
+        D(bx, bz, 14.6, 7, 1.2, dk(T.barn, 0.6), 6.9); D(bx, bz, 14.7, 3.4, 1.0, dk(T.barn, 0.5), 8.1); D(bx, bz, 13.4, 9.4, 0.04, dk(T.dirt, 0.8), 0);
+        for (const q of [-1, 1]) { D(da + q * 1.92, bz + 5.03, 0.24, 0.08, 4.2, white, 0); D(da + q * 2.7, bz + 5.06, 1.7, 0.08, 3.8, dk(T.barn, 0.8), 0.1); }
+        D(da, bz + 5.03, 4.08, 0.08, 0.24, white, 4); D(da, bz + 5.04, 1.4, 0.07, 1.2, white, 4.8);
+        S(bx - 5, bz - 3.4, 1.9, 1.4, 1.3, [0.86, 0.74, 0.36]); S(bx - 3, bz - 3.4, 1.9, 1.4, 1.3, [0.86, 0.74, 0.36]); S(bx - 4, bz - 3.4, 1.9, 1.4, 1.3, [0.82, 0.7, 0.32], 1.3); S(bx + 5.2, bz - 2, 1.4, 1.9, 1.3, [0.86, 0.74, 0.36]);
+      }
       for (const u of [0, 6]) { S(cx - 1 + u, cz - 14, 4.4, 4.4, 11, [0.82, 0.84, 0.86]); D(cx - 1 + u, cz - 14, 3.6, 3.6, 0.8, [0.6, 0.62, 0.66], 11); D(cx - 1 + u, cz - 14, 2.2, 2.2, 0.6, [0.5, 0.52, 0.56], 11.8); D(cx - 1 + u, cz - 14, 4.5, 4.5, 0.3, [0.6, 0.62, 0.66], 5.4); }
       for (let k = 0; k < 7; k++) D(cx + 16, cz - 20 + k * 3.4, 26, 2.2, 0.08, k % 2 ? T.crop : dk(T.dirt, 0.85));
       for (let k = 0; k < 6; k++) S(cx - 2 + (k % 3) * 2.6, cz + 12 + Math.floor(k / 3) * 2.2, 1.9, 1.4, 1.3, [0.86, 0.74, 0.36]);
@@ -765,7 +876,8 @@
       if (top) top(0.55 * n);
     }
     hill(-106, -40, 46, 36, 7, (y) => {
-      S(-108, -40, 4.6, 3.6, 2.2, [0.4, 0.42, 0.44], y); D(-108, -38.17, 1.8, 0.07, 0.5, dark, y + 1.2); D(-108, -40, 5, 4, 0.25, [0.3, 0.32, 0.34], y + 2.2);
+      // the lookout bunker: a way in at the side, and a slit of glass to look out of
+      shell(P, -108, -40, 4.6, 3.6, 2.2, [0.4, 0.42, 0.44], { y, side: 1, dw: 1.2, dh: 9, sill: 1.1, wh: 0.5, ww: 1.8, cols: (L, c, ax) => (ax === 'x' ? [c] : []), roof: [0.3, 0.32, 0.34], eave: 0.2, rt: 0.25 });
       D(-103.5, -41, 0.25, 0.25, 13, dark, y); D(-103.5, -41, 1.6, 0.14, 0.14, dark, y + 9); D(-103.5, -41, 1.1, 0.14, 0.14, dark, y + 11); D(-103.5, -41, 0.4, 0.4, 0.4, [1, 0.2, 0.2], y + 13, 1);
     });
     hill(-34, 96, 30, 26, 4, (y) => { S(-34, 96, 2.4, 2.4, 1.6, T.rock, y); D(-34, 96, 1.4, 1.4, 0.9, dk(T.rock, 1.1), y + 1.6); });
@@ -880,6 +992,9 @@
         const tarmac = [0.33, 0.34, 0.37], hutc = [0.88, 0.78, 0.52], thatch = [0.72, 0.54, 0.26], red = [0.9, 0.26, 0.2], shallow = [0.36, 0.74, 0.86], metal = [0.6, 0.64, 0.68], sandbag = [0.74, 0.66, 0.46];
         const S = (x, z, sx, sz, h, c, y) => b.sym(x, z, sx, sz, h, c, { y: y || 0, flat: true });
         const D = (x, z, sx, sz, h, c, y, e) => nsym(b, x, z, sx, sz, h, c, y, e);
+        const GLASS = [0.55, 0.8, 0.95];
+        const P = { S, D, G: (x, z, sx, sz, h, y) => { b.glass(x, z, sx, sz, h, GLASS, y); b.glass(-x, -z, sx, sz, h, GLASS, y); } };                       // (for the walk-in buildings)
+        const P1 = { S: (x, z, sx, sz, h, c, y) => b.box(x, z, sx, sz, h, c, { y: y || 0, flat: true }), D: (x, z, sx, sz, h, c, y, e) => nb(b, x, z, sx, sz, h, c, y, e), G: (x, z, sx, sz, h, y) => b.glass(x, z, sx, sz, h, GLASS, y) };   // (one building, not mirrored)
         const both = (x, z, sx, sz) => [[x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2], [-x - sx / 2, -z - sz / 2, -x + sx / 2, -z + sz / 2]];
         const hold = (x, z, sx, sz) => keep.push(...both(x, z, sx, sz));
         const taken = (x, z, m) => keep.some((k) => x > k[0] - m && x < k[2] + m && z > k[1] - m && z < k[3] + m);
@@ -908,8 +1023,10 @@
           D(x + 0.3, z + 0.2, 0.3, 0.3, 0.3, [0.4, 0.28, 0.16], 4.05 * q);
         };
         const hut = (x, z, w, d, c) => {
-          S(x, z, w, d, 2.8, c || hutc); D(x, z, w + 1.2, d + 1.2, 0.3, thatch, 2.8); D(x, z, w * 0.7, d * 0.7, 0.5, dk(thatch, 0.9), 3.1); D(x, z, w * 0.36, d * 0.36, 0.4, dk(thatch, 0.8), 3.6);
-          D(x, z + d / 2 + 0.03, 1.1, 0.06, 2, [0.36, 0.24, 0.16], 0); D(x - w / 2 - 0.03, z, 0.06, 1, 0.9, [0.55, 0.8, 0.95], 1.3, 0.3); hold(x, z, w + 3, d + 3);
+          // a hut you can walk into: a doorway at the front and a window in every other wall
+          const da = shell(P, x, z, w, d, 2.8, c || hutc, { roof: thatch, eave: 0.6, dw: 1.4, sill: 1.1, wh: 1.0, ww: 1.2, cols: (L, m) => [m] });
+          D(x, z, w * 0.7, d * 0.7, 0.5, dk(thatch, 0.9), 3.1); D(x, z, w * 0.36, d * 0.36, 0.4, dk(thatch, 0.8), 3.6);
+          D(da - 0.74, z + d / 2 + 0.6, 0.07, 1.2, 2.1, [0.36, 0.24, 0.16], 0); D(x, z, w - 0.6, d - 0.6, 0.04, dk(wood, 0.85), 0.05); S(x - w / 2 + 1.1, z - d / 2 + 1.0, 1.5, 0.9, 0.5, dk(c || hutc, 0.75)); hold(x, z, w + 3, d + 3);
         };
         const pad = (x, z) => { D(x, z, 11, 11, 0.09, dark); D(x, z, 9.6, 9.6, 0.11, [0.32, 0.33, 0.36]); for (const q of [-1, 1]) D(x + q * 1.6, z, 0.6, 4.6, 0.13, white); D(x, z, 3.2, 0.6, 0.13, white); };
 
@@ -924,7 +1041,7 @@
           park('jet', rx, z1 - 12, 0);
           // a hangar open towards the runway, the tower and the helipad
           S(-160, -70, 1, 15, 6, metal); S(-166, -77, 13, 1, 6, metal); S(-166, -63, 13, 1, 6, metal); S(-166, -70, 14.4, 15.6, 0.5, dk(metal, 0.8), 6); D(-166, -70, 12, 13, 0.08, [0.36, 0.38, 0.42]); hold(-166, -70, 16, 18);
-          S(-162, -24, 5, 5, 12, [0.84, 0.84, 0.82]); S(-162, -24, 7.2, 7.2, 2.6, [0.3, 0.34, 0.4], 12); D(-162, -24, 7.3, 7.3, 1.2, [0.55, 0.8, 0.95], 12.8, 0.35); D(-162, -24, 7.8, 7.8, 0.3, white, 14.6); D(-162, -24, 0.4, 0.4, 0.4, red, 18.4, 1); D(-162, -24, 0.2, 0.2, 3.6, dark, 14.9); hold(-162, -24, 9, 9);
+          ctower(P, -162, -24, 12, [0.84, 0.84, 0.82]); D(-162, -24, 0.4, 0.4, 0.4, red, 18.7, 1); D(-162, -24, 0.2, 0.2, 3.6, dark, 15.1); hold(-162, -24, 9, 9);
           pad(-164, -98); park('heli', -164, -98, Math.PI / 2);
           park('flak', -160, -44, Math.PI / 2); park('jeep', -152, -86, 0);
           for (const z of [-50, -56]) { S(-170, z, 6, 3.4, 3, white); D(-170, z, 6.2, 0.8, 3.06, red, 0); } hold(-170, -53, 8, 12);
@@ -943,8 +1060,12 @@
 
         // ---- the middle island: a lighthouse inside a ring of sandbags ----
         isle(0, 0, 70, 54); isle(-34, 16, 30, 30);
-        b.box(0, 0, 5, 5, 16, white, { flat: true }); nb(b, 0, 0, 5.06, 5.06, 2.4, red, 3); nb(b, 0, 0, 5.06, 5.06, 2.4, red, 9.4); nb(b, 0, 0, 6.6, 6.6, 0.5, dark, 16); nb(b, 0, 0, 3, 3, 2.2, [1, 0.95, 0.6], 16.5, 1); nb(b, 0, 0, 3.8, 3.8, 0.5, red, 18.7); nb(b, 0, 0, 2, 2, 0.7, dk(red, 0.85), 19.2);
-        nb(b, 0, 2.53, 1.1, 0.06, 2, [0.36, 0.24, 0.16], 0); for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) nb(b, q[0] * 3.1, q[1] * 3.1, 0.1, 0.1, 1, dark, 16.5);
+        // the lighthouse: you climb it on the inside and come out on the walk round the lamp
+        tower(P1, 0, 0, 5, 16, white, [0.5, 0.5, 0.54]);
+        for (const y of [3, 9.4]) for (const q of [-1, 1]) { nb(b, 0, q * 2.52, 5.08, 0.05, 2.4, red, y); nb(b, q * 2.52, 0, 0.05, 5.08, 2.4, red, y); }
+        for (const q of [-1, 1]) { b.box(0, q * 2.9, 6.6, 0.8, 0.3, dark, { y: 15.7, flat: true }); b.box(q * 2.9, 0, 0.8, 5, 0.3, dark, { y: 15.7, flat: true }); }
+        b.box(0, 0, 1.7, 1.7, 2.2, [1, 0.95, 0.6], { y: 16, e: 1, flat: true }); nb(b, 0, 0, 3.8, 3.8, 0.5, red, 18.7); nb(b, 0, 0, 2, 2, 0.7, dk(red, 0.85), 19.2);
+        for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { nb(b, q[0] * 3.1, q[1] * 3.1, 0.1, 0.1, 1, dark, 16); nb(b, q[0] * 1.2, q[1] * 1.2, 0.12, 0.12, 0.6, dark, 18.2); }
         keep.push([-5, -5, 5, 5]);
         for (let u = -16; u <= 16; u += 6.4) { if (Math.abs(u) < 4) continue; S(u, -12, 5, 1.2, 1.4, sandbag); D(u, -12, 5.1, 1.3, 0.12, dk(sandbag, 0.8), 0.65); }
         for (let u = -8; u <= 8; u += 5.4) { if (Math.abs(u) < 3) continue; S(-19.5, u, 1.2, 4.6, 1.4, sandbag); }
@@ -1314,14 +1435,16 @@
         const y0 = o.y || 0, j = o.flat ? 0 : (rnd() - 0.5) * 0.07;
         out.push({ x, y: y0 + h / 2, z, sx, sy: h, sz, c: [c[0] + j, c[1] + j, c[2] + j], e: o.e || 0, solid: o.solid !== false });
       },
-      sym(x, z, sx, sz, h, c, o) { this.box(x, z, sx, sz, h, c, o); this.box(-x, -z, sx, sz, h, c, o); }
+      sym(x, z, sx, sz, h, c, o) { this.box(x, z, sx, sz, h, c, o); this.box(-x, -z, sx, sz, h, c, o); },
+      // a pane of window glass: you see and shoot through it, you cannot walk through it, and it breaks
+      glass(x, z, sx, sz, h, c, y) { out.push({ x, y: (y || 0) + h / 2, z, sx, sy: h, sz, c, e: 0, solid: true, glass: true }); }
     };
   }
 
   const GRAVITY = 21, STEP = 0.62;
 
   const World = TR.World = {
-    def: null, hx: 0, hz: 0, boxes: [], pads: [], spawns: null, mini: null, grav: 0,
+    def: null, hx: 0, hz: 0, boxes: [], panes: [], grid: null, pads: [], spawns: null, mini: null, grav: 0,
 
     // How deep the ground is here: 0 on land, down to -0.6 in the sea (it slopes at the beach).
     floor(x, z) {
@@ -1363,11 +1486,23 @@
       for (const p of this.pads) b.box(p.x, p.z, 1.7, 1.7, 0.1, [p.col[0] * 0.55, p.col[1] * 0.55, p.col[2] * 0.55], { e: 0.5, solid: false, flat: true });
 
       for (const g of def.gates || []) b.box(g.x, g.z, 1.9, 1.9, 0.1, [g.col[0] * 0.55, g.col[1] * 0.55, g.col[2] * 0.55], { y: g.pvp ? 0.3 : 0, e: 0.5, solid: false, flat: true });
-      this.boxes = b.out.filter((o) => o.solid).map((o) => ({
-        minx: o.x - o.sx / 2, maxx: o.x + o.sx / 2, miny: o.y - o.sy / 2, maxy: o.y + o.sy / 2, minz: o.z - o.sz / 2, maxz: o.z + o.sz / 2
-      }));
+      const mk = (o) => ({ minx: o.x - o.sx / 2, maxx: o.x + o.sx / 2, miny: o.y - o.sy / 2, maxy: o.y + o.sy / 2, minz: o.z - o.sz / 2, maxz: o.z + o.sz / 2, g: null, i: 0 });
+      const fixed = b.out.filter((o) => !o.glass);
+      this.boxes = fixed.filter((o) => o.solid).map(mk);
+      // window glass: it stops your body but not your eyes or your bullets, and it breaks (it is drawn every frame, not with the walls)
+      this.panes = b.out.filter((o) => o.glass).map((o, id) => {
+        const box = mk(o), m = TR.M.create();
+        TR.M.trs(m, o.x, o.y, o.z, 0, 0, o.sx, o.sy, o.sz);
+        const p = { id, x: o.x, y: o.y, z: o.z, r: Math.max(o.sx, o.sy, o.sz) / 2, c: o.c, m, m1: TR.M.create(), m2: TR.M.create(), box, y0: box.miny, y1: box.maxy, on: true, t: 0 };
+        const thinX = o.sx < o.sz;   // two thin white bars cross every pane, so you can tell a whole window from a broken one
+        TR.M.trs(p.m1, o.x, o.y, o.z, 0, 0, thinX ? 0.11 : 0.06, o.sy, thinX ? 0.06 : 0.11); TR.M.trs(p.m2, o.x, o.y, o.z, 0, 0, thinX ? 0.11 : o.sx, 0.06, thinX ? o.sz : 0.11);
+        box.g = p; this.boxes.push(box);
+        return p;
+      });
+      this.boxes.forEach((q, i) => { q.i = i; });
+      this.index();
       this.spawns = def.spawns;
-      TR.R.setStatic(b.out);
+      TR.R.setStatic(fixed);
       // a very big map is drawn much further away, and only the shadows near the camera are worked out
       TR.R.shadowR = this.big ? 62 : Math.hypot(this.hx, this.hz) + 5; TR.R.shadowC = null; TR.R.far = this.big ? 900 : 320; TR.R.near = this.big ? 0.16 : 0.08;
       Nav.build(this);
@@ -1396,14 +1531,114 @@
       this.mini = c; this.miniScale = s;
     },
 
+    // The boxes are sorted into squares of ground, so a question about one spot only looks at what stands near it.
+    index() {
+      const C = 16, gx0 = -this.hx - C, gz0 = -this.hz - C, nx = Math.ceil((2 * this.hx + 2 * C) / C), nz = Math.ceil((2 * this.hz + 2 * C) / C);
+      const cells = [], wide = [], cl = (v, n) => (v < 0 ? 0 : v >= n ? n - 1 : v);
+      for (let k = 0; k < nx * nz; k++) cells.push([]);
+      for (const b of this.boxes) {
+        const i0 = cl(Math.floor((b.minx - gx0) / C), nx), i1 = cl(Math.floor((b.maxx - gx0) / C), nx), j0 = cl(Math.floor((b.minz - gz0) / C), nz), j1 = cl(Math.floor((b.maxz - gz0) / C), nz);
+        if ((i1 - i0 + 1) * (j1 - j0 + 1) > 30) { wide.push(b); continue; }   // (something huge, like an outer wall: always looked at)
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cells[j * nx + i].push(b);
+      }
+      this.grid = { C, gx0, gz0, nx, nz, cells, wide };
+    },
+
     // First solid box that overlaps a body of radius r and height h standing at (x,y,z).
     overlap(x, y, z, r, h) {
-      const bs = this.boxes;
-      for (let i = 0; i < bs.length; i++) {
-        const b = bs[i];
-        if (x + r > b.minx && x - r < b.maxx && z + r > b.minz && z - r < b.maxz && y + h > b.miny && y < b.maxy) return b;
+      const G = this.grid, C = G.C, nx = G.nx, nz = G.nz, cells = G.cells, wide = G.wide, top = y + h;
+      const x0 = x - r, x1 = x + r, z0 = z - r, z1 = z + r;
+      let best = null;
+      for (let k = 0; k < wide.length; k++) {
+        const b = wide[k];
+        if (x1 > b.minx && x0 < b.maxx && z1 > b.minz && z0 < b.maxz && top > b.miny && y < b.maxy) { best = b; break; }
       }
-      return null;
+      let i0 = Math.floor((x0 - G.gx0) / C), i1 = Math.floor((x1 - G.gx0) / C), j0 = Math.floor((z0 - G.gz0) / C), j1 = Math.floor((z1 - G.gz0) / C);
+      if (i0 < 0) i0 = 0; if (j0 < 0) j0 = 0; if (i1 >= nx) i1 = nx - 1; if (j1 >= nz) j1 = nz - 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const L = cells[j * nx + i];
+        for (let k = 0; k < L.length; k++) {
+          const b = L[k];
+          if (best && b.i >= best.i) break;   // (each list is in the order the map was built: the earliest box wins, as it always did)
+          if (x1 > b.minx && x0 < b.maxx && z1 > b.minz && z0 < b.maxz && top > b.miny && y < b.maxy) { best = b; break; }
+        }
+      }
+      return best;
+    },
+    // The same for something that smashes straight through window glass: a vehicle, a rocket, a thrown grenade.
+    crash(x, y, z, r, h, by) {
+      let b = this.overlap(x, y, z, r, h);
+      for (let n = 0; b && b.g && n < 12; n++) { this.smash(b.g, by); b = this.overlap(x, y, z, r, h); }
+      return b;
+    },
+
+    // Breaks every pane a body touches (somebody ran or was thrown into a window). True when one broke.
+    bash(x, y, z, r, h, by) {
+      const G = this.grid, C = G.C, top = y + h, x0 = x - r, x1 = x + r, z0 = z - r, z1 = z + r;
+      let i0 = Math.floor((x0 - G.gx0) / C), i1 = Math.floor((x1 - G.gx0) / C), j0 = Math.floor((z0 - G.gz0) / C), j1 = Math.floor((z1 - G.gz0) / C), any = false;
+      if (i0 < 0) i0 = 0; if (j0 < 0) j0 = 0; if (i1 >= G.nx) i1 = G.nx - 1; if (j1 >= G.nz) j1 = G.nz - 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const L = G.cells[j * G.nx + i];
+        for (let k = 0; k < L.length; k++) { const b = L[k]; if (b.g && x1 > b.minx && x0 < b.maxx && z1 > b.minz && z0 < b.maxz && top > b.miny && y < b.maxy && this.smash(b.g, by)) any = true; }
+      }
+      return any;
+    },
+
+    // ---- window glass ----
+    // Breaks one pane. by = who did it (in an online room only your own breaks are told to the others).
+    smash(p, by, told) {
+      if (!p || !p.on) return false;
+      p.on = false; p.t = 45; p.box.miny = 1e9; p.box.maxy = -1e9;
+      const ear = TR.G && TR.G.player;
+      if (TR.FX) { TR.FX.burst(p.x, p.y, p.z, [0.82, 0.94, 1], 9, 4.5, 0.09); TR.FX.burst(p.x, p.y - 0.2, p.z, [0.6, 0.85, 1], 5, 2, 0.06); }
+      if (ear && TR.audio) TR.audio.play('glass', TR.clamp(1.15 - Math.hypot(p.x - ear.x, p.y - ear.y - 1.5, p.z - ear.z) / 45, 0, 1));
+      if (!told && TR.Net && TR.Net.live && !(by && by.puppet)) TR.Net.ev(['mx', 'gl', p.id]);
+      return true;
+    },
+    // A bullet or a blade flies from a point along a direction for t metres: every pane on the way breaks.
+    shot(ox, oy, oz, dx, dy, dz, t, by) {
+      const ps = this.panes;
+      for (let k = 0; k < ps.length; k++) {
+        const p = ps[k];
+        if (!p.on) continue;
+        // (a quick test first: is the pane anywhere near the line?)
+        const ax = p.x - ox, ay = p.y - oy, az = p.z - oz, al = ax * dx + ay * dy + az * dz;
+        if (al < -p.r || al > t + p.r) continue;
+        const px = ax - dx * al, py = ay - dy * al, pz = az - dz * al;
+        if (px * px + py * py + pz * pz > p.r * p.r * 3.1) continue;
+        const b = p.box, tt = TR.rayBox(ox, oy, oz, dx, dy, dz, b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz);
+        if (tt < t) this.smash(p, by);
+      }
+    },
+    // An explosion breaks every pane it reaches.
+    burst(x, y, z, R, by) {
+      const ps = this.panes;
+      for (let k = 0; k < ps.length; k++) { const p = ps[k]; if (p.on && Math.hypot(p.x - x, p.y - y, p.z - z) < R + p.r) this.smash(p, by); }
+    },
+    // Broken panes are put back after a while, when nobody is standing in the gap.
+    glassTick(dt) {
+      const ps = this.panes;
+      for (let k = 0; k < ps.length; k++) {
+        const p = ps[k];
+        if (p.on || (p.t -= dt) > 0) continue;
+        let near = false;
+        for (const c of TR.G.chars) if (c.alive && Math.abs(c.x - p.x) < 1.6 && Math.abs(c.z - p.z) < 1.6 && Math.abs(c.y + 1 - p.y) < 2.5) { near = true; break; }
+        if (near) { p.t = 4; continue; }
+        p.on = true; p.box.miny = p.y0; p.box.maxy = p.y1;
+      }
+    },
+    glassReset() { for (const p of this.panes) { p.on = true; p.t = 0; p.box.miny = p.y0; p.box.maxy = p.y1; } },
+    drawGlass(cam) {
+      const ps = this.panes;
+      for (let k = 0; k < ps.length; k++) {
+        const p = ps[k];
+        if (!p.on) continue;
+        const dx = p.x - cam.x, dz = p.z - cam.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > 28900) continue;
+        TR.R.glass(p.m, p.c[0], p.c[1], p.c[2], 0.36);
+        if (d2 < 6400) { TR.R.box(p.m1, 0.9, 0.92, 0.94, 0.15); TR.R.box(p.m2, 0.9, 0.92, 0.94, 0.15); }
+      }
     },
 
     // Moves a character with gravity, wall sliding and automatic stair climbing.
@@ -1412,6 +1647,8 @@
       e.hitWall = false;
       let nx = e.x + e.vx * dt;
       let hit = this.overlap(nx, e.y, e.z, r, h);
+      // run or fall into a pane of glass and you go straight through it
+      if (hit && this.panes.length && e.vx * e.vx + e.vz * e.vz + e.vy * e.vy > 38 && this.bash(nx, e.y, e.z, r, h, e)) hit = this.overlap(nx, e.y, e.z, r, h);
       if (hit) {
         const up = hit.maxy - e.y;
         if (up > 0 && up <= STEP && e.onGround && !this.overlap(nx, hit.maxy + 0.002, e.z, r, h)) e.y = hit.maxy + 0.002;
@@ -1424,6 +1661,7 @@
       e.x = nx;
       let nz = e.z + e.vz * dt;
       hit = this.overlap(e.x, e.y, nz, r, h);
+      if (hit && this.panes.length && e.vx * e.vx + e.vz * e.vz + e.vy * e.vy > 38 && this.bash(e.x, e.y, nz, r, h, e)) hit = this.overlap(e.x, e.y, nz, r, h);
       if (hit) {
         const up = hit.maxy - e.y;
         if (up > 0 && up <= STEP && e.onGround && !this.overlap(e.x, hit.maxy + 0.002, nz, r, h)) e.y = hit.maxy + 0.002;
@@ -1452,15 +1690,33 @@
       if (this.grav) { const mx = this.hx - r, mz = this.hz - r; if (e.x > mx) e.x = mx; else if (e.x < -mx) e.x = -mx; if (e.z > mz) e.z = mz; else if (e.z < -mz) e.z = -mz; }
     },
 
-    // Distance to the first wall or floor along a ray, capped at maxT.
+    // Distance to the first wall or floor along a ray, capped at maxT. (Window glass does not count: see shot.)
     ray(ox, oy, oz, dx, dy, dz, maxT) {
       let best = maxT;
       if (dy < -1e-6) { const t = -oy / dy; if (t >= 0 && t < best) best = t; }
-      const bs = this.boxes;
-      for (let i = 0; i < bs.length; i++) {
-        const b = bs[i];
-        const t = TR.rayBox(ox, oy, oz, dx, dy, dz, b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz);
+      const G = this.grid, C = G.C, nx = G.nx, nz = G.nz, cells = G.cells, wide = G.wide, rb = TR.rayBox;
+      for (let k = 0; k < wide.length; k++) {
+        const b = wide[k];
+        if (b.g) continue;
+        const t = rb(ox, oy, oz, dx, dy, dz, b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz);
         if (t > 0 && t < best) best = t;
+      }
+      // walk along the ray from one square of ground to the next, and stop once the nearest hit lies behind
+      let i = Math.floor((ox - G.gx0) / C), j = Math.floor((oz - G.gz0) / C);
+      const ax = Math.abs(dx), az = Math.abs(dz), si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1;
+      const ex = ax < 1e-9 ? Infinity : C / ax, ez = az < 1e-9 ? Infinity : C / az;
+      let tx = ax < 1e-9 ? Infinity : (dx > 0 ? (i + 1) * C + G.gx0 - ox : ox - (i * C + G.gx0)) / ax;
+      let tz = az < 1e-9 ? Infinity : (dz > 0 ? (j + 1) * C + G.gz0 - oz : oz - (j * C + G.gz0)) / az;
+      for (let n = 0; n < 400; n++) {
+        const L = cells[(j < 0 ? 0 : j >= nz ? nz - 1 : j) * nx + (i < 0 ? 0 : i >= nx ? nx - 1 : i)];
+        for (let k = 0; k < L.length; k++) {
+          const b = L[k];
+          if (b.g) continue;
+          const t = rb(ox, oy, oz, dx, dy, dz, b.minx, b.miny, b.minz, b.maxx, b.maxy, b.maxz);
+          if (t > 0 && t < best) best = t;
+        }
+        if ((tx < tz ? tx : tz) >= best) break;
+        if (tx < tz) { i += si; tx += ex; if (i < -1 || i > nx) break; } else { j += sj; tz += ez; if (j < -1 || j > nz) break; }
       }
       return best;
     },

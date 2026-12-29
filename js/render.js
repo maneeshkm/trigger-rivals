@@ -3,15 +3,15 @@
   'use strict';
   const TR = window.TR, M = TR.M;
   const STRIDE = 21; // 16 matrix + 4 colour (rgb + glow) + 1 alpha
-  const MAX_OP = 6000, MAX_BL = 3000, MAX_VM = 200, MAX_SH = 160, MAX_LT = 4;
+  const MAX_OP = 6000, MAX_BL = 3000, MAX_VM = 200, MAX_SH = 160, MAX_GL = 800, MAX_LT = 4;
   const R = TR.R = { ok: false, width: 1, height: 1, WEAPON_ROWS: 210, shadows: true, low: false, soft: false, shadowR: 48, shadowSize: 2048, shadowC: null, near: 0.08, far: 320, lights: 4 };   // lights: how many flashes (explosions, gun fire) may light the world at once   // low: lighter drawing for phones; shadowR: how wide the shadows reach // WEAPON_ROWS: how many chunky pixels tall the weapon layer is
 
   let gl, canvas, prog, U, skyProg, SU, cubeVBO, skyVAO;
   const stat = { vao: null, buf: null, n: 0 };
   // each kind of moving thing has its own buffer, sent to the graphics card once a frame (sending one buffer twice in a frame is slow)
-  const dynOp = { vao: null, buf: null }, dynBl = { vao: null, buf: null }, dynVm = { vao: null, buf: null }, dynSh = { vao: null, buf: null };
-  const op = new Float32Array(STRIDE * MAX_OP), bl = new Float32Array(STRIDE * MAX_BL), vm = new Float32Array(STRIDE * MAX_VM), sh = new Float32Array(STRIDE * MAX_SH);
-  let opN = 0, blN = 0, vmN = 0, shN = 0;
+  const dynOp = { vao: null, buf: null }, dynBl = { vao: null, buf: null }, dynVm = { vao: null, buf: null }, dynSh = { vao: null, buf: null }, dynGl = { vao: null, buf: null };
+  const op = new Float32Array(STRIDE * MAX_OP), bl = new Float32Array(STRIDE * MAX_BL), vm = new Float32Array(STRIDE * MAX_VM), sh = new Float32Array(STRIDE * MAX_SH), gls = new Float32Array(STRIDE * MAX_GL);
+  let opN = 0, blN = 0, vmN = 0, shN = 0, glN = 0;
   const lts = [], ltPos = new Float32Array(4 * MAX_LT), ltCol = new Float32Array(3 * MAX_LT);
   const proj = M.create(), view = M.create(), vp = M.create(), vmProj = M.create();
 
@@ -307,7 +307,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.bufferData(gl.ARRAY_BUFFER, cubeData(), gl.STATIC_DRAW);
     stat.buf = gl.createBuffer();
     stat.vao = makeInstancedVAO(stat.buf);
-    for (const [d, max] of [[dynOp, MAX_OP], [dynBl, MAX_BL], [dynVm, MAX_VM], [dynSh, MAX_SH]]) {
+    for (const [d, max] of [[dynOp, MAX_OP], [dynBl, MAX_BL], [dynVm, MAX_VM], [dynSh, MAX_SH], [dynGl, MAX_GL]]) {
       d.buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, d.buf);
       gl.bufferData(gl.ARRAY_BUFFER, STRIDE * 4 * max, gl.DYNAMIC_DRAW);
@@ -337,7 +337,9 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     stat.n = boxes.length; statVer++;
   };
 
-  R.begin = function () { opN = blN = vmN = shN = 0; lts.length = 0; };
+  R.begin = function () { opN = blN = vmN = shN = glN = 0; lts.length = 0; };
+  // A see-through box: a pane of window glass.
+  R.glass = function (m, r, g, b, a) { if (glN < MAX_GL) put(gls, glN++, m, r, g, b, 0.4, a); };
   // A dark see-through box: the soft shadow under a player or a vehicle.
   R.shade = function (m, a) { if (shN < MAX_SH) put(sh, shN++, m, 0, 0, 0, 1, a); };
   // A flash of light at a point: rad = how far it reaches.
@@ -369,7 +371,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     resize();
     const aspect = canvas.width / canvas.height;
     if (!shTex) shadowTarget(R.low ? 1024 : R.shadowSize);
-    upload(dynOp, op, opN); upload(dynBl, bl, blN); upload(dynVm, vm, vmN); upload(dynSh, sh, shN);
+    upload(dynOp, op, opN); upload(dynBl, bl, blN); upload(dynVm, vm, vmN); upload(dynSh, sh, shN); upload(dynGl, gls, glN);
     const lit = shadowPass(env);
     gl.viewport(0, 0, canvas.width, canvas.height);
     M.perspective(proj, cam.fov, aspect, R.near, R.far);
@@ -427,6 +429,8 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
 
     // soft shadows under players and vehicles: dark, see-through, drawn over the ground
     gl.enable(gl.BLEND); gl.depthMask(false);
+    // window glass: you see through it, and the fog still covers it far away
+    if (glN) { gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(U.uShadowOn, 0); drawDyn(dynGl, glN); }
     gl.uniform1f(U.uNoFog, 1); gl.uniform1f(U.uShadowOn, 0); gl.uniform1i(U.uLN, 0);
     if (shN) { gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); drawDyn(dynSh, shN); }
     // glowing things: additive, no depth writes

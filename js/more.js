@@ -485,6 +485,7 @@
     net(m, from, ch) {
       const G = TR.G, k = m[1], f = (i, lo, hi) => (typeof m[i] === 'number' && isFinite(m[i]) ? clamp(m[i], lo, hi) : 0);
       if (k === 'pg') return TR.Plus.netPing(m, from, ch);   // a team ping
+      if (k === 'gl') { const p = World.panes[m[2]]; return !!p && World.smash(p, null, true); }   // somebody broke a window
       if (k === 'cr') {
         if (this.crates.some((q) => q.id === m[2]) || typeof m[2] !== 'number') return false;
         this.dropCrate(f(3, -World.hx, World.hx), f(4, -World.hz, World.hz), String(m[5]), m[2], true);

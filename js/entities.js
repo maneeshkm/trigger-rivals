@@ -919,6 +919,7 @@
         FX.burst(best.x, best.y + 1.2, best.z, TR.TEAM_COL[best.team], 4, 3, 0.1);
       }
       TR.Phys.swing(c, fx, fy, fz, d);
+      if (World.panes.length) { const ey = c.y + 1.62 * (c.sz || 1), rg = Math.min(d.range, World.ray(c.x, ey, c.z, fx, fy, fz, d.range) + 0.1); World.shot(c.x, ey, c.z, fx, fy, fz, rg, c); World.shot(c.x, ey - 0.5, c.z, fx, fy, fz, rg, c); }   // a swing breaks a window
       if (d.fx) this.slashFx(c, best, fx, fy, fz);
       return true;
     },
@@ -1039,6 +1040,7 @@
           if (!d.flame) FX.burst(ox + dx * TR.Phys.hitT, oy + dy * TR.Phys.hitT, oz + dz * TR.Phys.hitT, [1, 0.85, 0.5], 3, 3, 0.06);
         }
         const hx = ox + dx * t, hy = oy + dy * t, hz = oz + dz * t;
+        if (!d.flame && World.panes.length) World.shot(ox, oy, oz, dx, dy, dz, through ? wallT : t, c);   // window glass on the way breaks
         if (d.flame) {
           // a tongue of fire instead of a tracer
           const fl = Math.min(0.75, t / 15);
@@ -1098,7 +1100,7 @@
   };
 
   // ---------- grenades ----------
-  const solid = (x, y, z) => y < 0.1 || !!World.overlap(x, y - 0.1, z, 0.1, 0.2) || Math.abs(x) > World.hx || Math.abs(z) > World.hz;
+  const solid = (x, y, z) => y < 0.1 || !!World.crash(x, y - 0.1, z, 0.1, 0.2) || Math.abs(x) > World.hx || Math.abs(z) > World.hz;
   function flyStep(n, h) {
     n.vy -= 18 * h;
     let hit = false;
@@ -1301,6 +1303,7 @@
       if (n.y < 0.7 && big) FX.mark(n.x, 0.014, n.z, R * 0.5, 0.02, R * 0.5, o.slow ? [0.75, 0.9, 1] : [0.13, 0.12, 0.12], 22);
       if (o.toss !== false) TR.Phys.blast(n.x, n.y, n.z, R, n.dmg, n.owner);
       if (!o.slow) TR.Veh.blast(n, R);
+      if (World.panes.length) World.burst(n.x, n.y + 0.3, n.z, R * 0.85, n.owner);   // windows near a blast break
       for (const c of G.chars) {
         if (!c.alive || c.veh) continue;
         const dx = c.x - n.x, dy = c.y + 0.9 - n.y, dz = c.z - n.z, dist = Math.hypot(dx, dy, dz);

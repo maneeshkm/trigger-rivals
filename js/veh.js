@@ -326,7 +326,7 @@
     for (let i = 0; i < 180; i++) {
       vy -= BOMB_G * h;
       const nx = x + v.vx * h, ny = y + vy * h, nz = z + v.vz * h;
-      const b = ny < 0.1 ? null : World.overlap(nx, ny - 0.1, nz, 0.1, 0.2);
+      const b = ny < 0.1 ? null : World.crash(nx, ny - 0.1, nz, 0.1, 0.2);
       if (ny < 0.1 || b || Math.abs(nx) > World.hx || Math.abs(nz) > World.hz) {
         sight[0] = clamp(nx, -World.hx, World.hx); sight[2] = clamp(nz, -World.hz, World.hz); sight[1] = b ? Math.min(b.maxy, y + 0.3) : 0;
         return true;
@@ -393,6 +393,7 @@
     const prop = TR.Phys.ray(ox, oy, oz, dx, dy, dz, t);
     if (prop) { t = TR.Phys.hitT; victim = null; hv = null; const pw = g.dmg * 0.22; TR.Phys.hit(prop, dx * pw, dy * pw + pw * 0.12, dz * pw, g.dmg, c); }
     const hx = ox + dx * t, hy = oy + dy * t, hz = oz + dz * t;
+    if (World.panes.length) World.shot(ox, oy, oz, dx, dy, dz, t, c);
     FX.tracer(ox, oy, oz, hx, hy, hz, [1, 0.9, 0.55]);
     if (TR.Net.live) TR.Net.ev(['vf', v.id, slot, n2(ox), n2(oy), n2(oz), n2(hx), n2(hy), n2(hz)]);
     if (victim) { Combat.damage(victim, g.dmg * (head ? 1.5 : 1), c, head, g.wid); FX.burst(hx, hy, hz, TR.TEAM_COL[victim.team], 3, 2.5, 0.09); }
@@ -476,14 +477,14 @@
     const r = v.radius, h = v.height;
     let hit = 0;
     const nx = v.x + v.vx * dt;
-    if (Math.abs(nx) > World.hx - r || World.overlap(nx, v.y, v.z, r, h)) { hit = Math.abs(v.vx); v.vx = 0; } else v.x = nx;
+    if (Math.abs(nx) > World.hx - r || World.crash(nx, v.y, v.z, r, h)) { hit = Math.abs(v.vx); v.vx = 0; } else v.x = nx;
     const nz = v.z + v.vz * dt;
-    if (Math.abs(nz) > World.hz - r || World.overlap(v.x, v.y, nz, r, h)) { hit = Math.max(hit, Math.abs(v.vz)); v.vz = 0; } else v.z = nz;
+    if (Math.abs(nz) > World.hz - r || World.crash(v.x, v.y, nz, r, h)) { hit = Math.max(hit, Math.abs(v.vz)); v.vz = 0; } else v.z = nz;
     let ny = Math.min(CEILING, v.y + v.vy * dt);
     v.onGround = false;
     if (ny <= 0) { ny = 0; hit = Math.max(hit, -v.vy); v.vy = 0; v.onGround = true; }
     else {
-      const b = World.overlap(v.x, ny, v.z, r, h);
+      const b = World.crash(v.x, ny, v.z, r, h);
       if (b) { hit = Math.max(hit, Math.abs(v.vy)); if (v.vy <= 0) { ny = b.maxy + 0.002; v.onGround = true; } else ny = v.y; v.vy = 0; }
     }
     v.y = ny;
@@ -556,7 +557,7 @@
       else { v.y = 0; hurt(v, 9999, null); }
       return;
     }
-    if (World.overlap(nx, ny, nz, 1.3, 1.6)) { hurt(v, 9999, null); return; }   // flew into something
+    if (World.crash(nx, ny, nz, 1.3, 1.6)) { hurt(v, 9999, null); return; }   // flew into something
     v.x = nx; v.y = Math.min(CEILING, ny); v.z = nz; v.dy = v.y; v.onGround = false;
   }
 

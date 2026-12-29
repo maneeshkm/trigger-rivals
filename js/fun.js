@@ -33,7 +33,7 @@
   const medalOf = (d, v) => { let m = 0; for (let i = 0; i < 3; i++) if (d.more ? v >= d.medals[i] : v <= d.medals[i]) m = i + 1; return m; };
 
   // ---------- tips ----------
-  const TIPS = ['Press V to dash. In the air it works once per jump.', 'Jump at a wall and press Space again to wall jump.', 'Hold forward at a ledge to climb it.',
+  const TIPS = ['On the big maps you can walk into every building. Stairs lead up to the roof.', 'Sprint at a window to smash the glass, then jump through the gap.', 'Press V to dash. In the air it works once per jump.', 'Jump at a wall and press Space again to wall jump.', 'Hold forward at a ledge to climb it.',
     'Press Z to mark a rival or a spot for your team.', 'Headshots do much more damage.', 'Rivals show on the radar for a moment when they shoot.',
     'Slide with C. A slide is silent.', 'Hold Q and press A or D to peek round a corner.', 'Running is loud. Rivals can hear your steps, and you can hear theirs.',
     'The player with the most knockouts carries a bounty. Knock them out for extra money.', 'Save three loadouts in WEAPONS and switch with one click.',

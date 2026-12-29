@@ -344,6 +344,7 @@
         case 'throw': this.tone(300, 620, 0.12, 'sine', 0.1 * v); break;
         case 'rocket': this.noise(0.35, 0.5 * v, 900); this.tone(150, 60, 0.3, 'sawtooth', 0.15 * v); break;
         case 'thump': this.tone(230, 90, 0.12, 'sine', 0.3 * v); this.noise(0.08, 0.3 * v, 800); break;
+        case 'glass': this.noise(0.2, 0.6 * v, 5200, 'highpass'); this.tone(3100, 1500, 0.1, 'triangle', 0.1 * v); this.tone(4300, 2400, 0.16, 'sine', 0.07 * v, 0.03); this.tone(2300, 1900, 0.22, 'sine', 0.05 * v, 0.08); break;
         case 'boom': this.noise(0.6, 0.9 * v, 520); this.tone(95, 30, 0.5, 'sawtooth', 0.3 * v); break;
         case 'buy': this.tone(660, 660, 0.08, 'triangle', 0.2 * v); this.tone(990, 990, 0.14, 'triangle', 0.2 * v, 0.08); break;
         case 'hit': this.tone(880, 660, 0.05, 'square', 0.12 * v); break;
