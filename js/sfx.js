@@ -42,12 +42,32 @@
     } catch (e) { bus = null; }
     return bus;
   }
+  // How much echo each made sound gets: big for blasts and launchers, lighter for blades and fists.
+  const ECHO = { rocket: 1, thump: 1, boom: 1, rail: 1, laser: 0.8, bolt: 0.7, flame: 0.5, freeze: 0.8, flash: 0.8, horn: 1, saw: 0.5, slash: 0.45, punch: 0.45, throw: 0.4, glass: 0.6,
+    rifle: 1, smg: 1, shotgun: 1, sniper: 1, pistol: 1, revolver: 1 };
+  const TAPS = {};
+  function tap(a, amt) {
+    if (TAPS[amt] !== undefined) return TAPS[amt];
+    try {
+      const c = a.ctx, t = c.createGain(); t.connect(a.sfx);
+      if (a.wet) { const w = c.createGain(); w.gain.value = 0.5 * amt; t.connect(w); w.connect(a.wet); }
+      const e = echoBus(a); if (e) { const w = c.createGain(); w.gain.value = 0.42 * amt; t.connect(w); w.connect(e); }
+      TAPS[amt] = t;
+    } catch (e) { TAPS[amt] = null; }
+    return TAPS[amt];
+  }
   const synth = A.play;
   A.play = function (name, vol, def) {
     if (!this.ctx) return;
     if (!started) start(this.ctx);
     const r = this.real && ((def && def.rs) || NAME[name]), b = r && BUF[r[0]];
-    if (!b) return synth.call(this, name, vol);
+    if (!b) {
+      // No recording for this one (launchers, lasers, blades, blasts): play the made sound, and give it the same echo.
+      const amt = ECHO[name]; let t = amt && tap(this, amt);
+      if (!t) return synth.call(this, name, vol);
+      const keep = this.sfx; this.sfx = t; try { synth.call(this, name, vol); } finally { this.sfx = keep; }
+      return;
+    }
     const v = vol === undefined ? 1 : vol; if (v <= 0.03) return;
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = r[1] * (0.97 + Math.random() * 0.06);
     g.gain.value = r[2] * v * 0.9; let out = g;
