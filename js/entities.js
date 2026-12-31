@@ -683,6 +683,32 @@
     gator: { wep: 'chainsaw', model: 'chainsaw_gator', name: 'Gator Saw', r: 'r', tip: 'A green gator with eyes and teeth' },
     unicorn: { wep: 'warhorn', model: 'warhorn_unicorn', name: 'Unicorn Horn', r: 'l', tip: 'White and pink with sparkles' }
   };
+  // ---- themed skins: every weapon gets two of these ten colour themes, so no weapon is left without a choice ----
+  const THEMES = [
+    { id: 'lava', name: 'Lava', r: 'e', tip: 'Black rock with glowing lava', pal: [[0.07, 0.05, 0.05], [0.25, 0.07, 0.05], [0.6, 0.14, 0.06], [[1, 0.42, 0.08], 0.45], [[1, 0.8, 0.2], 0.8]], dots: [[1, 0.6, 0.1], [1, 0.85, 0.3]], glow: 1 },
+    { id: 'ice', name: 'Glacier', r: 'r', tip: 'Deep blue ice with white frost', pal: [[0.08, 0.14, 0.32], [0.16, 0.32, 0.62], [0.4, 0.68, 0.95], [0.72, 0.9, 1], [0.96, 0.98, 1]], dots: [[1, 1, 1], [0.6, 0.9, 1]], glow: 0.7 },
+    { id: 'toxic', name: 'Toxic', r: 'r', tip: 'Black with glowing green goo', pal: [[0.05, 0.07, 0.05], [0.08, 0.2, 0.08], [0.16, 0.42, 0.14], [0.35, 0.8, 0.2], [[0.6, 1, 0.25], 0.7]], dots: [[0.6, 1, 0.3], [0.9, 1, 0.4]], glow: 1 },
+    { id: 'galaxy', name: 'Galaxy', r: 'l', tip: 'A purple night sky full of stars', pal: [[0.05, 0.04, 0.14], [0.16, 0.08, 0.34], [0.36, 0.16, 0.62], [0.7, 0.3, 0.85], [[1, 0.6, 0.95], 0.5]], dots: [[1, 1, 1], [0.6, 0.9, 1], [1, 0.8, 0.95]], glow: 1 },
+    { id: 'royal', name: 'Royal', r: 'l', tip: 'Black and white with shining gold', pal: [[0.06, 0.06, 0.08], [0.16, 0.16, 0.2], [0.9, 0.9, 0.93], [0.72, 0.52, 0.1], [[1, 0.8, 0.22], 0.35]], dots: [[1, 0.85, 0.3], [0.9, 0.15, 0.2]], glow: 0.8 },
+    { id: 'sunset', name: 'Sunset', r: 'e', tip: 'Purple to orange, like the evening sky', pal: [[0.2, 0.08, 0.32], [0.55, 0.14, 0.45], [0.92, 0.3, 0.35], [1, 0.55, 0.2], [1, 0.85, 0.35]], dots: [[1, 0.95, 0.6], [1, 0.6, 0.7]], glow: 0.6 },
+    { id: 'ocean', name: 'Ocean', r: 'c', tip: 'Navy and teal with white foam', pal: [[0.04, 0.1, 0.22], [0.06, 0.26, 0.42], [0.1, 0.5, 0.62], [0.3, 0.8, 0.8], [0.9, 0.98, 1]], dots: [[1, 1, 1], [0.4, 0.9, 0.9]], glow: 0.3 },
+    { id: 'gum', name: 'Bubblegum', r: 'c', tip: 'Pink, white and sky blue', pal: [[0.75, 0.25, 0.55], [1, 0.5, 0.75], [1, 0.75, 0.88], [0.55, 0.85, 1], [0.97, 0.97, 1]], dots: [[1, 1, 1], [0.5, 0.85, 1], [1, 0.9, 0.4]], glow: 0.3 },
+    { id: 'desert', name: 'Desert', r: 'c', tip: 'Sandy camo for the dunes', pal: [[0.26, 0.2, 0.13], [0.45, 0.35, 0.2], [0.62, 0.5, 0.3], [0.78, 0.67, 0.44], [0.9, 0.82, 0.6]], dots: [[0.3, 0.24, 0.15], [0.52, 0.42, 0.26]], glow: 0 },
+    { id: 'chrome', name: 'Chrome', r: 'r', tip: 'Polished metal with cyan lights', pal: [[0.2, 0.22, 0.27], [0.42, 0.45, 0.52], [0.62, 0.66, 0.74], [0.82, 0.85, 0.92], [0.97, 0.98, 1]], dots: [[0.25, 0.95, 1], [0.6, 1, 1]], glow: 1 }
+  ];
+  {
+    let n = 0;
+    for (const wep in TR.WEAPONS) {
+      const d = TR.WEAPONS[wep], g = TR.GUNS[wep];
+      if (!d.slot || !g || !g.boxes || !g.boxes.length) continue;
+      for (const k of [n % 10, (n * 3 + 5) % 10]) {
+        const t = THEMES[k];
+        TR.GUNS[wep + '_' + t.id] = nySkin(wep, t.pal, t.dots, t.glow);
+        TR.SKINS[t.id + '_' + wep] = { wep, model: wep + '_' + t.id, name: t.name + ' ' + d.kind, r: t.r, tip: t.tip };
+      }
+      n++;
+    }
+  }
   // ---- charms: a small trinket that hangs from the weapon you hold. Parts are measured from the hook, and y goes down. ----
   const face = (pts, s, col, glow) => pts.map((p) => [-0.011, p[0], p[1], 0.002, s, s, col, glow]);   // small marks on the side you see
   TR.CHARMS = {
