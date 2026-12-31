@@ -31,6 +31,17 @@
     }
   }
   A.real = true; A.realInfo = () => Object.keys(BUF).map((k) => k + ':' + BUF[k].duration.toFixed(2));
+  // The bounce-back echo: the shot comes back a moment later, duller and quieter, a few times.
+  let bus = null, busTried = false;
+  function echoBus(a) {
+    if (busTried) return bus; busTried = true;
+    try {
+      const c = a.ctx, inp = c.createGain(), d = c.createDelay(1), fb = c.createGain(), lp = c.createBiquadFilter(), o = c.createGain();
+      d.delayTime.value = 0.27; fb.gain.value = 0.4; lp.type = 'lowpass'; lp.frequency.value = 1900; o.gain.value = 0.6;
+      inp.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(o); o.connect(a.sfx); bus = inp;
+    } catch (e) { bus = null; }
+    return bus;
+  }
   const synth = A.play;
   A.play = function (name, vol, def) {
     if (!this.ctx) return;
@@ -42,7 +53,11 @@
     g.gain.value = r[2] * v * 0.9; let out = g;
     if (def && def.sil) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500; g.connect(f); out = f; }   // a silencer: muffled
     s.connect(g); out.connect(this.sfx);
-    if (this.wet && name !== 'rack' && name !== 'magout' && name !== 'magin' && name !== 'reload') { const w = c.createGain(); w.gain.value = 0.22; out.connect(w); w.connect(this.wet); }
+    if (name !== 'rack' && name !== 'magout' && name !== 'magin' && name !== 'reload') {
+      // Every shot rings out: a long tail from the space, plus the bang bouncing back off far walls.
+      if (this.wet) { const w = c.createGain(); w.gain.value = 0.5; out.connect(w); w.connect(this.wet); }
+      const e = echoBus(this); if (e) { const w = c.createGain(); w.gain.value = 0.42; out.connect(w); w.connect(e); }
+    }
     s.start();
   };
 })();
