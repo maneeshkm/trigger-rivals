@@ -7,9 +7,11 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 45;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 46;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['No more pixels', 'The weapon in your hands is drawn sharp now, and the weapon pictures in the menus are smooth.'],
+    ['Realistic sounds', 'Guns crack, thump and echo. Reloads click and clack, explosions rumble, and the music is played on softer instruments.'],
     ['Happy New Year!', 'The lobby is dressed up for the party. Walk up to the gold star for your gift, and be here at midnight for the countdown and the fireworks.'],
     ['Three New Year maps', 'Countdown Plaza and Lantern Market are new arena maps. Firework Valley is a new big free-for-all map. Fireworks go off over all three.'],
     ['New Year skins and wraps', 'Six weapon skins, four wraps, two charms and the Gold Fountain knockout effect. In the shop until 14 January.'],

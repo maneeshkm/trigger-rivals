@@ -730,18 +730,19 @@
   // Side-on picture of a gun for the loadout tiles, drawn from the same boxes.
   TR.gunIcon = function (id, w, h, mono) {
     const cv = document.createElement('canvas'), g = cv.getContext('2d'), side = (a) => Math.abs(a[0]) + a[3] / 2, bx = TR.GUNS[id].boxes.slice().sort((a, b) => side(a) - side(b));   // the parts that stick out most to the side are drawn last
+    w *= 3; h *= 3;   // drawn large and shown small, so the picture is smooth and not blocky
     cv.width = w; cv.height = h;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const a of bx) { x0 = Math.min(x0, a[2] - a[5] / 2); x1 = Math.max(x1, a[2] + a[5] / 2); y0 = Math.min(y0, a[1] - a[4] / 2); y1 = Math.max(y1, a[1] + a[4] / 2); }
     const k = Math.min(w * 0.9 / (x1 - x0), h * 0.84 / (y1 - y0)), ox = w / 2 - (x0 + x1) / 2 * k, oy = h / 2 + (y0 + y1) / 2 * k;
     const rect = (a, grow) => { const x = Math.round(ox + (a[2] - a[5] / 2) * k) - grow, y = Math.round(oy - (a[1] + a[4] / 2) * k) - grow; return [x, y, Math.max(1, Math.round(a[5] * k)) + grow * 2, Math.max(1, Math.round(a[4] * k)) + grow * 2]; };
     g.fillStyle = 'rgba(4,5,10,.9)';
-    for (const a of bx) g.fillRect.apply(g, rect(a, 1));
+    for (const a of bx) g.fillRect.apply(g, rect(a, 2));
     if (mono) { g.fillStyle = '#fff'; for (const a of bx) g.fillRect.apply(g, rect(a, 0)); return cv.toDataURL(); }
     for (const a of bx) {
       const c = a[6], r = rect(a, 0), lit = (m) => 'rgb(' + c.map((v) => Math.min(255, Math.round((v * 1.25 + 0.1) * m * 255))).join(',') + ')';
       g.fillStyle = lit(1); g.fillRect.apply(g, r);
-      if (r[3] >= 3) { g.fillStyle = lit(1.5); g.fillRect(r[0], r[1], r[2], 1); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(r[0], r[1] + r[3] - 1, r[2], 1); }
+      if (r[3] >= 6) { const e = Math.max(1, Math.round(r[3] * 0.16)), sh = g.createLinearGradient(0, r[1], 0, r[1] + r[3]); sh.addColorStop(0, 'rgba(255,255,255,.3)'); sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(0.7, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.34)'); g.fillStyle = sh; g.fillRect.apply(g, r); }
     }
     return cv.toDataURL();
   };

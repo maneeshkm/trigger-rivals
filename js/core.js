@@ -253,43 +253,50 @@
       this.master.gain.value = this.muted ? 0 : 0.4 * this.vol;
       this.master.connect(this.ctx.destination);
       this.sfx = this.ctx.createGain(); this.sfx.gain.value = this.sfxVol; this.sfx.connect(this.master);   // guns, steps and beeps: their own volume
-      // Retro noise: a random on/off signal that only changes every few samples, like an old game console.
-      // Four versions, from hissy to rumbly.
-      const len = (this.ctx.sampleRate * 0.7) | 0;
-      this.noiseBufs = [3, 8, 18, 44].map((hold) => {
-        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0);
-        let v = 1;
-        for (let i = 0; i < len; i++) { if (i % hold === 0) v = Math.random() < 0.5 ? -1 : 1; d[i] = v; }
-        return buf;
-      });
+      // Real noise (a hiss with every pitch in it), shaped by filters for each sound.
+      const len = (this.ctx.sampleRate * 2) | 0, nb = this.ctx.createBuffer(1, len, this.ctx.sampleRate), nd = nb.getChannelData(0);
+      for (let i = 0; i < len; i++) nd[i] = Math.random() * 2 - 1;
+      this.noiseBuf = nb; this.noiseBufs = [nb, nb, nb, nb];
+      // A soft limiter so loud moments do not crackle, and an echo so shots and blasts ring out in the space.
+      try {
+        const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 5; comp.attack.value = 0.003; comp.release.value = 0.18;
+        this.master.disconnect(); this.master.connect(comp); comp.connect(this.ctx.destination);
+        const rl = (this.ctx.sampleRate * 1.6) | 0, ir = this.ctx.createBuffer(2, rl, this.ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < rl; i++) { const k = i / rl; lp += ((Math.random() * 2 - 1) - lp) * (0.55 - 0.4 * k); d[i] = lp * Math.pow(1 - k, 3.2) * (i < 220 ? i / 220 : 1); } }
+        const cv = this.ctx.createConvolver(); cv.buffer = ir;
+        this.wet = this.ctx.createGain(); this.wet.gain.value = 1; this.wet.connect(cv);
+        const wg = this.ctx.createGain(); wg.gain.value = 0.55; cv.connect(wg); wg.connect(this.sfx);
+      } catch (e) { this.wet = null; }
     },
-    // ---- music: a small chiptune band (lead, bass, chords and drums) played live. One tune for the lobby, one for matches. ----
+    // ---- music: a small band of soft synths (lead, bass, chords and drums) played live. One tune for the lobby, one for matches. ----
     musicVol: 0.5, tune: '', mStep: 0, mNext: 0, mGain: null,
     setMusic(v) { this.musicVol = v; if (this.mGain) this.mGain.gain.value = v * 0.9; },
     mNote(midi, t, dur, type, vol) {
-      const c = this.ctx, o = c.createOscillator(), g = c.createGain();
-      o.type = type; o.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), t);
-      g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol * 0.6, t + dur * 0.5); g.gain.setValueAtTime(vol * 0.3, t + dur * 0.8); g.gain.setValueAtTime(0, t + dur);
-      o.connect(g); g.connect(this.mGain); o.start(t); o.stop(t + dur + 0.02);
+      const c = this.ctx, o = c.createOscillator(), g = c.createGain(), soft = type === 'square' || type === 'sawtooth';
+      o.type = soft ? 'sawtooth' : type; o.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), t);
+      const v = vol * (soft ? 0.75 : 1.1), a = Math.min(0.012, dur * 0.2);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.linearRampToValueAtTime(v * 0.55, t + dur * 0.6); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(soft ? this.mSoft : this.mGain); o.start(t); o.stop(t + dur + 0.03);
     },
     mDrum(kind, t, vol) {
       const c = this.ctx, g = c.createGain();
       if (kind === 'kick') {
-        const o = c.createOscillator(); o.type = 'triangle';
-        o.frequency.setValueAtTime(150, t); o.frequency.setValueAtTime(95, t + 0.03); o.frequency.setValueAtTime(60, t + 0.07);
-        g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol * 0.5, t + 0.07); g.gain.setValueAtTime(0, t + 0.13);
-        o.connect(g); g.connect(this.mGain); o.start(t); o.stop(t + 0.15); return;
+        const o = c.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.11);
+        g.gain.setValueAtTime(vol * 1.5, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.2);
+        o.connect(g); g.connect(this.mGain); o.start(t); o.stop(t + 0.22); return;
       }
-      const s = c.createBufferSource(), d = kind === 'snare' ? 0.11 : 0.035;
-      s.buffer = this.noiseBufs[kind === 'snare' ? 1 : 0];
-      g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol * 0.4, t + d * 0.5); g.gain.setValueAtTime(0, t + d);
-      s.connect(g); g.connect(this.mGain); s.start(t); s.stop(t + d + 0.02);
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), d = kind === 'snare' ? 0.16 : 0.05;
+      s.buffer = this.noiseBuf;
+      if (kind === 'snare') { f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.7; } else { f.type = 'highpass'; f.frequency.value = 7000; }
+      g.gain.setValueAtTime(vol * (kind === 'snare' ? 1.6 : 1.1), t); g.gain.exponentialRampToValueAtTime(0.0008, t + d);
+      s.connect(f); f.connect(g); g.connect(this.mGain); s.start(t, Math.random() * 1.5); s.stop(t + d + 0.02);
     },
     // Call every frame with the tune that should be playing. Notes are booked a moment ahead, so the beat stays steady.
     hasTune(n) { return !!TUNES[n]; },
     music(want) {
       const c = this.ctx; if (!c || c.state !== 'running' || !this.noiseBufs) return;
-      if (!this.mGain) { this.mGain = c.createGain(); this.mGain.gain.value = this.musicVol * 0.9; this.mGain.connect(this.master); }
+      if (!this.mGain) { this.mGain = c.createGain(); this.mGain.gain.value = this.musicVol * 0.9; this.mGain.connect(this.master); this.mSoft = c.createBiquadFilter(); this.mSoft.type = 'lowpass'; this.mSoft.frequency.value = 1700; this.mSoft.Q.value = 0.6; this.mSoft.connect(this.mGain); }   // (mSoft rounds off the buzzy waves)
       if (want !== this.tune) { this.tune = want; this.mStep = 0; this.mNext = c.currentTime + 0.25; }
       const T = TUNES[want]; if (!T || this.musicVol <= 0 || this.muted) return;
       if (this.mNext < c.currentTime - 0.25) this.mNext = c.currentTime + 0.05;   // (the page was asleep for a while)
@@ -303,71 +310,80 @@
     setMuted(m) { this.muted = m; if (this.master) this.master.gain.value = m ? 0 : 0.4 * this.vol; },
     setVol(v) { this.vol = v; if (this.master) this.master.gain.value = this.muted ? 0 : 0.4 * v; },
     setSfx(v) { this.sfxVol = v; if (this.sfx) this.sfx.gain.value = v; },
-    // Volume that falls in 12 flat steps instead of a smooth fade.
-    steps(g, vol, t, dur) { for (let i = 0; i < 12; i++) g.gain.setValueAtTime(vol * (1 - i / 12), t + dur * i / 12); g.gain.setValueAtTime(0, t + dur); },
-    // A beep from a square or triangle wave. A slide between two notes jumps from note to note.
+    // A smooth fade: quick in, then dying away.
+    steps(g, vol, t, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t + Math.min(0.004, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0002, t + dur); },
+    // A smooth tone that can glide from one pitch to another.
     tone(f0, f1, dur, type, vol, delay) {
       const c = this.ctx; if (!c) return;
       const t = c.currentTime + (delay || 0);
-      const o = c.createOscillator(), g = c.createGain(), n = Math.max(1, Math.ceil(dur * 45));
-      const tri = type === 'sine' || type === 'triangle';
-      o.type = tri ? 'triangle' : 'square';
-      for (let i = 0; i < n; i++) {
-        const f = Math.max(30, f0 * Math.pow(Math.max(20, f1) / f0, i / n));
-        o.frequency.setValueAtTime(440 * Math.pow(2, Math.round(12 * Math.log2(f / 440)) / 12), t + dur * i / n);
-      }
-      this.steps(g, vol * (tri ? 1.5 : 0.7), t, dur);
-      o.connect(g); g.connect(this.sfx); o.start(t); o.stop(t + dur + 0.02);
+      const o = c.createOscillator(), g = c.createGain(), saw = type === 'sawtooth';
+      o.type = saw ? 'sawtooth' : type === 'sine' ? 'sine' : 'triangle';
+      o.frequency.setValueAtTime(Math.max(25, f0), t);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(25, f1), t + dur);
+      const d = dur * 1.25;
+      this.steps(g, vol * (saw ? 1.0 : type === 'square' ? 1.15 : 1.5), t, d);
+      if (saw) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(260, f0 * 4); o.connect(f); f.connect(g); } else o.connect(g);
+      g.connect(this.sfx); o.start(t); o.stop(t + d + 0.02);
     },
-    noise(dur, vol, freq, type) {
+    // Filtered noise: a hiss, a crack or a rumble. wet (0 to 1) sends some of it into the echo.
+    noise(dur, vol, freq, type, wet, delay) {
       const c = this.ctx; if (!c) return;
-      const t = c.currentTime;
-      const s = c.createBufferSource();
-      s.buffer = this.noiseBufs[type === 'highpass' || freq > 3000 ? 0 : freq > 1500 ? 1 : freq > 650 ? 2 : 3];
-      const g = c.createGain();
-      this.steps(g, vol * 0.42, t, dur);
-      s.connect(g); g.connect(this.sfx); s.start(t); s.stop(t + dur + 0.02);
+      const t = c.currentTime + (delay || 0), d = dur * 1.3;
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      s.buffer = this.noiseBuf;
+      f.type = type === 'highpass' ? 'highpass' : type === 'bandpass' ? 'bandpass' : 'lowpass'; f.frequency.value = freq; f.Q.value = type === 'bandpass' ? 1.2 : 0.5;
+      this.steps(g, vol * (type === 'highpass' ? 0.5 : 0.95), t, d);
+      s.connect(f); f.connect(g); g.connect(this.sfx);
+      if (wet && this.wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w); w.connect(this.wet); }
+      s.start(t, Math.random() * 1.2); s.stop(t + d + 0.02);
+    },
+    // A gun shot in layers: a sharp crack, the body of the bang, a low thump you feel, and a tail that rings out.
+    gun(v, body, dur, low, tail) {
+      this.noise(0.025, 0.9 * v, 3200, 'highpass');
+      this.noise(dur, 0.8 * v, body, 'lowpass', 0.5);
+      this.tone(low, low * 0.38, dur * 0.8, 'sine', 0.3 * v);
+      this.noise(tail, 0.16 * v, 1100, 'lowpass', 0.8, 0.02);
     },
     play(name, vol) {
       if (!this.ctx) return;
       const v = vol === undefined ? 1 : vol;
       if (v <= 0.03) return;
       switch (name) {
-        case 'rifle': this.noise(0.11, 0.5 * v, 2400); this.tone(190, 60, 0.09, 'square', 0.16 * v); break;
-        case 'smg': this.noise(0.07, 0.4 * v, 3400); this.tone(260, 90, 0.06, 'square', 0.12 * v); break;
-        case 'shotgun': this.noise(0.3, 0.75 * v, 1300); this.tone(120, 40, 0.2, 'sawtooth', 0.22 * v); break;
-        case 'sniper': this.noise(0.4, 0.75 * v, 1900); this.tone(320, 45, 0.3, 'sawtooth', 0.2 * v); break;
-        case 'pistol': this.noise(0.09, 0.42 * v, 2900); this.tone(330, 110, 0.07, 'square', 0.13 * v); break;
-        case 'revolver': this.noise(0.2, 0.6 * v, 1700); this.tone(210, 55, 0.16, 'square', 0.2 * v); break;
-        case 'punch': this.noise(0.07, 0.4 * v, 500); this.tone(170, 80, 0.08, 'sine', 0.22 * v); break;
-        case 'slash': this.noise(0.06, 0.28 * v, 5200, 'highpass'); this.tone(1300, 600, 0.06, 'triangle', 0.08 * v); break;
+        case 'rifle': this.gun(0.62 * v, 2600, 0.13, 150, 0.32); break;
+        case 'smg': this.gun(0.5 * v, 3400, 0.08, 190, 0.2); break;
+        case 'shotgun': this.gun(0.9 * v, 1500, 0.28, 95, 0.6); break;
+        case 'sniper': this.gun(0.9 * v, 2100, 0.3, 110, 0.9); break;
+        case 'pistol': this.gun(0.52 * v, 3000, 0.09, 210, 0.26); break;
+        case 'revolver': this.gun(0.75 * v, 1900, 0.18, 130, 0.5); break;
+        case 'punch': this.noise(0.07, 0.5 * v, 520); this.tone(150, 60, 0.09, 'sine', 0.3 * v); break;
+        case 'slash': this.noise(0.1, 0.4 * v, 4200, 'bandpass'); this.noise(0.05, 0.2 * v, 6000, 'highpass'); break;
         case 'throw': this.tone(300, 620, 0.12, 'sine', 0.1 * v); break;
-        case 'rocket': this.noise(0.35, 0.5 * v, 900); this.tone(150, 60, 0.3, 'sawtooth', 0.15 * v); break;
+        case 'rocket': this.noise(0.5, 0.5 * v, 800, 'lowpass', 0.4); this.noise(0.4, 0.25 * v, 3000, 'bandpass'); this.tone(140, 60, 0.35, 'sine', 0.2 * v); break;
         case 'thump': this.tone(230, 90, 0.12, 'sine', 0.3 * v); this.noise(0.08, 0.3 * v, 800); break;
         case 'glass': this.noise(0.2, 0.6 * v, 5200, 'highpass'); this.tone(3100, 1500, 0.1, 'triangle', 0.1 * v); this.tone(4300, 2400, 0.16, 'sine', 0.07 * v, 0.03); this.tone(2300, 1900, 0.22, 'sine', 0.05 * v, 0.08); break;
-        case 'boom': this.noise(0.6, 0.9 * v, 520); this.tone(95, 30, 0.5, 'sawtooth', 0.3 * v); break;
+        case 'boom': this.noise(0.04, 0.8 * v, 2500, 'highpass'); this.noise(0.9, 1.0 * v, 420, 'lowpass', 0.7); this.noise(0.35, 0.5 * v, 1600, 'lowpass', 0.4); this.tone(72, 28, 0.7, 'sine', 0.45 * v); break;
         case 'buy': this.tone(660, 660, 0.08, 'triangle', 0.2 * v); this.tone(990, 990, 0.14, 'triangle', 0.2 * v, 0.08); break;
         case 'hit': this.tone(880, 660, 0.05, 'square', 0.12 * v); break;
         case 'head': this.tone(1320, 990, 0.08, 'square', 0.15 * v); break;
         case 'kill': this.tone(660, 660, 0.07, 'square', 0.14 * v); this.tone(990, 990, 0.12, 'square', 0.14 * v, 0.07); break;
-        case 'hurt': this.noise(0.12, 0.35 * v, 700); break;
-        case 'reload': this.tone(500, 300, 0.05, 'triangle', 0.14 * v); this.tone(300, 520, 0.06, 'triangle', 0.14 * v, 0.14); break;
-        case 'magout': this.tone(330, 160, 0.06, 'square', 0.13 * v); break;
-        case 'magin': this.tone(180, 360, 0.05, 'square', 0.15 * v); this.noise(0.04, 0.25 * v, 900); break;
-        case 'rack': this.noise(0.05, 0.3 * v, 2500); this.tone(520, 520, 0.03, 'square', 0.1 * v, 0.07); this.noise(0.05, 0.3 * v, 1200); break;
-        case 'shell': this.tone(260, 420, 0.04, 'square', 0.12 * v); break;
+        case 'hurt': this.noise(0.1, 0.45 * v, 650); this.tone(130, 70, 0.1, 'sine', 0.18 * v); break;
+        case 'reload': this.noise(0.03, 0.35 * v, 2400, 'bandpass'); this.noise(0.04, 0.35 * v, 1500, 'bandpass', 0, 0.14); break;
+        case 'magout': this.noise(0.03, 0.35 * v, 2600, 'bandpass'); this.noise(0.05, 0.25 * v, 900, 'lowpass', 0, 0.03); break;
+        case 'magin': this.noise(0.03, 0.4 * v, 1800, 'bandpass'); this.tone(190, 120, 0.04, 'sine', 0.12 * v); this.noise(0.025, 0.3 * v, 3200, 'bandpass', 0, 0.05); break;
+        case 'rack': this.noise(0.04, 0.4 * v, 2800, 'bandpass'); this.noise(0.05, 0.4 * v, 1700, 'bandpass', 0, 0.09); break;
+        case 'shell': this.noise(0.03, 0.35 * v, 2200, 'bandpass'); this.tone(240, 180, 0.03, 'sine', 0.08 * v); break;
         case 'slide': this.noise(0.28, 0.3 * v, 2000); this.tone(300, 120, 0.2, 'triangle', 0.08 * v); break;
         case 'emote': [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.09, 'square', 0.13 * v, i * 0.08)); break;
         case 'laser': this.tone(1500, 620, 0.06, 'square', 0.07 * v); break;
         case 'bolt': this.tone(330, 110, 0.09, 'triangle', 0.22 * v); this.tone(900, 500, 0.03, 'square', 0.05 * v); break;
-        case 'flame': this.noise(0.1, 0.2 * v, 900); break;
+        case 'flame': this.noise(0.16, 0.3 * v, 1000); this.noise(0.12, 0.1 * v, 3500, 'bandpass'); break;
         case 'rail': this.tone(1900, 160, 0.28, 'square', 0.13 * v); this.noise(0.22, 0.5 * v, 2600); this.tone(90, 40, 0.3, 'sawtooth', 0.2 * v); break;
-        case 'saw': this.tone(110, 82, 0.08, 'square', 0.1 * v); this.noise(0.06, 0.16 * v, 1400); break;
+        case 'saw': this.tone(110, 82, 0.08, 'sawtooth', 0.14 * v); this.noise(0.07, 0.22 * v, 1800, 'bandpass'); break;
         case 'glass': this.noise(0.16, 0.5 * v, 5200, 'highpass'); this.tone(2300, 900, 0.12, 'triangle', 0.1 * v); break;
         case 'fizz': this.noise(0.6, 0.35 * v, 3600); this.tone(240, 120, 0.3, 'triangle', 0.08 * v); break;
         case 'freeze': this.tone(1500, 380, 0.3, 'triangle', 0.2 * v); this.noise(0.3, 0.4 * v, 5200, 'highpass'); break;
         case 'flash': this.tone(2600, 2400, 0.5, 'triangle', 0.16 * v); this.noise(0.2, 0.7 * v, 2800); break;
-        case 'empty': this.tone(900, 700, 0.03, 'square', 0.06 * v); break;
+        case 'empty': this.noise(0.015, 0.3 * v, 3600, 'bandpass'); break;
         case 'win': [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.18, 'triangle', 0.22 * v, i * 0.12)); break;
         case 'lose': [440, 370, 311, 247].forEach((f, i) => this.tone(f, f, 0.2, 'triangle', 0.2 * v, i * 0.14)); break;
         case 'tp': this.tone(300, 1500, 0.22, 'sine', 0.2 * v); this.noise(0.2, 0.12 * v, 5000, 'highpass'); break;
@@ -378,9 +394,9 @@
         case 'streak': [784, 988, 1319].forEach((f, i) => this.tone(f, f, 0.09, 'square', 0.13 * v, i * 0.06)); break;
         case 'horn': this.tone(147, 147, 0.55, 'sawtooth', 0.2 * v); this.tone(220, 220, 0.55, 'sawtooth', 0.14 * v, 0.03); this.tone(147, 110, 0.3, 'sawtooth', 0.16 * v, 0.55); break;
         case 'level': [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, f, 0.14, 'triangle', 0.2 * v, i * 0.09)); break;
-        case 'step': this.noise(0.04, 0.09 * v, 500); break;
+        case 'step': this.noise(0.05, 0.16 * v, 420); this.noise(0.02, 0.05 * v, 2200, 'bandpass'); break;
         case 'chat': this.tone(880, 1175, 0.05, 'triangle', 0.1 * v); break;
-        case 'land': this.noise(0.09, 0.26 * v, 420); this.tone(120, 60, 0.08, 'sine', 0.18 * v); break;
+        case 'land': this.noise(0.1, 0.4 * v, 380); this.tone(110, 55, 0.09, 'sine', 0.22 * v); break;
       }
     }
   };

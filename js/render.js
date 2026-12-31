@@ -206,8 +206,7 @@ void main(){}`;
     return true;
   }
 
-  // The weapon in your hands is the only pixelated thing: it is drawn on its own small picture,
-  // which is then stretched over the sharp world with hard edges.
+  // (Until build 45 the weapon in your hands was pixelated: drawn on a small picture and stretched. It is drawn sharp now; this is kept for anything that still wants a small picture.)
   const BLIT_FS = `#version 300 es
 precision highp float;
 in vec2 v;
@@ -440,25 +439,15 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
 
     // first-person gun: drawn last in camera space so it never clips into walls
     if (vmN) {
-      const px = Math.max(1, Math.round(canvas.height / R.WEAPON_ROWS));
-      vmTarget(Math.max(1, Math.round(canvas.width / px)), Math.max(1, Math.round(canvas.height / px)));
-      gl.bindFramebuffer(gl.FRAMEBUFFER, vmFbo);
-      gl.viewport(0, 0, vmW, vmH);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      // drawn sharp, straight onto the screen, with its own depth so parts of the weapon hide each other properly
+      gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(U.uVP, false, vmProj);
       gl.uniform1f(U.uNoFog, 0); gl.uniform1f(U.uShadowOn, 0);
       gl.uniform3f(U.uCam, 0, 0, 0);
       gl.uniform3f(U.uSun, 0.3, 0.8, 0.5);
       drawDyn(dynVm, vmN);
-      // stretch the small weapon picture over the screen
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.useProgram(blitProg);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, vmTex); gl.uniform1i(BU.uTex, 0);
-      gl.bindVertexArray(skyVAO);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
     }
     gl.bindVertexArray(null);

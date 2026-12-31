@@ -111,7 +111,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .arh{font-size:11px;letter-spacing:2px;opacity:.7;margin:18px 0 6px;text-transform:uppercase;font-weight:800} .arnone{font-size:13px;opacity:.55}
 #loadout #arSkins .tile{height:78px} #loadout #arSkins .tile b{bottom:15px} #loadout #arSkins .tile img{height:36px}
 .arhead{background:var(--c);color:#1a1300;font-weight:900;text-align:center;padding:6px 0;font-size:18px}
-.arpic{height:176px;display:flex;align-items:center;justify-content:center;background:radial-gradient(#33407a,#0f1426 75%)} .arpic img{width:320px;height:160px;image-rendering:pixelated}
+.arpic{height:176px;display:flex;align-items:center;justify-content:center;background:radial-gradient(#33407a,#0f1426 75%)} .arpic img{width:320px;height:160px}
 .arsub{background:var(--c);color:#1a1300;font-weight:900;text-align:center;padding:3px 0;font-size:12px;letter-spacing:2px}
 .arstat{display:flex;justify-content:space-between;gap:12px;padding:5px 16px;font-size:14px;border-top:1px solid rgba(255,255,255,.08)} .arstat span{opacity:.7;font-weight:700} .arstat b{font-weight:900;text-align:right}
 .btn:disabled{opacity:.45;pointer-events:none}
@@ -279,8 +279,8 @@ table.sb tr.b td:first-child{color:#8fbcff} table.sb tr.r td:first-child{color:#
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;z-index:10;pointer-events:none}
 #hud>div,#hud>canvas{position:absolute}
-/* weapon pictures stay crisp pixel art */
-.tile img{image-rendering:pixelated}
+/* weapon pictures are smooth */
+.tile img{image-rendering:auto}
 #top{top:10px;left:50%;zoom:var(--s);transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:rgba(10,14,26,.72);border-radius:14px;padding:8px 18px}
 #top .t{font-size:15px;letter-spacing:1px} #top .t.b{color:var(--blue)} #top .t.r{color:var(--red)}
 #top .pips span{width:13px;height:13px}
@@ -310,7 +310,7 @@ table.sb tr.b td:first-child{color:#8fbcff} table.sb tr.r td:first-child{color:#
 .ntag em{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:3px;font-style:normal;font-size:13px;font-weight:700;color:#10141f;background:rgba(255,255,255,.94);border-radius:9px;padding:2px 9px;text-shadow:none;max-width:220px;overflow:hidden;text-overflow:ellipsis}
 .ntag em:empty{display:none}
 #feed div.mine{background:rgba(10,14,26,.9);box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
-.fi{height:18px;width:auto;display:block;image-rendering:pixelated;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
+.fi{height:18px;width:auto;display:block;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
 .fm{font-style:normal;font-size:10px;letter-spacing:1px;color:var(--gold)}
 #elim{top:61%;left:50%;transform:translateX(-50%);zoom:var(--s);white-space:nowrap;font-size:22px;font-weight:900;text-shadow:0 2px 0 rgba(0,0,0,.6),0 0 6px rgba(0,0,0,.5);display:flex;align-items:center;gap:8px;animation:elimIn .18s ease-out}
 #elim span{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;opacity:.9;background:rgba(10,14,26,.72);border-radius:8px;padding:4px 9px}
@@ -509,7 +509,7 @@ body.tedit #hubBar,body.tedit #tTop,body.tedit #hubLeft,body.tedit #help{display
 #hud.hub #tScore,#hud.hub:not(.range) #tGuns,#hud.hub:not(.range) #tEmote{display:none}
 #tSlots{position:absolute;left:50%;bottom:calc(var(--t)*6px);transform:translateX(-50%);display:flex;gap:calc(var(--t)*5px)}
 .tb.w{position:static;border-radius:10px;width:calc(var(--t)*50px);height:calc(var(--t)*36px);padding:0}
-.tb.w img{width:86%;height:80%;object-fit:contain;image-rendering:pixelated;pointer-events:none}
+.tb.w img{width:86%;height:80%;object-fit:contain;pointer-events:none}
 .tb.w.on{border-color:var(--gold);background:rgba(120,96,20,.75)}
 #stick{position:absolute;pointer-events:none;width:calc(var(--t)*104px);height:calc(var(--t)*104px);left:calc(var(--t)*34px + env(safe-area-inset-left));bottom:calc(var(--t)*34px);border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(14,20,38,.22);opacity:.6}
 #stick.on{opacity:1;bottom:auto;transform:translate(-50%,-50%)}
@@ -624,7 +624,7 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
 </head>
 <body>
 <div id="boot"><div class="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="36" fill="none" stroke="#0b1020" stroke-width="15"/><path d="M50 14A36 36 0 0 0 50 86" fill="none" stroke="#3d8bff" stroke-width="9"/><path d="M50 14A36 36 0 0 1 50 86" fill="none" stroke="#ff5a4d" stroke-width="9"/><g stroke="#0b1020" stroke-width="13" stroke-linecap="round"><path d="M50 2V26M50 74V98M2 50H26M74 50H98"/></g><g stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M50 3V25M50 75V97M3 50H25M75 50H97"/></g><path d="M50 36l4.2 9.2 10 1.1-7.5 6.8 2.1 9.9L50 58l-8.8 5 2.1-9.9-7.5-6.8 10-1.1z" fill="#ffd23f" stroke="#0b1020" stroke-width="3" stroke-linejoin="round"/></svg><i>TRIGGER</i><u>RIVALS</u><em></em></div><div class="bar"><i></i></div><small>LOADING</small><p id="bootTip"></p></div>
-<script async src="js/boot.js?v=1798900045"></script>
+<script async src="js/boot.js?v=1798900046"></script>
 <canvas id="gl" tabindex="0"></canvas>
 
 <div id="hud" class="hidden">
@@ -986,23 +986,23 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900045"></script>
-<script src="js/party.js?v=1798900045"></script>
-<script src="js/render.js?v=1798900045"></script>
-<script src="js/maps.js?v=1798900045"></script>
-<script src="js/entities.js?v=1798900045"></script>
-<script src="js/net.js?v=1798900045"></script>
-<script src="js/prog.js?v=1798900045"></script>
-<script src="js/veh.js?v=1798900045"></script>
-<script src="js/more.js?v=1798900045"></script>
-<script src="js/modes.js?v=1798900045"></script>
-<script src="js/team.js?v=1798900045"></script>
-<script src="js/extra.js?v=1798900045"></script>
-<script src="js/plus.js?v=1798900045"></script>
-<script src="js/fun.js?v=1798900045"></script>
-<script src="js/all.js?v=1798900045"></script>
-<script src="js/polish.js?v=1798900045"></script>
-<script src="js/clan.js?v=1798900045"></script>
-<script src="js/game.js?v=1798900045"></script>
+<script src="js/core.js?v=1798900046"></script>
+<script src="js/party.js?v=1798900046"></script>
+<script src="js/render.js?v=1798900046"></script>
+<script src="js/maps.js?v=1798900046"></script>
+<script src="js/entities.js?v=1798900046"></script>
+<script src="js/net.js?v=1798900046"></script>
+<script src="js/prog.js?v=1798900046"></script>
+<script src="js/veh.js?v=1798900046"></script>
+<script src="js/more.js?v=1798900046"></script>
+<script src="js/modes.js?v=1798900046"></script>
+<script src="js/team.js?v=1798900046"></script>
+<script src="js/extra.js?v=1798900046"></script>
+<script src="js/plus.js?v=1798900046"></script>
+<script src="js/fun.js?v=1798900046"></script>
+<script src="js/all.js?v=1798900046"></script>
+<script src="js/polish.js?v=1798900046"></script>
+<script src="js/clan.js?v=1798900046"></script>
+<script src="js/game.js?v=1798900046"></script>
 </body>
 </html>
