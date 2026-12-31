@@ -1085,7 +1085,7 @@
     G.phase = 'live'; A.play('go'); toast('GO!', '', 0.9); TR.Pol.Ann.say('Fight!');
     if (!Net.live) return;
     if (Net.isHost) Net.ev(['live']);
-    if (!$('loadout').classList.contains('hidden')) closeLoadout();   // the round has started: back into the game
+    if (!$('loadout').classList.contains('hidden') || wv) closeLoadout();   // the round has started: back into the game
   }
   function timeUp() {
     // share of the team still standing, so 1v7 is fair too
@@ -1792,6 +1792,30 @@
     }
   }
 
+  // ---------- the weapon viewer: the picked weapon, big, in the middle of the screen, turning slowly ----------
+  function drawInspect() {
+    const v = wv, sk = (S().wskins || {})[v.id], k = sk && ownsSkin(sk) && TR.SKINS[sk], gun = TR.GUNS[k && k.wep === v.id ? k.model : v.id];
+    const now = performance.now() / 1000, dt = Math.min(0.1, now - (v.t || now)); v.t = now;
+    if (!v.drag) v.ang += dt * 0.55;
+    if (!gun || !gun.boxes || !gun.boxes.length) return;
+    let bb = gun.bb;
+    if (!bb) {
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9, z0 = 9, z1 = -9;
+      for (const a of gun.boxes) { x0 = Math.min(x0, a[0] - a[3] / 2); x1 = Math.max(x1, a[0] + a[3] / 2); y0 = Math.min(y0, a[1] - a[4] / 2); y1 = Math.max(y1, a[1] + a[4] / 2); z0 = Math.min(z0, a[2] - a[5] / 2); z1 = Math.max(z1, a[2] + a[5] / 2); }
+      bb = gun.bb = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.max(z1 - z0, (y1 - y0) * 1.9, (x1 - x0) * 1.9, 0.5)];
+    }
+    const sc = 0.78 / bb[3], fin = gun === TR.GUNS[v.id] ? S().skin : '';
+    M.trs(base, 0, 0.05, -1.05, v.tilt, Math.PI / 2 + v.ang, sc, sc, sc);
+    const put = (x, y, z, sx, sy, sz, r, g, b, e) => {
+      const lo = Math.min(sx, sy), hi = Math.max(sx, sy), tube = sz >= hi * 1.7 && hi <= lo * 1.4 && hi <= 0.14 && !(e > 0.5), q = tube ? 1.1 : 1;
+      M.trs(m1, x - bb[0], y - bb[1], z - bb[2], 0, 0, sx * q, sy * q, sz); M.mul(m2, base, m1); R.vm(m2, r, g, b, e, tube);
+    };
+    const one = (a) => { const c = finish3(fin, a[6], a); put(a[0], a[1], a[2], a[3], a[4], a[5], c[0], c[1], c[2], a[7] || 0); };
+    for (const a of gun.boxes) pieces(fin, a, one);
+    const cb = TR.WEAPONS[v.id].throw ? null : TR.charmOn(gun, S().charm);
+    if (cb) { const sw = Math.sin(now * 2.6) * 0.1; for (const a of cb) put(a[0], a[1], a[2] + sw * a[8], a[3], a[4], a[5], a[6][0], a[6][1], a[6][2], a[7] || 0); }
+  }
+
   // ---------- weather: small things drifting through the air, different on every map ----------
   const WEATHER = {
     snow: { n: 170, cols: [[1, 1, 1]], size: 0.07, fall: 1.7, drift: 0.8, glow: 0 },
@@ -1823,6 +1847,10 @@
 
   function draw() {
     R.begin();
+    if (wv) {   // the weapon viewer: only the empty room behind the weapon, nothing walking through the picture
+      TR.Pol.shadows(); if (World.panes.length) World.drawGlass(G.cam);
+      drawInspect(); R.render(G.cam, TR.Plus.env(envNow(), 0)); return;
+    }
     drawPads(); drawWeather();
     if (G.pows && G.pows.length) drawPows();
     if (G.podium) drawPodium();
@@ -2048,6 +2076,81 @@
   }
   // ---------- the lobby's weapons menu: a catalogue with a page for every weapon ----------
   let arSel = null;   // the weapon whose page is open: { id, slot }
+  // ---------- the lobby's weapon viewer: the weapon in 3D in the middle, every weapon down the side, its looks along the bottom ----------
+  let wv = null;      // open viewer: { id, slot, tab, ang, tilt, drag }
+  const WV_TABS = [['skin', 'SKIN'], ['wrap', 'WRAP'], ['charm', 'CHARM'], ['fin', 'FINISHER'], ['att', 'ATTACH']];
+  function wvOpen() {
+    const s = S(), slot = wv ? wv.slot : 'primary';
+    wv = { id: s[slot], slot, tab: '', ang: -0.5, tilt: 0.42, drag: null, t: 0 };
+    document.body.classList.add('wvOn'); show('wv', true); $('wvMsg').textContent = ''; wvRender();
+  }
+  function wvClose() { if (!wv) return; wv = null; document.body.classList.remove('wvOn'); show('wv', false); }
+  function wvRender() {
+    if (!wv) return;
+    const id = wv.id, slot = wv.slot, w = TR.WEAPONS[id], mine = owns(id), on = S()[slot] === id, t = TIERS[tierOf(id)], sl = SLOTS[slot];
+    // the side list
+    const list = $('wvList'), top = list.scrollTop; list.innerHTML = '';
+    for (const [key, ids] of [['primary', PRIMARIES], ['secondary', SECONDARIES], ['melee', MELEES], ['util', UTILS]]) {
+      const h = document.createElement('h4'); h.textContent = SLOTS[key].name; h.style.color = SLOTS[key].col; list.appendChild(h);
+      for (const g of ids) {
+        const d = TR.WEAPONS[g], b = document.createElement('button'), ik = 'V' + g, eq = S()[key] === g, got = owns(g);
+        b.className = 'wvRow' + (g === id ? ' sel' : '') + (got ? '' : ' locked');
+        b.innerHTML = '<img alt="" src="' + (ICONS[ik] || (ICONS[ik] = TR.gunIcon(g, 96, 48))) + '"><span><b>' + esc(d.kind) + '</b><small>' + (eq ? '<i class="eq">EQUIPPED</i>' : got ? esc(d.name) : cash(PRICES[g])) + '</small></span>';
+        b.onclick = () => { A.init(); A.play('ui'); wv.id = g; wv.slot = key; if (wv.tab === 'att' || wv.tab === 'skin') wv.tab = ''; $('wvMsg').textContent = ''; wvRender(); };
+        list.appendChild(b);
+      }
+    }
+    list.scrollTop = top;
+    // the name, the facts and the button to use it
+    $('wvName').innerHTML = esc(w.kind) + '<small>' + esc(w.name) + '</small>';
+    $('wvMoney').textContent = cash(S().money || 0);
+    $('wvInfo').innerHTML = '<div class="artag"><b style="color:' + t.col + '">' + t.name + '</b> ' + sl.name + (mine ? '' : ' \u00B7 not bought yet') + '</div><p class="arquote">\u201C' + esc(w.tip) + '.\u201D</p>'
+      + wepStats(id).map((r) => '<div class="arstat"><span>' + r[0] + '</span><b>' + esc(String(r[1])) + '</b></div>').join('') + TR.Plus.mastHtml(id)
+      + '<button class="btn' + (on ? ' alt' : '') + '" id="wvEquip">' + (on ? 'EQUIPPED \u2713' : mine ? 'EQUIP' : 'BUY ' + cash(PRICES[id])) + '</button>';
+    $('wvEquip').onclick = () => { if (on) { A.init(); A.play('ui'); loMsg('The ' + w.kind + ' is already in your ' + sl.name.toLowerCase() + ' slot.'); return; } pickWeapon(id, slot); };
+    // the buttons along the bottom, and the tray of choices the open one shows
+    const hasAtt = TR.Extra.ATT.some((a) => TR.Extra.fits(id, a.id)), bar = $('wvBar');
+    bar.innerHTML = '<button class="wvB leave" id="wvLeave"><i>\u2716</i>LEAVE</button>' + WV_TABS.filter((x) => x[0] !== 'att' || hasAtt).map((x) => '<button class="wvB' + (wv.tab === x[0] ? ' on' : '') + '" data-t="' + x[0] + '"><i class="ic ' + x[0] + '"></i>' + x[1] + '</button>').join('') + '<button class="wvB" id="wvMore"><i>\u2630</i>MORE</button>';
+    $('wvLeave').onclick = () => { A.init(); A.play('ui'); closeLoadout(); };
+    $('wvMore').onclick = () => { A.init(); A.play('ui'); wvClose(); $('loadout').classList.remove('arsenal'); arSel = null; $('loTitle').textContent = 'OUTFITS, EMOTES, PETS & MORE'; $('btnLoDone').textContent = 'DONE'; show('loadout', true); renderLoadout(); loTab(true); };
+    bar.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { A.init(); A.play('ui'); wv.tab = wv.tab === b.dataset.t ? '' : b.dataset.t; wvRender(); }; });
+    const tray = $('wvTray'); tray.innerHTML = ''; show('wvTray', !!wv.tab);
+    const head = (text) => { const h = document.createElement('div'); h.className = 'wvTh'; h.textContent = text; tray.appendChild(h); }, row = document.createElement('div'); row.className = 'wvTr';
+    if (wv.tab === 'skin') {
+      const skins = Object.keys(TR.SKINS).filter((k) => TR.SKINS[k].wep === id && (ownsSkin(k) || TR.Party.canGet(TR.SKINS[k])));
+      head(skins.length ? 'Skins for the ' + w.kind + ': a new shape for this weapon. Click again to take it off' : 'No skins for the ' + w.kind + ' yet');
+      for (const k of skins) skinTile(row, k);
+    } else if (wv.tab === 'wrap') {
+      head('Wraps: a colour for every weapon you hold');
+      for (const k in FINISHES) if ((!FINISHES[k].season && TR.Party.canGet(FINISHES[k])) || ownsLook('skin', k)) lookTile(row, 'skin', k);
+    } else if (wv.tab === 'charm') {
+      head('Charms: a trinket that hangs from the weapon. Click again to take it off');
+      for (const k in TR.CHARMS) if ((!TR.CHARMS[k].owner || isOwner()) && (ownsCharm(k) || TR.Party.canGet(TR.CHARMS[k]))) charmTile(row, k);
+    } else if (wv.tab === 'fin') {
+      head('Finishers: what pops out of a rival you knock out. Click again to take it off');
+      for (const k in KOFX) if (ownsKo(k) || TR.Party.canGet(KOFX[k])) koTile(row, k);
+    } else if (wv.tab === 'att') {
+      head('Attachments: ' + TR.Extra.kos(id) + ' knockouts with the ' + w.kind);
+      for (const a of TR.Extra.ATT.filter((x) => TR.Extra.fits(id, x.id))) {
+        const got = TR.Extra.has(id, a.id), o = TR.Extra.isOn(id, a.id), b = document.createElement('button');
+        b.className = 'aratt' + (o ? ' on' : got ? '' : ' locked'); b.innerHTML = '<b>' + a.name + '</b><small>' + a.tip + '</small><i>' + (got ? (o ? 'ON' : 'OFF') : TR.Extra.kos(id) + ' / ' + a.need + ' knockouts') + '</i>';
+        b.onclick = () => {
+          A.init();
+          if (!got) { A.play('empty'); loMsg('Get ' + a.need + ' knockouts with the ' + w.kind + ' to unlock the ' + a.name.toLowerCase() + '. You have ' + TR.Extra.kos(id) + '.', true); return; }
+          TR.Extra.toggle(id, a.id); A.play('ui'); loMsg(a.name + ' is ' + (TR.Extra.isOn(id, a.id) ? 'on' : 'off') + ' for the ' + w.kind + '.');
+          const q = G.player; if (q && G.inMatch) { q.loadout = myLoadout(); q.equip(); } wvRender();
+        };
+        row.appendChild(b);
+      }
+    }
+    if (wv.tab) tray.appendChild(row);
+  }
+  function wvInit() {
+    const st = $('wvStage');
+    st.addEventListener('pointerdown', (e) => { if (!wv) return; wv.drag = [e.clientX, e.clientY]; try { st.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } });
+    st.addEventListener('pointermove', (e) => { if (!wv || !wv.drag) return; wv.ang += (e.clientX - wv.drag[0]) * 0.011; wv.tilt = TR.clamp(wv.tilt + (e.clientY - wv.drag[1]) * 0.007, -1.1, 1.1); wv.drag = [e.clientX, e.clientY]; });
+    const up = () => { if (wv) wv.drag = null; }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  }
   const TIERS = [{ name: 'Starter', col: '#c9d2e6' }, { name: 'Standard', col: '#ffd23f' }, { name: 'Elite', col: '#c9a0ff' }], tierOf = (id) => (!PRICES[id] ? 0 : PRICES[id] >= 11000 ? 2 : 1);
   const SLOTS = { primary: { name: 'Primary', col: '#ffd23f' }, secondary: { name: 'Secondary', col: '#6db3ff' }, melee: { name: 'Melee', col: '#ff7b6e' }, util: { name: 'Utility', col: '#6fdc55' } };
   // The numbers on a weapon's page, read straight from what the game uses.
@@ -2259,7 +2362,7 @@
   }
   // the shop's three tabs: weapons (falsy), skins ('k') and style (anything else)
   function loTab(t) { const k = !t ? 'A' : t === 'k' ? 'C' : t === 'x' ? 'D' : 'B', btn = { A: 'loTabW', C: 'loTabK', B: 'loTabS', D: 'loTabX' }; for (const x in btn) { show('loTab' + x, x === k); $(btn[x]).classList.toggle('on', x === k); } }
-  function loMsg(text, warn) { const el = $('loTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); }
+  function loMsg(text, warn) { const el = $('loTip'); el.textContent = text; el.className = 'lotip' + (warn ? ' warn' : ''); if (wv) { const m = $('wvMsg'); m.textContent = text; m.className = 'lotip' + (warn ? ' warn' : ''); } }
   // The loadout picker and shop. It opens over the game when a match starts, with the L key, or from the pause screen.
   function lookBtns() { $('setCb').textContent = 'COLOUR-BLIND: ' + (S().cb ? 'ON' : 'OFF'); $('setBig').textContent = 'BIG TEXT: ' + (S().big ? 'ON' : 'OFF'); }
   function renderLoadout(keepMsg) {
@@ -2294,6 +2397,7 @@
     const ars = $('loadout').classList.contains('arsenal'), page = ars && !!arSel;
     show('arList', !page); show('arDetail', page);
     if (page) arDetail();
+    if (wv) wvRender();
     if (!keepMsg) loMsg(ALL_FREE ? 'Test mode: every weapon is free.' : page ? TR.WEAPONS[arSel.id].kind + ': ' + TR.WEAPONS[arSel.id].tip + '.' : ars ? 'Click a weapon to see its page, then equip or buy it there. ' + EARN : 'Click a weapon to use it. Weapons with a price are bought with the money you win. ' + EARN);
   }
   // ---------- the owner's admin panel ----------
@@ -2594,10 +2698,12 @@
     $('btnLoDone').textContent = atStart === true ? 'START' : 'DONE';
     I.keys = {}; I.L = I.R = false;
     if (G.inMatch) { G.paused = true; show('pause', false); unlock(); }
+    if (ars && G.inMatch && TR.R.ok) { show('loadout', false); wvOpen(); return; }   // in the lobby: the 3D weapon viewer
     show('loadout', true);
     renderLoadout();
   }
   function closeLoadout() {
+    wvClose();
     if (Net.on) Net.setLoadout(myLoadout());
     if (G.inMatch) { setPaused(false); if (G.phase !== 'hub') lock(); } else { show('loadout', false); renderLobby(); }
   }
@@ -3330,7 +3436,7 @@
     $('btnMute').onclick = () => { S().muted = !S().muted; A.setMuted(S().muted); TR.save.store(); $('btnMute').textContent = 'SOUND: ' + (S().muted ? 'OFF' : 'ON'); };
     $('btnQuit').onclick = quit;
     $('btnLoadout').onclick = () => openLoadout();
-    $('btnLoDone').onclick = closeLoadout;
+    $('btnLoDone').onclick = closeLoadout; wvInit();
     $('btnShop').onclick = () => openLoadout();
     $('btnRange').onclick = enterRange;
     // the map maker: draw a map, play it against bots, share it with a code
@@ -3360,7 +3466,7 @@
       if (inHub && e.code === 'KeyO') { toOnline(); return; }
       if (code === 'KeyN' && Net.live && Net.voice.ok) { Net.voice.setMic(!Net.voice.mic); return; }
       if (e.code === 'KeyU' && isAdmin()) { if ($('admin').classList.contains('hidden')) openAdmin(); else closeAdmin(); return; }
-      if (code === 'KeyM') { if ($('loadout').classList.contains('hidden')) openLoadout(); else closeLoadout(); }
+      if (code === 'KeyM') { if ($('loadout').classList.contains('hidden') && !wv) openLoadout(); else closeLoadout(); }
       else if (code === 'KeyP') { if (G.paused) { setPaused(false); lock(); } else { setPaused(true); unlock(); } }
       else if (e.code === 'Escape' && !document.pointerLockElement && !G.paused) setPaused(true);
     });

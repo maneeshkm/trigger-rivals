@@ -620,11 +620,46 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
 .day.big{box-shadow:0 0 0 2px var(--gold) inset} .day.big b u{display:block;text-decoration:none;font-size:10px;color:var(--gold);letter-spacing:1px}
 #share .panel{width:760px;max-width:94vw;text-align:center} #shareImg{width:100%;border-radius:12px;display:block;margin:8px 0;box-shadow:0 6px 30px rgba(0,0,0,.5)} #shareMsg{min-height:18px;font-size:13px;opacity:.85;margin-bottom:6px}
 #menuTip{opacity:.7;margin-top:-14px}
+
+/* the lobby's weapon viewer */
+body.wvOn #hud{display:none!important}
+#wv{position:fixed;inset:0;z-index:20;color:#fff;background:radial-gradient(ellipse at 50% 46%,rgba(8,11,22,0) 0,rgba(8,11,22,.12) 26%,rgba(8,11,22,.8) 72%);user-select:none}
+#wv.hidden{display:none}
+#wvStage{position:absolute;inset:0;cursor:grab;touch-action:none} #wvStage:active{cursor:grabbing}
+#wvTop{position:absolute;left:0;right:0;top:14px;text-align:center;pointer-events:none}
+#wvName{font-size:34px;font-weight:900;letter-spacing:1px;text-shadow:0 3px 0 #000,0 0 12px #000} #wvName small{display:block;font-size:15px;font-weight:700;opacity:.8;letter-spacing:0}
+#wvMoney{display:inline-block;margin-top:5px;background:var(--gold);color:#1a1300;border-radius:9px;font-weight:900;font-size:16px;padding:2px 10px}
+#wvList{position:absolute;left:12px;top:12px;bottom:12px;width:214px;overflow-y:auto;background:rgba(12,16,30,.82);border-radius:14px;padding:6px 8px;box-sizing:border-box;scrollbar-width:thin}
+#wvList h4{margin:8px 4px 4px;font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:900}
+.wvRow{display:flex;align-items:center;gap:6px;width:100%;height:44px;margin:0 0 4px;padding:0 6px;border:2px solid transparent;border-radius:9px;background:linear-gradient(#232b49,#141a30);color:#fff;font:inherit;text-align:left;cursor:pointer}
+.wvRow img{width:62px;height:31px;object-fit:contain;flex:none} .wvRow span{min-width:0;flex:1} .wvRow b{display:block;font-size:12.5px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .wvRow small{display:block;font-size:10px;opacity:.75;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wvRow .eq{position:static;display:inline-block;background:var(--gold);color:#1a1300;border-radius:5px;font-style:normal;font-size:9px;font-weight:900;padding:0 5px}
+.wvRow.sel{border-color:#fff;background:linear-gradient(#3b4878,#1d2542)} .wvRow.locked img{opacity:.5} .wvRow.locked small{color:var(--gold);opacity:1} .wvRow:hover{filter:brightness(1.2)}
+#wvInfo{position:absolute;right:12px;top:12px;width:250px;max-height:calc(100% - 24px);overflow-y:auto;background:rgba(12,16,30,.82);border-radius:14px;padding:8px 0 12px;box-sizing:border-box;text-align:center}
+#wvInfo .arquote{font-size:13.5px;margin:6px 12px 8px} #wvInfo .arstat{font-size:13px;padding:4px 14px} #wvInfo .btn{margin-top:10px;font-size:18px;padding:8px 22px}
+#wvLow{position:absolute;left:238px;right:274px;bottom:12px;text-align:center}
+#wvTray{background:rgba(12,16,30,.9);border-radius:14px;padding:6px 10px 8px;margin-bottom:6px} #wvTray.hidden{display:none}
+.wvTh{font-size:12px;font-weight:700;opacity:.8;margin-bottom:5px}
+.wvTr{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.wvTr .tile{flex:0 0 108px;height:78px;border-width:2px;border-radius:9px} .wvTr .tile img{height:36px;top:4px} .wvTr .tile b{font-size:11px;bottom:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px} .wvTr .tile small{position:absolute;left:0;right:0;bottom:3px;font-size:9px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px}
+.wvTr .tile .price{font-size:10px;top:3px;right:3px;padding:0 5px} .wvTr .tile .sw{top:8px;height:26px} .wvTr .aratt{flex:0 0 190px}
+#wvMsg{min-height:18px;margin:0 0 6px;font-size:13px;text-shadow:0 1px 0 #000,0 0 6px #000}
+#wvBar{display:flex;justify-content:center;gap:8px}
+.wvB{width:92px;height:62px;border:2px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(12,16,30,.88);color:#fff;font:inherit;font-size:12px;font-weight:900;letter-spacing:.5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.wvB i{font-style:normal;font-size:20px;line-height:1;height:22px;display:block} .wvB:hover{filter:brightness(1.25)} .wvB.on{border-color:var(--gold);background:rgba(70,58,18,.92)} .wvB.leave{border-color:#ff5a4d} .wvB.leave i{color:#ff5a4d}
+.wvB .ic{width:26px;height:22px;border-radius:5px;position:relative}
+.wvB .ic.skin{background:linear-gradient(135deg,#6db3ff 50%,#b06bff 50%)}
+.wvB .ic.wrap{background:repeating-linear-gradient(45deg,#ffd23f 0 5px,#1a1300 5px 10px)}
+.wvB .ic.charm{width:16px;height:16px;border-radius:50%;background:#ffd23f;box-shadow:0 0 0 3px rgba(255,210,63,.3);margin-top:4px;height:16px}
+.wvB .ic.fin{background:radial-gradient(circle,#fff 18%,#ff8a3d 22% 45%,transparent 50%)}
+.wvB .ic.att{background:linear-gradient(#b9c3d8,#6d7690);height:10px;margin:6px 0}
+#wvHint{position:absolute;left:0;right:0;top:112px;text-align:center;font-size:12px;font-weight:700;opacity:.6;pointer-events:none;text-shadow:0 1px 0 #000}
+@media (max-width:900px),(max-height:560px){#wvList{width:150px} .wvRow img{width:40px} #wvInfo{width:180px} #wvLow{left:168px;right:198px} .wvB{width:64px;height:50px;font-size:9.5px} #wvName{font-size:22px} #wvName small{font-size:12px} #wvHint{display:none} .wvTh{display:none} .wvTr .tile{flex-basis:84px;height:58px} .wvTr .tile img{height:24px;top:2px} .wvTr .tile b{font-size:10px;bottom:11px} .wvTr .tile .sw{height:16px;top:5px} #wvTray{padding:5px 8px 4px;margin-bottom:4px} #wvMsg{font-size:11px;margin-bottom:3px;min-height:14px}}
 </style>
 </head>
 <body>
 <div id="boot"><div class="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="36" fill="none" stroke="#0b1020" stroke-width="15"/><path d="M50 14A36 36 0 0 0 50 86" fill="none" stroke="#3d8bff" stroke-width="9"/><path d="M50 14A36 36 0 0 1 50 86" fill="none" stroke="#ff5a4d" stroke-width="9"/><g stroke="#0b1020" stroke-width="13" stroke-linecap="round"><path d="M50 2V26M50 74V98M2 50H26M74 50H98"/></g><g stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M50 3V25M50 75V97M3 50H25M75 50H97"/></g><path d="M50 36l4.2 9.2 10 1.1-7.5 6.8 2.1 9.9L50 58l-8.8 5 2.1-9.9-7.5-6.8 10-1.1z" fill="#ffd23f" stroke="#0b1020" stroke-width="3" stroke-linejoin="round"/></svg><i>TRIGGER</i><u>RIVALS</u><em></em></div><div class="bar"><i></i></div><small>LOADING</small><p id="bootTip"></p></div>
-<script async src="js/boot.js?v=1798900052"></script>
+<script async src="js/boot.js?v=1798900053"></script>
 <canvas id="gl" tabindex="0"></canvas>
 
 <div id="hud" class="hidden">
@@ -850,6 +885,14 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
     <div class="row"><button class="btn" id="shareSave">SAVE PICTURE</button><button class="btn alt" id="shareLink">COPY GAME LINK</button><button class="btn alt" id="shareClose">CLOSE</button></div>
   </div>
 </div>
+<div id="wv" class="hidden">
+  <div id="wvStage"></div>
+  <div id="wvTop"><div id="wvName"></div><div id="wvMoney"></div></div>
+  <div id="wvList"></div>
+  <div id="wvInfo"></div>
+  <div id="wvLow"><div id="wvTray" class="hidden"></div><div id="wvMsg" class="lotip"></div><div id="wvBar"></div></div>
+  <div id="wvHint">Drag to turn the weapon</div>
+</div>
 <div id="loadout" class="screen hidden">
   <div class="panel">
     <h1 class="big" id="loTitle">LOADOUT</h1>
@@ -986,24 +1029,24 @@ table.sb.allt tr.w td:nth-child(2){color:#4fd67a;font-weight:800} table.sb.allt 
   <div class="panel"><h1 class="big" id="modalTitle"></h1><div id="modalText"></div><div class="row"><button class="btn" id="btnOk">OK</button></div></div>
 </div>
 
-<script src="js/core.js?v=1798900052"></script>
-<script src="js/party.js?v=1798900052"></script>
-<script src="js/render.js?v=1798900052"></script>
-<script src="js/maps.js?v=1798900052"></script>
-<script src="js/entities.js?v=1798900052"></script>
-<script src="js/sfx.js?v=1798900052"></script>
-<script src="js/net.js?v=1798900052"></script>
-<script src="js/prog.js?v=1798900052"></script>
-<script src="js/veh.js?v=1798900052"></script>
-<script src="js/more.js?v=1798900052"></script>
-<script src="js/modes.js?v=1798900052"></script>
-<script src="js/team.js?v=1798900052"></script>
-<script src="js/extra.js?v=1798900052"></script>
-<script src="js/plus.js?v=1798900052"></script>
-<script src="js/fun.js?v=1798900052"></script>
-<script src="js/all.js?v=1798900052"></script>
-<script src="js/polish.js?v=1798900052"></script>
-<script src="js/clan.js?v=1798900052"></script>
-<script src="js/game.js?v=1798900052"></script>
+<script src="js/core.js?v=1798900053"></script>
+<script src="js/party.js?v=1798900053"></script>
+<script src="js/render.js?v=1798900053"></script>
+<script src="js/maps.js?v=1798900053"></script>
+<script src="js/entities.js?v=1798900053"></script>
+<script src="js/sfx.js?v=1798900053"></script>
+<script src="js/net.js?v=1798900053"></script>
+<script src="js/prog.js?v=1798900053"></script>
+<script src="js/veh.js?v=1798900053"></script>
+<script src="js/more.js?v=1798900053"></script>
+<script src="js/modes.js?v=1798900053"></script>
+<script src="js/team.js?v=1798900053"></script>
+<script src="js/extra.js?v=1798900053"></script>
+<script src="js/plus.js?v=1798900053"></script>
+<script src="js/fun.js?v=1798900053"></script>
+<script src="js/all.js?v=1798900053"></script>
+<script src="js/polish.js?v=1798900053"></script>
+<script src="js/clan.js?v=1798900053"></script>
+<script src="js/game.js?v=1798900053"></script>
 </body>
 </html>
