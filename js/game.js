@@ -1794,7 +1794,7 @@
 
   // ---------- the weapon viewer: the picked weapon, big, in the middle of the screen, turning slowly ----------
   function drawInspect() {
-    const v = wv, sk = (S().wskins || {})[v.id], k = sk && ownsSkin(sk) && TR.SKINS[sk], gun = TR.GUNS[k && k.wep === v.id ? k.model : v.id];
+    const v = wv, pk = v.peek && TR.SKINS[v.peek], sk = (S().wskins || {})[v.id], k = pk && pk.wep === v.id ? pk : sk && ownsSkin(sk) && TR.SKINS[sk], gun = TR.GUNS[k && k.wep === v.id ? k.model : v.id];   // a skin you point at is shown before you buy it
     const now = performance.now() / 1000, dt = Math.min(0.1, now - (v.t || now)); v.t = now;
     if (!v.drag) v.ang += dt * 0.55;
     if (!gun || !gun.boxes || !gun.boxes.length) return;
@@ -2084,6 +2084,7 @@
     wv = { id: s[slot], slot, tab: '', ang: -0.5, tilt: 0.42, drag: null, t: 0 };
     document.body.classList.add('wvOn'); show('wv', true); $('wvMsg').textContent = ''; wvRender();
   }
+  if (TR.debug) TR.debug.wv = () => wv;
   function wvClose() { if (!wv) return; wv = null; document.body.classList.remove('wvOn'); show('wv', false); }
   function wvRender() {
     if (!wv) return;
@@ -2096,7 +2097,7 @@
         const d = TR.WEAPONS[g], b = document.createElement('button'), ik = 'V' + g, eq = S()[key] === g, got = owns(g);
         b.className = 'wvRow' + (g === id ? ' sel' : '') + (got ? '' : ' locked');
         b.innerHTML = '<img alt="" src="' + (ICONS[ik] || (ICONS[ik] = TR.gunIcon(g, 96, 48))) + '"><span><b>' + esc(d.kind) + '</b><small>' + (eq ? '<i class="eq">EQUIPPED</i>' : got ? esc(d.name) : cash(PRICES[g])) + '</small></span>';
-        b.onclick = () => { A.init(); A.play('ui'); wv.id = g; wv.slot = key; if (wv.tab === 'att' || wv.tab === 'skin') wv.tab = ''; $('wvMsg').textContent = ''; wvRender(); };
+        b.onclick = () => { A.init(); A.play('ui'); wv.id = g; wv.slot = key; wv.peek = null; if (wv.tab === 'att' || wv.tab === 'skin') wv.tab = ''; $('wvMsg').textContent = ''; wvRender(); };
         list.appendChild(b);
       }
     }
@@ -2118,8 +2119,8 @@
     const head = (text) => { const h = document.createElement('div'); h.className = 'wvTh'; h.textContent = text; tray.appendChild(h); }, row = document.createElement('div'); row.className = 'wvTr';
     if (wv.tab === 'skin') {
       const skins = Object.keys(TR.SKINS).filter((k) => TR.SKINS[k].wep === id && (ownsSkin(k) || TR.Party.canGet(TR.SKINS[k])));
-      head(skins.length ? 'Skins for the ' + w.kind + ': a new shape for this weapon. Click again to take it off' : 'No skins for the ' + w.kind + ' yet');
-      for (const k of skins) skinTile(row, k);
+      head(skins.length ? 'Skins for the ' + w.kind + ': point at one to try it on, click to buy or wear it, click again to take it off' : 'No skins for the ' + w.kind + ' yet');
+      for (const k of skins) { skinTile(row, k); const el = row.lastChild; el.addEventListener('pointerenter', () => { if (wv) wv.peek = k; }); el.addEventListener('pointerleave', () => { if (wv && wv.peek === k) wv.peek = null; }); }
     } else if (wv.tab === 'wrap') {
       head('Wraps: a colour for every weapon you hold');
       for (const k in FINISHES) if ((!FINISHES[k].season && TR.Party.canGet(FINISHES[k])) || ownsLook('skin', k)) lookTile(row, 'skin', k);
