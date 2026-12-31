@@ -52,7 +52,7 @@
   // ---------- the map maker: a grid of 16 x 10 squares of 3 metres. The first and the last column are the two bases. ----------
   const MW = 16, MH = 10, CELL = 3, MHX = MW * CELL / 2, MHZ = MH * CELL / 2;
   const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-  const THEMES = [{ name: 'Sunny yard', from: 'crateyard' }, { name: 'Neon night', from: 'neonruins' }, { name: 'Snow', from: 'frostoutpost' }];
+  const THEMES = [{ name: 'Sunny yard', from: 'crateyard' }, { name: 'Neon night', from: 'neonruins' }, { name: 'Snow', from: 'frostoutpost', only: 'xmas' }];
   // what a square can hold: 0 nothing, 1 wall, 2 crate, 3 platform, 4-7 a ramp going up to the east, south, west, north
   const TOOLS = [{ v: 1, name: 'WALL', tip: 'Tall: nobody gets over it' }, { v: 2, name: 'CRATE', tip: 'Low cover you can jump on' }, { v: 3, name: 'PLATFORM', tip: 'High ground: reach it with a ramp' }, { v: 4, name: 'RAMP', tip: 'Stairs up. Click it again to turn it' }, { v: 0, name: 'ERASE', tip: 'Clear a square' }];
   const MK_MODES = [['1v1', '1v1'], ['2v2', '2v2'], ['3v3', '3v3'], ['4v4', '4v4'], ['5v5', '5v5'], ['tdm', 'Team Deathmatch']];
@@ -151,7 +151,7 @@
     myMap() { return decode(S().mymap) || { t: 0, g: starter() }; },
     mapCode() { return encode(this.myMap()); },
     mapDef() {
-      const m = this.myMap(), th = THEMES[m.t] || THEMES[0], src = TR.MAPS.find((x) => x.id === th.from) || TR.MAPS[0], g = m.g, zs = [-12, -8, -4, 0, 4, 8, 12];
+      const m = this.myMap(), th = THEMES[m.t] || THEMES[0], src = (TR.MAPS_ALL || TR.MAPS).find((x) => x.id === th.from) || TR.MAPS[0], g = m.g, zs = [-12, -8, -4, 0, 4, 8, 12];
       const mix = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
       return {
         id: 'custom', name: 'My Map', desc: 'A map built in the map maker.', hx: MHX, hz: MHZ, seed: 11, custom: true,
@@ -190,7 +190,7 @@
         for (let i = 0; i < MW * MH; i++) h += cellHtml(i);
         $('mkGrid').innerHTML = h;
         $('mkTools').innerHTML = TOOLS.map((t) => '<button class="' + (t.v === tool ? 'on' : '') + '" data-v="' + t.v + '"><b>' + t.name + '</b><small>' + t.tip + '</small></button>').join('');
-        $('mkTheme').innerHTML = THEMES.map((t, i) => '<button class="' + (i === mk.t ? 'on' : '') + '" data-v="' + i + '">' + t.name + '</button>').join('');
+        $('mkTheme').innerHTML = THEMES.map((t, i) => (t.only && i !== mk.t && !TR.Party.open(t.only) ? '' : '<button class="' + (i === mk.t ? 'on' : '') + '" data-v="' + i + '">' + t.name + '</button>')).join('');
         $('mkMode').innerHTML = MK_MODES.map((x) => '<button class="' + (x[0] === mode ? 'on' : '') + '" data-v="' + x[0] + '">' + x[1] + '</button>').join('');
       };
       const paint = (i, first) => {

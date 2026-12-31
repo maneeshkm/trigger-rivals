@@ -584,23 +584,53 @@
       [-0.2, -0.3, -0.4, -0.5, -0.6].map((z) => [0, 0.058, z, 0.02, 0.014, 0.02, WHT]), [-0.25, -0.35, -0.45, -0.55].map((z) => [0, -0.058, z, 0.02, 0.014, 0.02, WHT])));
   TR.GUNS.warhorn_unicorn = mk('warhorn', null, { 0: PINK, 1: WHT, 2: [1, 0.85, 0.92], 3: WHT, 4: [1, 0.85, 0.92], 5: WHT, 6: [GOLD, 0.5], 7: [PINK, 0.5], 8: [SKY, 0.5] },
     [[0.07, 0.2, -0.3, 0.012, 0.012, 0.012, YEL, 1], [-0.075, 0.1, -0.22, 0.01, 0.01, 0.01, WHT, 1], [0, 0.23, -0.33, 0.012, 0.012, 0.012, PINK, 1]]);
+  // --- New Year skins: every part is repainted by how light it was, and glowing dots run along the biggest part ---
+  const lum = (c) => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+  const nySkin = (wep, pal, dots, dotGlow) => {
+    const base = TR.GUNS[wep], bx = base.boxes;
+    let big = bx[0];
+    for (const a of bx) if (a[3] * a[4] * a[5] > big[3] * big[4] * big[5]) big = a;
+    // the weapon's own colours, darkest first: each one gets its own shade, so the shape still reads
+    const tones = [];
+    for (const a of bx) if (!a[7] && !tones.some((t) => Math.abs(lum(t) - lum(a[6])) < 0.012)) tones.push(a[6]);
+    tones.sort((a, b) => lum(a) - lum(b));
+    const shade = (c) => { let k = 0; for (let t = 1; t < tones.length; t++) if (Math.abs(lum(tones[t]) - lum(c)) < Math.abs(lum(tones[k]) - lum(c))) k = t; return pal[tones.length < 2 ? pal.length - 1 : Math.round(k / (tones.length - 1) * (pal.length - 1))]; };
+    const boxes = reskin(bx, (c, i) => (bx[i][7] ? c : shade(c)));
+    const n = Math.max(3, Math.min(7, Math.round(big[5] / 0.07))), extra = [];
+    for (let k = 0; k < n; k++) extra.push([big[0] + big[3] / 2 + 0.002, big[1] + (k % 2 ? 0.2 : -0.2) * big[4], big[2] - big[5] / 2 + (k + 0.5) * big[5] / n, 0.004, 0.02, 0.02, dots[k % dots.length], dotGlow]);
+    return skinOf(wep, boxes.concat(both(extra)));
+  };
+  const NYN = [0.05, 0.06, 0.18], NYB = [0.12, 0.15, 0.4], PARTY = [[1, 0.32, 0.3], [1, 0.84, 0.25], [0.35, 0.95, 0.5], [0.35, 0.7, 1], [0.9, 0.5, 1]];
+  TR.GUNS.rifle_ny = nySkin('rifle', [NYN, [0.08, 0.1, 0.28], NYB, GOLDD, GOLD], [YEL, WHT], 0.9);
+  TR.GUNS.smg_ny = nySkin('smg', [[0.1, 0.05, 0.2], [0.24, 0.12, 0.44], PURP, [0.78, 0.42, 0.95], PINK], PARTY, 1);
+  TR.GUNS.shotgun_ny = nySkin('shotgun', [GOLDD, [0.62, 0.65, 0.74], [0.8, 0.82, 0.88], WHT, GOLD], PARTY, 0.35);
+  TR.GUNS.sniper_ny = nySkin('sniper', [BK, [0.1, 0.1, 0.14], [0.2, 0.2, 0.27], GOLDD, GOLD], [GOLD, WHT], 1);
+  TR.GUNS.pistol_ny = nySkin('pistol', [[0.3, 0.31, 0.38], [0.56, 0.58, 0.66], GOLDD, GOLD, WHT], [WHT, YEL], 1);
+  TR.GUNS.katana_ny = nySkin('katana', [NIGHT, [0.2, 0.1, 0.36], PURP, GOLD, [[1, 0.5, 0.75], 0.7]], [YEL, CY, PINK], 1);
   TR.SKINS = {
     jungle: { wep: 'sniper', model: 'sniper_jungle', name: 'Jungle Longshot', tip: 'A green sniper with camo patches' },
     firework: { wep: 'rpg', model: 'rpg_firework', name: 'Firework Launcher', tip: 'A striped party tube for the rocket launcher' },
     stars: { wep: 'daggers', model: 'daggers_star', name: 'Throwing Stars', tip: 'Four-point stars instead of daggers' },
+    // New Year skins: in the shop from 27 December to 14 January
+    nyrifle: { wep: 'rifle', model: 'rifle_ny', name: 'Midnight Gold', r: 'e', only: 'ny', tip: 'Midnight blue and gold with glowing lights' },
+    nysmg: { wep: 'smg', model: 'smg_ny', name: 'Party Lights', r: 'r', only: 'ny', tip: 'Purple and pink with a row of party lights' },
+    nyshotgun: { wep: 'shotgun', model: 'shotgun_ny', name: 'Confetti Cannon', r: 'r', only: 'ny', tip: 'White and gold with confetti dots' },
+    nysniper: { wep: 'sniper', model: 'sniper_ny', name: 'Countdown', r: 'l', only: 'ny', tip: 'Black and gold, with glowing marks like a clock at midnight' },
+    nypistol: { wep: 'pistol', model: 'pistol_ny', name: 'Sparkler', r: 'c', only: 'ny', tip: 'Shining gold with white sparks' },
+    nykatana: { wep: 'katana', model: 'katana_ny', name: 'Firework Blade', r: 'e', only: 'ny', tip: 'A glowing pink blade with firework sparks' },
     neon: { wep: 'rifle', model: 'rifle_neon', name: 'Neon Vector', tip: 'A black rifle with glowing cyan lines' },
     dragon: { wep: 'shotgun', model: 'shotgun_dragon', name: 'Dragon Breath', tip: 'A red dragon with horns, teeth and gold spines' },
     blaster: { wep: 'pistol', model: 'pistol_blaster', name: 'Space Blaster', tip: 'A white toy ray gun with glowing rings' },
     bee: { wep: 'smg', model: 'smg_bee', name: 'Bumblebee', tip: 'Yellow and black stripes, with wings and a stinger' },
     sheriff: { wep: 'revolver', model: 'revolver_gold', name: 'Golden Sheriff', tip: 'A gold revolver with a pearl grip and a star' },
     ember: { wep: 'katana', model: 'katana_ember', name: 'Ember Edge', tip: 'A blade that glows like hot metal' },
-    candy: { wep: 'bat', model: 'bat_candy', name: 'Candy Cane', tip: 'A red and white striped cane with a hook' },
+    candy: { wep: 'bat', model: 'bat_candy', name: 'Candy Cane', only: 'xmas', tip: 'A red and white striped cane with a hook' },
     mallet: { wep: 'hammer', model: 'hammer_toy', name: 'Toy Mallet', tip: 'A big red and yellow toy hammer' },
     gloves: { wep: 'fists', model: 'fists_gloves', name: 'Boxing Gloves', tip: 'Big red gloves for your bare hands' },
-    frost: { wep: 'bow', model: 'bow_frost', name: 'Frost Bow', tip: 'An ice bow with a glowing string' },
+    frost: { wep: 'bow', model: 'bow_frost', name: 'Frost Bow', only: 'xmas', tip: 'An ice bow with a glowing string' },
     magma: { wep: 'axe', model: 'axe_magma', name: 'Magma Axe', tip: 'A stone axe with glowing cracks' },
     // r is how rare a skin is: c common, r rare, e epic, l legendary. It sets the price in the shop.
-    arctic: { wep: 'rifle', model: 'rifle_arctic', name: 'Snow Fox', r: 'r', tip: 'A white winter rifle with ice-blue patches' },
+    arctic: { wep: 'rifle', model: 'rifle_arctic', name: 'Snow Fox', r: 'r', only: 'xmas', tip: 'A white winter rifle with ice-blue patches' },
     soaker: { wep: 'rifle', model: 'rifle_soaker', name: 'Super Splasher', r: 'e', tip: 'A bright toy water blaster with a tank on top' },
     pumpkin: { wep: 'shotgun', model: 'shotgun_pumpkin', name: 'Pumpkin Popper', r: 'e', tip: 'An orange pumpkin with a glowing face' },
     shark: { wep: 'shotgun', model: 'shotgun_shark', name: 'Shark Bite', r: 'l', tip: 'A shark with a fin, teeth and a tail' },
@@ -668,6 +698,9 @@
     moon: { name: 'Moon', price: 6000, boxes: [[0, -0.036, 0.004, 0.012, 0.012, 0.026, YEL, 0.7], [0, -0.05, -0.009, 0.012, 0.02, 0.012, YEL, 0.7], [0, -0.064, 0.004, 0.012, 0.012, 0.026, YEL, 0.7]] },
     bolt: { name: 'Lightning Bolt', price: 7000, boxes: [[0, -0.036, 0.007, 0.01, 0.02, 0.014, YEL, 1], [0, -0.05, 0, 0.01, 0.012, 0.032, YEL, 1], [0, -0.064, -0.007, 0.01, 0.02, 0.014, YEL, 1]] },
     gem: { name: 'Diamond', price: 8000, boxes: [[0, -0.04, 0, 0.014, 0.016, 0.034, GEM, 0.9], [0, -0.054, 0, 0.014, 0.014, 0.022, GEM, 0.9], [0, -0.066, 0, 0.014, 0.012, 0.01, GEM, 0.9]] },
+    // New Year charms: in the shop from 27 December to 14 January (the Sparkler also comes with the New Year gift)
+    sparkler: { name: 'Sparkler', price: 5000, only: 'ny', boxes: [[0, -0.05, 0, 0.006, 0.05, 0.006, SV], [0, -0.08, 0, 0.014, 0.014, 0.014, YEL, 1], [0, -0.08, -0.018, 0.006, 0.006, 0.01, WHT, 1], [0, -0.08, 0.018, 0.006, 0.006, 0.01, WHT, 1], [0, -0.097, 0, 0.006, 0.01, 0.006, WHT, 1], [0, -0.092, -0.013, 0.005, 0.005, 0.005, YEL, 1], [0, -0.092, 0.013, 0.005, 0.005, 0.005, YEL, 1], [0, -0.068, -0.012, 0.005, 0.005, 0.005, YEL, 1], [0, -0.068, 0.012, 0.005, 0.005, 0.005, YEL, 1]] },
+    partyhat: { name: 'Party Hat', price: 5000, only: 'ny', boxes: [[0, -0.068, 0, 0.03, 0.012, 0.044, PINK], [0, -0.056, 0, 0.026, 0.012, 0.034, CY], [0, -0.044, 0, 0.02, 0.012, 0.024, PINK], [0, -0.033, 0, 0.014, 0.012, 0.014, CY], [0, -0.024, 0, 0.012, 0.01, 0.012, YEL, 0.8]] },
     // only the owner of the game can wear this one
     crown: { name: "Founder's Crown", owner: true, boxes: [[0, -0.058, 0, 0.022, 0.014, 0.046, GOLD, 0.7], [0, -0.043, -0.017, 0.022, 0.018, 0.009, GOLD, 0.7], [0, -0.04, 0, 0.022, 0.024, 0.009, GOLD, 0.7], [0, -0.043, 0.017, 0.022, 0.018, 0.009, GOLD, 0.7], [-0.012, -0.058, 0, 0.002, 0.009, 0.009, CY, 1], [-0.012, -0.058, -0.015, 0.002, 0.007, 0.007, CRED, 1], [-0.012, -0.058, 0.015, 0.002, 0.007, 0.007, CRED, 1]] }
   };

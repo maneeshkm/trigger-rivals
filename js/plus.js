@@ -99,6 +99,7 @@
   // ---------- trophies ----------
   const CUPS = [[0, 'Newcomer', '#9aa4bf'], [5, 'Bronze Cup', '#c98a4b'], [12, 'Silver Cup', '#b9c3d8'], [22, 'Gold Cup', '#ffcf3a'], [35, 'Crystal Cup', '#59d8c4'], [50, 'Master Cup', '#73aaff'], [65, 'Legend Cup', '#ff6bd6']];
   const WX_ALL = ['rain', 'snow', 'fog', 'storm'];
+  const wxs = () => WXS.filter((q) => q[0] !== 'snow' || TR.Party.xmas());   // snow can only be picked at Christmas
   const val = (k) => {
     const s = S(), t = s.st || {};
     if (k === 'level') return TR.Prog.level();
@@ -111,7 +112,7 @@
     if (k === 'mast3') return mastCount(3);
     if (k === 'mast5') return mastCount(5);
     if (k === 'maps') return Object.keys(px().maps || {}).length;
-    if (k === 'wxs') return WX_ALL.filter((w) => (px().wxw || {})[w]).length;
+    if (k === 'wxs') return WX_ALL.filter((w) => w !== 'snow' && (px().wxw || {})[w]).length;
     if (k === 'daily') return (s.daily && s.daily.streak) || 0;
     return t[k] >= 0 ? t[k] : px()[k] || 0;
   };
@@ -132,7 +133,7 @@
     ['pet1', 'Best Friend', 'Get a pet', 'pets', 1, 1], ['pet5', 'Zoo Keeper', 'Own 5 pets', 'pets', 5, 2],
     ['ping', 'Good Call', 'Ping 20 times for your team', 'pings', 20, 1], ['moves', 'Acrobat', 'Dash, wall jump or climb a ledge 100 times', 'moves', 100, 1],
     ['flare', 'Flare Up', 'Shake off 5 missiles with flares', 'flares', 5, 2], ['boat', 'Captain', 'Get 5 knockouts from a boat', 'boatko', 5, 2],
-    ['wx', 'Weather Watcher', 'Win in rain, in snow, in fog and in a storm', 'wxs', 4, 2], ['night', 'Night Owl', 'Win 5 matches at night', 'nightw', 5, 1], ['maps', 'Explorer', 'Play on 8 different maps', 'maps', 8, 1],
+    ['wx', 'Weather Watcher', 'Win in rain, in fog and in a storm', 'wxs', 3, 2], ['night', 'Night Owl', 'Win 5 matches at night', 'nightw', 5, 1], ['maps', 'Explorer', 'Play on 8 different maps', 'maps', 8, 1],
     ['rich', 'Millionaire', 'Have $1,000,000 at one time', 'money', 1000000, 3], ['daily', 'Dedicated', 'Claim the daily reward 7 days in a row', 'daily', 7, 2], ['pvp', 'Ready for PvP', 'Win 3 matches against bots', 'botWins', 3, 1],
     ['duel1', 'Challenger', 'Win a lobby duel', 'duelw', 1, 1], ['duel10', 'Duelist', 'Win 10 lobby duels', 'duelw', 10, 2], ['flaw', 'Flawless', 'Win a match without taking any damage', 'flawless', 1, 2],
     ['bounty5', 'Bounty Hunter', 'Claim 5 bounties', 'bounty', 5, 2], ['course1', 'Finisher', 'Finish the obstacle course', 'courseRuns', 1, 1], ['courseG', 'Parkour Gold', 'Win the gold medal on the obstacle course', 'courseGold', 1, 3],
@@ -178,7 +179,7 @@
   let vote = null;
 
   const Plus = TR.Plus = {
-    PETS, MAST, TROPHIES, BESTS, SKIES, WXS, XH_SHAPES, XH_COLS, ownsPet,
+    PETS, MAST, TROPHIES, BESTS, SKIES, WXS, wxs, XH_SHAPES, XH_COLS, ownsPet,
 
     count(k, n) { bumpPx(k, n); this.check(); },
 
@@ -407,7 +408,7 @@
     // the sky for a match on this map (matches against bots; indoor maps keep their own light)
     skyFor(def) {
       const s = S(), G = TR.G, pickOf = (list, v) => (v === 'random' ? TR.pick(list.slice(1))[0] : list.some((q) => q[0] === v) ? v : '');
-      const sky = pickOf(SKIES, s.sky), wx = pickOf(WXS, s.wx);
+      const sky = pickOf(SKIES, s.sky), wx = pickOf(wxs(), s.wx);
       G.sky = null; flash.t = 0; flash.next = 4 + Math.random() * 6; flash.boom = 0;
       if (def.ceil || def.ownSky || (!sky && !wx)) return null;
       const base = def.env, e = Object.assign({}, base, sky ? SKY[sky] : null);

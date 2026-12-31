@@ -306,7 +306,7 @@
   }
   // a random skin you do not own yet; rarer ones come up less often (null when you own them all)
   function rollSkin() {
-    const left = Object.keys(TR.SKINS).filter((id) => !ownsSkin(id)); if (!left.length) return null;
+    const left = Object.keys(TR.SKINS).filter((id) => !ownsSkin(id) && TR.Party.canGet(TR.SKINS[id])); if (!left.length) return null;
     const tiers = Object.keys(RARITY).filter((r) => left.some((id) => TR.SKINS[id].r === r));
     let roll = Math.random() * tiers.reduce((n, r) => n + RARITY[r].odds, 0), tier = tiers[tiers.length - 1];
     for (const r of tiers) { roll -= RARITY[r].odds; if (roll < 0) { tier = r; break; } }
@@ -728,7 +728,7 @@
     confetti: { name: 'Confetti', icon: '\u{1F389}', price: 4000, tip: 'a pop of colourful confetti', play(x, y, z) { for (const c of KO_COLS) FX.burst(x, y + 1.2, z, c, 7, 6, 0.1); } },
     coins: { name: 'Coin Splash', icon: '\u{1FA99}', price: 4000, tip: 'a splash of gold coins', play(x, y, z) { FX.burst(x, y + 1, z, [1, 0.8, 0.2], 26, 6.5, 0.09); } },
     bubbles: { name: 'Bubbles', icon: '\u{1FAE7}', price: 5000, tip: 'bubbles float up', play(x, y, z) { ring(12, (cx, cz) => FX.puff(x + cx * 0.4, y + 0.4 + Math.random(), z + cz * 0.4, cx * 0.5, 1.2 + Math.random() * 1.4, cz * 0.5, 1.6, 0.12 + Math.random() * 0.12, [0.7, 0.9, 1], 0.5, 0.4)); } },
-    snow: { name: 'Snow Puff', icon: '\u2744\uFE0F', price: 5000, tip: 'a cold puff of snow', play(x, y, z) { FX.burst(x, y + 1, z, [0.75, 0.9, 1], 14, 4, 0.08); ring(9, (cx, cz) => FX.puff(x, y + 0.9, z, cx * 2, 0.6 + Math.random(), cz * 2, 1.1, 0.3, [0.96, 0.98, 1], 0.25, 0.9)); } },
+    snow: { name: 'Snow Puff', icon: '\u2744\uFE0F', price: 5000, only: 'xmas', tip: 'a cold puff of snow', play(x, y, z) { FX.burst(x, y + 1, z, [0.75, 0.9, 1], 14, 4, 0.08); ring(9, (cx, cz) => FX.puff(x, y + 0.9, z, cx * 2, 0.6 + Math.random(), cz * 2, 1.1, 0.3, [0.96, 0.98, 1], 0.25, 0.9)); } },
     hearts: { name: 'Heart Pop', icon: '\u{1F496}', price: 6000, tip: 'pink hearts float up', play(x, y, z) { ring(10, (cx, cz) => FX.puff(x + cx * 0.3, y + 1, z + cz * 0.3, cx * 1.2, 1.6 + Math.random() * 1.6, cz * 1.2, 1.3, 0.17, [1, 0.4, 0.65], 0.9, -0.3)); } },
     stars: { name: 'Star Shower', icon: '\u2B50', price: 6000, tip: 'glowing stars shoot up', play(x, y, z) { ring(16, (cx, cz) => FX.puff(x, y + 1, z, cx * 2.6, 2 + Math.random() * 4, cz * 2.6, 1, 0.14, [1, 0.9, 0.3], 1, -0.5)); } },
     slime: { name: 'Slime Splat', icon: '\u{1F7E2}', price: 7000, tip: 'a splat of green slime', play(x, y, z) { FX.burst(x, y + 1, z, [0.4, 0.95, 0.3], 22, 5, 0.13); FX.mark(x, y + 0.02, z, 1.5, 0.02, 1.5, [0.35, 0.85, 0.25], 8); } },
@@ -736,6 +736,7 @@
     ghost: { name: 'Boo!', icon: '\u{1F47B}', price: 8000, tip: 'a friendly ghost floats away', play(x, y, z) { FX.puff(x, y + 1.1, z, 0, 1.5, 0, 2.2, 0.75, [0.95, 0.97, 1], 0.6, 0.15); FX.puff(x, y + 0.55, z, 0, 1.5, 0, 2.2, 0.5, [0.95, 0.97, 1], 0.6, 0.1); ring(6, (cx, cz) => FX.puff(x + cx * 0.3, y + 0.3, z + cz * 0.3, cx * 0.4, 1.3, cz * 0.4, 1.8, 0.2, [0.9, 0.93, 1], 0.5, 0)); } },
     lightning: { name: 'Lightning', icon: '\u26A1', price: 10000, tip: 'a bolt of lightning strikes', play(x, y, z) { FX.beam(x, z, [1, 0.95, 0.5], 0.45); FX.burst(x, y + 0.4, z, [1, 0.95, 0.4], 20, 7, 0.08); ring(8, (cx, cz) => FX.puff(x, y + 0.3, z, cx * 3.5, 0.4, cz * 3.5, 0.5, 0.22, [0.7, 0.9, 1], 1, -0.6)); } },
     rainbow: { name: 'Rainbow Ring', icon: '\u{1F308}', price: 10000, tip: 'a rainbow ring spreads out', play(x, y, z) { ring(30, (cx, cz, i) => FX.puff(x, y + 1, z, cx * 4, 0.5, cz * 4, 1, 0.2, KO_COLS[i % 5], 1, -0.4)); } },
+    goldrain: { name: 'Gold Fountain', icon: '\u{1F387}', price: 9000, only: 'ny', tip: 'a fountain of gold sparks', play(x, y, z) { ring(18, (cx, cz) => FX.puff(x + cx * 0.2, y + 0.3, z + cz * 0.2, cx * 1.2, 4 + Math.random() * 3, cz * 1.2, 1.1, 0.12, [1, 0.85, 0.3], 1, -0.5)); FX.burst(x, y + 1, z, [1, 0.95, 0.6], 16, 6, 0.08); } },
     fireworks: { name: 'Fireworks', icon: '\u{1F386}', price: 12000, tip: 'fireworks go off overhead', play(x, y, z) { for (let k = 0; k < 3; k++) { const c = KO_COLS[(Math.random() * 5) | 0], ox = (Math.random() - 0.5) * 3, oz = (Math.random() - 0.5) * 3, h = 3.2 + k * 0.9; ring(14, (cx, cz) => FX.puff(x + ox, y + h, z + oz, cx * 3, (Math.random() - 0.3) * 3, cz * 3, 1 + k * 0.15, 0.17, c, 1, -0.5)); FX.puff(x + ox * 0.5, y + 1, z + oz * 0.5, ox * 0.5, h * 1.6, oz * 0.5, 0.5, 0.1, [1, 0.9, 0.6], 1, 0); } } }
   };
   for (const id in KOFX) PRICES['k_' + id] = KOFX[id].price;
@@ -806,13 +807,13 @@
       cl: TR.Clan.token(), rv: TR.Clan.outList(), adm: isOwner() ? '' : TR.Clan.passToken() };
   }
   // one skin for every weapon that has one, picked at random, so bots show the skins too
-  function botSkins() { const o = {}; for (const id in TR.SKINS) { const w = TR.SKINS[id].wep; if (!o[w] || Math.random() < 0.5) o[w] = id; } return o; }
+  function botSkins() { const o = {}; for (const id in TR.SKINS) { if (!TR.Party.canGet(TR.SKINS[id])) continue; const w = TR.SKINS[id].wep; if (!o[w] || Math.random() < 0.5) o[w] = id; } return o; }
   function botLoadout(level) {
     const pool = (level || S().diff) === 'l1' ? ['rifle', 'smg', 'shotgun', 'tommy'] : ['rifle', 'rifle', 'smg', 'shotgun', 'sniper', 'tommy', 'heavyrifle'];
     const lv = level || S().diff, util = lv === 'l3' ? TR.pick(['grenade', 'grenade', 'impact', 'molotov', 'flash']) : 'grenade';   // the better bots throw these
     // some bots dress up and carry a coloured weapon, so a match has some variety
-    const fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden && !OUTFITS[k].owner), fins = Object.keys(FINISHES).filter((k) => k && !FINISHES[k].season), charms = Object.keys(TR.CHARMS).filter((k) => !TR.CHARMS[k].owner);
-    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.4 ? botSkins() : {}, ko: Math.random() < 0.3 ? TR.pick(Object.keys(KOFX)) : '', charm: Math.random() < 0.3 ? TR.pick(charms) : '', vp: Math.random() < 0.3 ? TR.pick(Object.keys(TR.VPAINTS)) : '', title: TR.More.botTitle(), pet: TR.Plus.botPet() };
+    const can = TR.Party.canGet, fits = Object.keys(OUTFITS).filter((k) => k && !OUTFITS[k].hidden && !OUTFITS[k].owner && can(OUTFITS[k])), fins = Object.keys(FINISHES).filter((k) => k && !FINISHES[k].season && can(FINISHES[k])), charms = Object.keys(TR.CHARMS).filter((k) => !TR.CHARMS[k].owner && can(TR.CHARMS[k])), kos = Object.keys(KOFX).filter((k) => can(KOFX[k]));
+    return { guns: [TR.pick(pool), 'pistol', 'fists', util], perk: TR.pick(['armor', 'runner', 'hands', 'medic']), fit: Math.random() < 0.4 ? TR.pick(fits) : '', skin: Math.random() < 0.3 ? TR.pick(fins) : '', skins: Math.random() < 0.4 ? botSkins() : {}, ko: Math.random() < 0.3 ? TR.pick(kos) : '', charm: Math.random() < 0.3 ? TR.pick(charms) : '', vp: Math.random() < 0.3 ? TR.pick(Object.keys(TR.VPAINTS)) : '', title: TR.More.botTitle(), pet: TR.Plus.botPet() };
   }
 
   // A loadout that came from another computer: only real weapons, each in its own slot.
@@ -914,6 +915,7 @@
   const NPC_SPOTS = [[-4, -2.2], [-1, 2.4], [-7, 1.5], [1.5, -0.5], [-9.5, -3], [6.5, -8], [11.5, 4.5]];
   function enterHub(quiet) {
     quiet = quiet === true; // (a click event lands here too when this is a button handler)
+    TR.Party.maps();   // the maps that go with today's date
     enterRoom(TR.HUB, 'hub', quiet);
     // a few bots hang around the lobby so it does not feel empty
     const names = botNames(), guns = ['rifle', 'smg', 'shotgun', 'sniper', 'burst', 'lmg', 'dmr'];
@@ -1347,7 +1349,7 @@
       else if (G.matchOver && !G.all && !G.podiumDone && G.phaseT <= 1.5) { G.podiumDone = true; if (startPodium()) G.phaseT = POD_TIME; }   // the winners take a bow first
       if (G.phaseT <= 0) { if (G.matchOver) { endPodium(); endMatch(); return; } if (!Net.live || Net.isHost) { G.round++; startRound(); } }
     }
-    TR.Plus.step(dt); TR.Fun.step(dt); TR.All.step(dt);
+    TR.Plus.step(dt); TR.Fun.step(dt); TR.All.step(dt); TR.Party.step(dt);
     FX.update(dt); TR.Nades.update(dt); TR.Phys.update(dt); if (World.panes.length) World.glassTick(dt); chatStep();
     // camera
     const cam = G.cam, d = p.wep ? p.wep.def : null;
@@ -1459,8 +1461,8 @@
   // A wrap recolours every weapon you hold. A skin gives one weapon a new shape (TR.SKINS). An outfit changes your hat, arms and legs; the chest keeps your team colour.
   const FINISHES = {
     '': { name: 'Standard', col: [0.45, 0.47, 0.52] },
-    snow: { name: 'Snow', col: [0.96, 0.97, 1.0], price: 3000 }, ruby: { name: 'Ruby', col: [0.92, 0.14, 0.2], price: 4000 },
-    ice: { name: 'Ice', col: [0.5, 0.85, 1.0], price: 4000 }, toxic: { name: 'Toxic', col: [0.45, 0.95, 0.28], price: 4000 },
+    snow: { name: 'Snow', col: [0.96, 0.97, 1.0], price: 3000, only: 'xmas' }, ruby: { name: 'Ruby', col: [0.92, 0.14, 0.2], price: 4000 },
+    ice: { name: 'Ice', col: [0.5, 0.85, 1.0], price: 4000, only: 'xmas' }, toxic: { name: 'Toxic', col: [0.45, 0.95, 0.28], price: 4000 },
     void: { name: 'Void', col: [0.62, 0.3, 0.98], price: 5000 }, gold: { name: 'Gold', col: [1.0, 0.8, 0.22], price: 8000 },
     rainbow: { name: 'Rainbow', col: [1, 0.4, 0.8], price: 12000, rainbow: true },
     ocean: { name: 'Ocean', col: [0.12, 0.38, 0.95], price: 3000 }, bubble: { name: 'Bubblegum', col: [1, 0.5, 0.78], price: 3000 },
@@ -1468,13 +1470,19 @@
     lava: { name: 'Lava', col: [1, 0.42, 0.1], price: 4000 }, chrome: { name: 'Chrome', col: [0.82, 0.86, 0.94], price: 5000 },
     // patterns: the colour depends on where the block sits on the weapon (and for some, on the time)
     camo: { name: 'Camo', col: [0.35, 0.45, 0.25], price: 6000, pat: (a) => CAMO[Math.floor(spot(a[0], Math.round(a[1] * 9), Math.floor(a[2] / 0.06)) * 4)], css: 'conic-gradient(from 40deg,#5f7340,#3c4a2a,#8a7a52,#2c3320,#5f7340)' },
-    candy: { name: 'Candy Stripe', col: [0.95, 0.2, 0.25], price: 6000, pat: (a) => (cell(a) % 4 < 2 ? WHITEC : CANDY), css: 'repeating-linear-gradient(115deg,#f0353f 0 7px,#fff 7px 14px)' },
+    candy: { name: 'Candy Stripe', col: [0.95, 0.2, 0.25], price: 6000, only: 'xmas', pat: (a) => (cell(a) % 4 < 2 ? WHITEC : CANDY), css: 'repeating-linear-gradient(115deg,#f0353f 0 7px,#fff 7px 14px)' },
     tiger: { name: 'Tiger', col: [1, 0.55, 0.1], price: 7000, pat: (a) => (cell(a) % 3 ? TIGER : DARK), css: 'repeating-linear-gradient(115deg,#ff8c1a 0 8px,#17171c 8px 13px)' },
     zebra: { name: 'Zebra', col: [0.9, 0.9, 0.9], price: 7000, pat: (a) => (cell(a) % 4 < 2 ? WHITEC : DARK), css: 'repeating-linear-gradient(115deg,#f4f4f6 0 7px,#17171c 7px 13px)' },
     sunset: { name: 'Sunset', col: [1, 0.5, 0.4], price: 8000, pat: (a) => mix3(SUNSET, Math.max(0, Math.min(1, 0.5 - a[2] * 0.75))), css: 'linear-gradient(90deg,#6a35d6,#ff4f8b,#ff9a2e,#ffe14d)' },
     galaxy: { name: 'Galaxy', col: [0.4, 0.2, 0.8], price: 9000, pat: (a, t) => { const h = spot(a[0], a[1], a[2]); return h > 0.86 ? mix3(STARS, 0.5 + 0.5 * Math.sin(t * 3 + h * 40)) : h > 0.4 ? GAL1 : GAL2; }, css: 'radial-gradient(circle at 30% 40%,#fff 0 2px,transparent 3px),radial-gradient(circle at 70% 60%,#9fe8ff 0 2px,transparent 3px),linear-gradient(90deg,#2a1466,#6a2bc8,#1b2a80)' },
-    flame: { name: 'Flame', col: [1, 0.4, 0.1], price: 10000, pat: (a, t) => mix3(FIRE, 0.5 + 0.5 * Math.sin(t * 5 + a[2] * 9 + a[1] * 14)), css: 'linear-gradient(90deg,#d81e1e,#ff7a18,#ffd83a,#ff7a18,#d81e1e)' }
+    flame: { name: 'Flame', col: [1, 0.4, 0.1], price: 10000, pat: (a, t) => mix3(FIRE, 0.5 + 0.5 * Math.sin(t * 5 + a[2] * 9 + a[1] * 14)), css: 'linear-gradient(90deg,#d81e1e,#ff7a18,#ffd83a,#ff7a18,#d81e1e)' },
+    // New Year wraps: in the shop from 27 December to 14 January
+    nygold: { name: 'Midnight Gold', col: [0.1, 0.12, 0.34], price: 7000, only: 'ny', pat: (a) => (cell(a) % 5 < 1 ? GOLDC : NYNAVY), css: 'repeating-linear-gradient(115deg,#141a52 0 12px,#ffcc38 12px 15px)' },
+    confetti: { name: 'Confetti', col: [0.95, 0.95, 0.97], price: 7000, only: 'ny', pat: (a) => { const h = spot(a[0], a[1], a[2]); return h > 0.58 ? NYCOLS[Math.floor(h * 977) % 5] : WHITEC; }, css: 'radial-gradient(circle at 20% 30%,#ff5a4d 0 3px,transparent 4px),radial-gradient(circle at 60% 20%,#ffd23f 0 3px,transparent 4px),radial-gradient(circle at 80% 65%,#3d8bff 0 3px,transparent 4px),radial-gradient(circle at 40% 70%,#4be37a 0 3px,transparent 4px),radial-gradient(circle at 12% 78%,#c77dff 0 3px,transparent 4px),#f4f4f8' },
+    sparkler: { name: 'Sparkler', col: [1, 0.8, 0.3], price: 9000, only: 'ny', pat: (a, t) => { const h = spot(a[0], a[1], a[2]); return h > 0.6 ? mix3(SPARK, 0.5 + 0.5 * Math.sin(t * 8 + h * 50)) : NYGOLDD; }, css: 'radial-gradient(circle at 30% 40%,#fff 0 2px,transparent 3px),radial-gradient(circle at 70% 60%,#fff 0 2px,transparent 3px),linear-gradient(90deg,#b8860b,#ffd23f,#b8860b)' },
+    fireworks: { name: 'Fireworks', col: [0.2, 0.12, 0.45], price: 10000, only: 'ny', pat: (a, t) => { const h = spot(a[0], a[1], a[2]); return h > 0.62 ? mix3(NYBURST, (t * 0.45 + h * 7) % 1) : NYNAVY; }, css: 'radial-gradient(circle at 25% 35%,#ff5a8d 0 3px,transparent 5px),radial-gradient(circle at 70% 30%,#ffd23f 0 3px,transparent 5px),radial-gradient(circle at 55% 72%,#4be3ff 0 3px,transparent 5px),#141a52' }
   };
+  const NYNAVY = [0.07, 0.09, 0.3], NYGOLDD = [0.85, 0.62, 0.14], NYCOLS = [[1, 0.32, 0.3], [1, 0.84, 0.25], [0.3, 0.9, 0.45], [0.3, 0.6, 1], [0.8, 0.45, 1]], SPARK = [[0.85, 0.62, 0.14], [1, 0.9, 0.5], [1, 1, 1]], NYBURST = [[1, 0.3, 0.5], [1, 0.84, 0.25], [0.3, 0.9, 1], [0.8, 0.45, 1], [1, 0.3, 0.5]];
   TR.Fun.seasonWraps(FINISHES);   // (two more for every season of the battle pass; you win them, you cannot buy them)
   const CAMO = [[0.36, 0.45, 0.24], [0.2, 0.27, 0.15], [0.55, 0.48, 0.32], [0.15, 0.18, 0.11]], CANDY = [0.94, 0.16, 0.2], TIGER = [1, 0.55, 0.1], GAL1 = [0.42, 0.18, 0.8], GAL2 = [0.14, 0.14, 0.5];
   const SUNSET = [[0.42, 0.2, 0.85], [1, 0.3, 0.55], [1, 0.6, 0.18], [1, 0.9, 0.3]], STARS = [[0.42, 0.18, 0.8], [0.6, 0.9, 1], [1, 1, 1]], FIRE = [[0.85, 0.1, 0.1], [1, 0.48, 0.1], [1, 0.88, 0.25]];
@@ -1501,7 +1509,7 @@
     '': { name: 'Soldier', sw: [0.3, 0.45, 0.8] },
     ninja: { name: 'Ninja', hat: 'ninja', arms: [0.13, 0.13, 0.17], legs: [0.1, 0.1, 0.13], sw: [0.13, 0.13, 0.17], price: 5000 },
     gent: { name: 'Top Hat', hat: 'tophat', arms: [0.16, 0.16, 0.2], legs: [0.12, 0.12, 0.15], sw: [0.2, 0.2, 0.26], price: 6000 },
-    santa: { name: 'Santa', hat: 'santa', arms: [0.82, 0.12, 0.14], legs: [0.7, 0.1, 0.12], sw: [0.82, 0.12, 0.14], price: 6000 },
+    santa: { name: 'Santa', hat: 'santa', arms: [0.82, 0.12, 0.14], legs: [0.7, 0.1, 0.12], sw: [0.82, 0.12, 0.14], price: 6000, only: 'xmas' },
     viking: { name: 'Viking', hat: 'horns', arms: [0.5, 0.36, 0.24], legs: [0.36, 0.26, 0.18], sw: [0.5, 0.36, 0.24], price: 7000 },
     robot: { name: 'Robot', hat: 'antenna', arms: [0.6, 0.63, 0.68], legs: [0.42, 0.44, 0.5], skin: [0.7, 0.73, 0.78], sw: [0.6, 0.63, 0.68], price: 8000 },
     king: { name: 'King', hat: 'crown', arms: [0.5, 0.2, 0.7], legs: [0.36, 0.14, 0.5], sw: [0.5, 0.2, 0.7], price: 12000 },
@@ -1783,6 +1791,7 @@
   // ---------- weather: small things drifting through the air, different on every map ----------
   const WEATHER = {
     snow: { n: 170, cols: [[1, 1, 1]], size: 0.07, fall: 1.7, drift: 0.8, glow: 0 },
+    confetti: { n: 130, cols: [[1, 0.32, 0.3], [1, 0.84, 0.25], [0.35, 0.95, 0.5], [0.35, 0.7, 1], [0.9, 0.5, 1]], size: 0.07, fall: 0.9, drift: 0.9, glow: 0 },
     dust: { n: 60, cols: [[1, 0.95, 0.8]], size: 0.04, fall: 0.07, drift: 0.4, glow: 0.45 },
     sparks: { n: 90, cols: [[0.3, 1, 0.95], [1, 0.35, 0.9], [0.7, 0.45, 1]], size: 0.06, fall: -0.35, drift: 0.35, glow: 0.9 },
     sparkle: { n: 50, cols: [[0.75, 0.88, 1], [1, 1, 1]], size: 0.05, fall: -0.12, drift: 0.3, glow: 0.6 },
@@ -1820,7 +1829,7 @@
       else if (!(c === G.player && G.inMatch && !c.emote && !G.replay)) drawChar(c);
     }
     TR.Veh.draw(); if (G.inMatch) { TR.More.draw(); TR.Team.draw(); }
-    TR.Plus.draw(); TR.Fun.draw();
+    TR.Plus.draw(); TR.Fun.draw(); TR.Party.draw();
     TR.Phys.draw(); FX.draw(); TR.Pol.shadows(); if (World.panes.length) World.drawGlass(G.cam);
     if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium && !G.replay && !G.player.prop && !G.player.ride) drawViewmodel(); }
     R.render(G.cam, TR.Plus.env(envNow(), G.paused ? 0 : G.dt || 0));
@@ -1848,7 +1857,7 @@
   }
   function hud(dt) {
     const p = G.player, w = p.wep;
-    TR.Veh.hud(); powHud(p); TR.More.hud(); TR.Fun.hud(); TR.All.hud();
+    TR.Veh.hud(); powHud(p); TR.More.hud(); TR.Fun.hud(); TR.All.hud(); TR.Party.hud();
     const hub = G.phase === 'hub' || G.phase === 'range';
     if (hub) { hudBody(dt, p, w); if (G.phase === 'range') rangeHud(); TR.Pol.hud(); return; }
     $('top').classList.toggle('alt', G.rule !== 'ko');
@@ -2111,7 +2120,7 @@
   function skinTile(box, id) {
     const k = TR.SKINS[id], mine = ownsSkin(id), on = mine && (S().wskins || {})[k.wep] === id, b = document.createElement('button'), price = PRICES['s_' + id];
     b.className = 'tile' + (on ? ' on' : '') + (mine ? '' : ' locked');
-    b.innerHTML = '<img alt="" src="' + (ICONS[k.model] || (ICONS[k.model] = TR.gunIcon(k.model, 96, 48))) + '"><b>' + esc(k.name) + '</b><small>for the ' + esc(TR.WEAPONS[k.wep].kind) + '</small><em class="rar" style="background:' + RARITY[k.r].col + '">' + RARITY[k.r].name + '</em>' + (mine ? '' : '<i class="price">' + cash(price) + '</i>');
+    b.innerHTML = '<img alt="" src="' + (ICONS[k.model] || (ICONS[k.model] = TR.gunIcon(k.model, 96, 48))) + '"><b>' + esc(k.name) + '</b><small>' + (k.only ? TR.Party.BADGE[k.only] : 'for the ' + esc(TR.WEAPONS[k.wep].kind)) + '</small><em class="rar" style="background:' + RARITY[k.r].col + '">' + RARITY[k.r].name + '</em>' + (mine ? '' : '<i class="price">' + cash(price) + '</i>');
     b.onclick = () => {
       A.init();
       if (!mine) {
@@ -2130,7 +2139,7 @@
   }
   // The Mystery Case: pay once, get a random skin you do not own yet. Rarer skins come up less often.
   function caseTile(box) {
-    const left = Object.keys(TR.SKINS).filter((id) => !ownsSkin(id)), b = document.createElement('button');
+    const left = Object.keys(TR.SKINS).filter((id) => !ownsSkin(id) && TR.Party.canGet(TR.SKINS[id])), b = document.createElement('button');
     b.className = 'tile case' + (left.length ? '' : ' locked');
     b.innerHTML = '<span class="emo">\u{1F381}</span><b>Mystery Case</b><small>' + (left.length ? 'a random new skin' : 'you own every skin') + '</small>' + (left.length ? '<i class="price">' + cash(CASE_PRICE) + '</i>' : '');
     b.onclick = () => {
@@ -2151,7 +2160,7 @@
   function charmTile(box, id) {
     const d = TR.CHARMS[id], mine = ownsCharm(id), on = mine && S().charm === id, price = d.price || 0, b = document.createElement('button'), ic = 'charm_' + id;
     b.className = 'tile' + (on ? ' on' : '') + (mine ? '' : ' locked');
-    b.innerHTML = '<img alt="" src="' + (ICONS[ic] || (ICONS[ic] = TR.gunIcon(ic, 96, 48))) + '"><b>' + esc(d.name) + '</b>' + (d.owner ? '<em class="rar" style="background:#ffc531">Owner only</em>' : '') + (mine ? '' : '<i class="price">' + cash(price) + '</i>');
+    b.innerHTML = '<img alt="" src="' + (ICONS[ic] || (ICONS[ic] = TR.gunIcon(ic, 96, 48))) + '"><b>' + esc(d.name) + '</b>' + (d.owner ? '<em class="rar" style="background:#ffc531">Owner only</em>' : '') + (d.only ? '<small>' + TR.Party.BADGE[d.only] + '</small>' : '') + (mine ? '' : '<i class="price">' + cash(price) + '</i>');
     b.onclick = () => {
       A.init();
       if (!mine) {
@@ -2189,7 +2198,7 @@
   function koTile(box, id) {
     const d = KOFX[id], mine = ownsKo(id), on = mine && S().ko === id, b = document.createElement('button');
     b.className = 'tile' + (on ? ' on' : '') + (mine ? '' : ' locked');
-    b.innerHTML = '<span class="emo">' + d.icon + '</span><b>' + esc(d.name) + '</b>' + (mine ? '' : '<i class="price">' + cash(d.price) + '</i>');
+    b.innerHTML = '<span class="emo">' + d.icon + '</span><b>' + esc(d.name) + '</b>' + (d.only ? '<small>' + TR.Party.BADGE[d.only] + '</small>' : '') + (mine ? '' : '<i class="price">' + cash(d.price) + '</i>');
     b.onclick = () => {
       A.init();
       if (!mine) {
@@ -2209,7 +2218,7 @@
     const d = (kind === 'skin' ? FINISHES : OUTFITS)[id], key = (kind === 'skin' ? 'f_' : 'o_') + id, mine = ownsLook(kind, id), b = document.createElement('button'), sw = d.sw || d.col;
     const css = d.css || (d.rainbow ? 'linear-gradient(90deg,#ff5a4d,#ffd23f,#4be37a,#3d8bff,#b06bff)' : 'rgb(' + sw.map((v) => Math.round(v * 255)).join(',') + ')');
     b.className = 'tile' + ((S()[kind] || '') === id ? ' on' : '') + (mine ? '' : ' locked');
-    b.innerHTML = '<span class="sw" style="background:' + css + '"></span><b>' + esc(d.name) + '</b>' + (mine ? '' : '<i class="price">' + cash(d.price) + '</i>');
+    b.innerHTML = '<span class="sw" style="background:' + css + '"></span><b>' + esc(d.name) + '</b>' + (d.only ? '<small>' + TR.Party.BADGE[d.only] + '</small>' : '') + (mine ? '' : '<i class="price">' + cash(d.price) + '</i>');
     b.onclick = () => {
       A.init();
       if (!mine) {
@@ -2264,18 +2273,18 @@
     const sb = $('loSkin'), fb = $('loFit'), kb = $('loWSkin'); sb.innerHTML = ''; fb.innerHTML = ''; kb.innerHTML = '';
     const order = PRIMARIES.concat(SECONDARIES, MELEES, UTILS), rank = (id) => order.indexOf(TR.SKINS[id].wep) * 10 + 'crel'.indexOf(TR.SKINS[id].r), top = kb.scrollTop;
     caseTile(kb);
-    for (const id of Object.keys(TR.SKINS).sort((a, b) => rank(a) - rank(b))) skinTile(kb, id);
+    for (const id of Object.keys(TR.SKINS).sort((a, b) => rank(a) - rank(b))) if (ownsSkin(id) || TR.Party.canGet(TR.SKINS[id])) skinTile(kb, id);
     kb.scrollTop = top;
     const xb = $('loKo'); xb.innerHTML = '';
-    for (const id in KOFX) koTile(xb, id);
+    for (const id in KOFX) if (ownsKo(id) || TR.Party.canGet(KOFX[id])) koTile(xb, id);
     const pt = $('loPet'); pt.innerHTML = '';
     for (const id in TR.Plus.PETS) petTile(pt, id);
     const cb = $('loCharm'); cb.innerHTML = '';
-    for (const id in TR.CHARMS) if (!TR.CHARMS[id].owner || isOwner()) charmTile(cb, id);
-    for (const id in FINISHES) if (!FINISHES[id].season || ownsLook('skin', id)) lookTile(sb, 'skin', id);
+    for (const id in TR.CHARMS) if ((!TR.CHARMS[id].owner || isOwner()) && (ownsCharm(id) || TR.Party.canGet(TR.CHARMS[id]))) charmTile(cb, id);
+    for (const id in FINISHES) if ((!FINISHES[id].season && TR.Party.canGet(FINISHES[id])) || ownsLook('skin', id)) lookTile(sb, 'skin', id);
     const vb = $('loVp'); vb.innerHTML = '';
     for (const id in TR.VPAINTS) vpTile(vb, id);
-    for (const id in OUTFITS) if (!OUTFITS[id].hidden && (!OUTFITS[id].owner || isOwner())) lookTile(fb, 'fit', id);
+    for (const id in OUTFITS) if (!OUTFITS[id].hidden && (!OUTFITS[id].owner || isOwner()) && (TR.Party.canGet(OUTFITS[id]) || ownsLook('fit', id))) lookTile(fb, 'fit', id);
     show('loCodeRow', !ALL_FREE);
     $('loMoney').textContent = cash(S().money || 0);
     const ars = $('loadout').classList.contains('arsenal'), page = ars && !!arSel;
@@ -2631,7 +2640,7 @@
     if (!TR.DIFFS[S().diff]) S().diff = S().diff === 'easy' ? 'l2' : 'l3'; // saves from before bot levels
     options('optDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
     options('optSky', TR.Plus.SKIES.map((q) => ({ id: q[0], name: q[1] })).concat({ id: 'random', name: 'Surprise' }), 'sky', null, 'mini');
-    options('optWx', TR.Plus.WXS.map((q) => ({ id: q[0], name: q[1] })).concat({ id: 'random', name: 'Surprise' }), 'wx', null, 'mini');
+    options('optWx', TR.Plus.wxs().map((q) => ({ id: q[0], name: q[1] })).concat({ id: 'random', name: 'Surprise' }), 'wx', null, 'mini');
     if (!S().rules || typeof S().rules !== 'object') S().rules = {};
     TR.Fun.ruleBtns($('optRules'), S().rules, true, () => TR.save.store());
     if (!TR.All.LENS.some((q) => q.id === S().allLen)) S().allLen = 'all';
@@ -2802,7 +2811,7 @@
     if (!Net.isHost || !r || r.playing || Net.live) return;
     A.init();
     const mode = ONLINE_MODES.find((m) => m.id === r.mode) || MODES[2], ffa = mode.rule === 'ffa', diff = TR.DIFFS[r.diff] ? r.diff : 'l3';
-    const def = ffa ? TR.BIGMAPS.find((m) => m.id === r.map) || TR.pick(TR.BIGMAPS) : TR.MAPS.find((m) => m.id === r.map) || TR.pick(TR.MAPS);
+    const def = ffa ? TR.BIGMAPS_ALL.find((m) => m.id === r.map) || TR.pick(TR.BIGMAPS) : TR.MAPS_ALL.find((m) => m.id === r.map) || TR.pick(TR.MAPS);
     const names = shuffle(BOT_NAMES.filter((n) => !r.players.some((p) => p.name === n))), chars = [];
     if (ffa) {
       // Free-for-all: everybody for themselves; bots make it up to twelve
@@ -2820,7 +2829,7 @@
   }
   // An online match begins: the same list of players and bots is built on every computer in the room.
   function netMatch(cfg) {
-    const mode = cfg && ONLINE_MODES.find((m) => m.id === cfg.mode), ffa = !!mode && mode.rule === 'ffa', def = cfg && (ffa ? TR.BIGMAPS : TR.MAPS).find((m) => m.id === cfg.map), list = cfg && Array.isArray(cfg.chars) ? cfg.chars : [];
+    const mode = cfg && ONLINE_MODES.find((m) => m.id === cfg.mode), ffa = !!mode && mode.rule === 'ffa', def = cfg && (ffa ? TR.BIGMAPS_ALL : TR.MAPS_ALL).find((m) => m.id === cfg.map), list = cfg && Array.isArray(cfg.chars) ? cfg.chars : [];
     const spec = Net.isSpec();
     if (!mode || !def || list.length < 2 || list.length > 16 || list.filter((e) => e && e.pid === Net.pid).length !== (spec ? 0 : 1)) { Net.leave(); enterHub(true); modal('PLAY ONLINE', 'The match could not start. Try again.'); return; }
     A.init(); count('matches');

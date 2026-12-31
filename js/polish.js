@@ -7,9 +7,13 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 44;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 45;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['Happy New Year!', 'The lobby is dressed up for the party. Walk up to the gold star for your gift, and be here at midnight for the countdown and the fireworks.'],
+    ['Three New Year maps', 'Countdown Plaza and Lantern Market are new arena maps. Firework Valley is a new big free-for-all map. Fireworks go off over all three.'],
+    ['New Year skins and wraps', 'Six weapon skins, four wraps, two charms and the Gold Fountain knockout effect. In the shop until 14 January.'],
+    ['Christmas has packed up', 'Christmas skins, the snowy maps and the snow come back next December. What you already own is still yours.'],
     ['Rooms on the small maps', 'Every arena map now has rooms to walk into and glass to break: a yard office, a shrine, moon domes, tower rooms and a passage through the pyramid.'],
     ['Walk into buildings', 'On the big free-for-all maps every house, hut, tent, barn and tower has a way in. Climb the stairs to the roof.'],
     ['Glass that breaks', 'Shoot a window, hit it, blow it up or sprint into it. Then climb through the gap.'],
@@ -96,7 +100,7 @@
   };
 
   // ---------- which tune plays ----------
-  const MAP_TUNE = { neonruins: 'night', depot: 'night', yellowrooms: 'night', frostoutpost: 'frost', ridge: 'frost', jungle: 'quest', castle: 'quest', hedgemaze: 'quest', dunes: 'quest', moonbase: 'space', arena: 'space', valley: 'big', isles: 'big' };
+  const MAP_TUNE = { neonruins: 'night', plaza: 'night', lantern: 'night', festival: 'night', depot: 'night', yellowrooms: 'night', frostoutpost: 'frost', ridge: 'frost', jungle: 'quest', castle: 'quest', hedgemaze: 'quest', dunes: 'quest', moonbase: 'space', arena: 'space', valley: 'big', isles: 'big' };
   function tune() {
     const G = TR.G;
     if (!(G.inMatch && (G.phase === 'countdown' || G.phase === 'live' || G.phase === 'roundEnd'))) return 'lobby';

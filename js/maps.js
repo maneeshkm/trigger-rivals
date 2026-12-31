@@ -98,7 +98,7 @@
   const FONT = {
     A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '011100101101011',
     H: '101101111101101', I: '111010010010111', K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '010101101101010',
-    P: '110101110100100', R: '110101110101101', S: '011100010001110', T: '111010010010010', U: '101101101101111', X: '101101010101101', Z: '111001010100111',
+    J: '001001001101010', V: '101101101101010', W: '101101111111101', Y: '101101010010010', P: '110101110100100', R: '110101110101101', S: '011100010001110', T: '111010010010010', U: '101101101101111', X: '101101010101101', Z: '111001010100111',
     0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110', 4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110'
   };
   // The middle of the stretch of wall between two pillars that is nearest to "want" (pillars stand every 8 m).
@@ -331,7 +331,7 @@
       }
     },
     {
-      id: 'frostoutpost', name: 'Frost Outpost', desc: 'A snowy base with a control room in the middle.',
+      id: 'frostoutpost', name: 'Frost Outpost', desc: 'A snowy base with a control room in the middle.', only: 'xmas',
       hx: 36, hz: 18, seed: 33,
       bases: [{ x: -30, z: 0 }, { x: 30, z: 0 }], spawns: spawnsAt(33.5, SPAWN_Z),
       pads: [], // no teleporters in matches
@@ -671,6 +671,131 @@
         for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = q[0] * (hx + 3), z = q[1] * (hz + 3); nb(b, x, z, 6, 6, 11, stone); nb(b, x, z, 6.8, 6.8, 0.8, dstone, 11); nb(b, x, z, 5.4, 5.4, 1.6, roof, 11.8); nb(b, x, z, 3.6, 3.6, 1.6, dk(roof, 0.9), 13.4); nb(b, x, z, 1.8, 1.8, 1.6, roof, 15); nb(b, x, z, 0.14, 0.14, 2, iron, 16.6); }
         for (let i = 0; i < 10; i++) { const a = i * 0.63 + b.rnd() * 0.3, r = 80 + b.rnd() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r, w = 40 + b.rnd() * 22, h = 14 + b.rnd() * 14; nb(b, x, z, w, w * 0.8, h * 0.5, dk(grass, 0.8)); nb(b, x, z, w * 0.6, w * 0.5, h * 0.35, dk(grass, 0.95), h * 0.5); nb(b, x, z, w * 0.3, w * 0.26, h * 0.25, dk(stone, 0.9), h * 0.85); }
         clouds(b, 14, [1, 0.86, 0.76], 44);
+      }
+    },
+    // ---------- New Year maps ----------
+    {
+      id: 'plaza', name: 'Countdown Plaza', desc: 'A city square at night. A clock tower at midnight, a stage, shops and fireworks.',
+      hx: 34, hz: 20, seed: 131, party: true,
+      bases: [{ x: -28, z: 0 }, { x: 28, z: 0 }], spawns: spawnsAt(31.5, SPAWN_Z),
+      pads: [],
+      pal: { ground: [0.3, 0.3, 0.42], wall: [0.24, 0.23, 0.4] },
+      env: { skyTop: [0.03, 0.04, 0.16], fog: [0.12, 0.1, 0.3], sun: [0.35, 0.8, 0.4], sunCol: [0.55, 0.55, 0.82], amb: [0.62, 0.6, 0.78], fogD: 0.01, weather: 'confetti', sunDisc: 0 },
+      build(b) {
+        const stone = [0.56, 0.54, 0.62], dstone = [0.36, 0.35, 0.46], wood = [0.48, 0.34, 0.24], gold = [1, 0.82, 0.25], dark = [0.12, 0.12, 0.2], cream = [0.9, 0.84, 0.7], brick = [0.62, 0.3, 0.28], teal = [0.2, 0.6, 0.62], lit = [1, 0.86, 0.5], navy = [0.2, 0.24, 0.5];
+        const party = [[1, 0.32, 0.3], [1, 0.84, 0.25], [0.35, 0.95, 0.5], [0.35, 0.7, 1], [0.9, 0.5, 1]];
+        const hx = this.hx, hz = this.hz, P = symP(b, [1, 0.9, 0.62]), O = oneP(b, [1, 0.9, 0.62]), yr = String(TR.Party.year());
+        // glowing letters on a free-standing wall: dir 1 reads towards +x, -1 towards -x
+        const sign = (str, cx, z, y, px, c, dir) => { const W = (str.length * 4 - 1) * px; for (let i = 0; i < str.length; i++) { const g = FONT[str[i]]; if (!g) continue; for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) if (g[r * 3 + k] === '1') nb(b, cx + dir * (-W / 2 + (i * 4 + k + 0.5) * px), z, px, 0.08, px, c, y + (4 - r) * px, 1); } };
+        const balloons = (x, z) => { for (let k = 0; k < 5; k++) { const ux = x + (k - 2) * 0.34, uz = z + ((k * 7) % 3 - 1) * 0.3, y = 2.4 + (k % 3) * 0.45; nsym(b, ux, uz, 0.45, 0.45, 0.55, party[k], y, 0.3); nsym(b, ux, uz, 0.03, 0.03, y, [0.8, 0.8, 0.86], 0); } };
+        // the clock tower in the middle: a room at its foot with a doorway on two sides and a window on the other two
+        wallRun(O, 'x', 2.35, 0.3, -2.5, 2.5, 0, 3, stone, [{ a: 0, w: 2, y: 0, h: 2.3 }]);
+        wallRun(O, 'x', -2.35, 0.3, -2.5, 2.5, 0, 3, stone, [{ a: 0, w: 2, y: 0, h: 2.3 }]);
+        wallRun(O, 'z', -2.35, 0.3, -2.2, 2.2, 0, 3, stone, [{ a: 0, w: 1.4, y: 0.9, h: 1.9, glass: true }]);
+        wallRun(O, 'z', 2.35, 0.3, -2.2, 2.2, 0, 3, stone, [{ a: 0, w: 1.4, y: 0.9, h: 1.9, glass: true }]);
+        O.S(0, 0, 5.4, 5.4, 0.3, dstone, 3); O.S(0, 0, 3.6, 3.6, 7.2, stone, 3.3);
+        nb(b, 0, 0, 4.2, 4.2, 0.02, dk(wood, 0.8)); nb(b, 0, 0, 0.5, 0.5, 0.12, lit, 2.86, 1);
+        for (const s of [-1, 1]) {
+          nb(b, 0, s * 1.83, 2.4, 0.06, 2.4, dark, 7.2); nb(b, 0, s * 1.86, 2.1, 0.06, 2.1, cream, 7.35, 0.55); nb(b, 0, s * 1.9, 0.12, 0.05, 0.9, dark, 8.4); nb(b, 0.03 * s, s * 1.9, 0.16, 0.05, 0.55, dark, 8.4);
+          nb(b, s * 1.83, 0, 0.06, 2.4, 2.4, dark, 7.2); nb(b, s * 1.86, 0, 0.06, 2.1, 2.1, cream, 7.35, 0.55); nb(b, s * 1.9, 0, 0.05, 0.12, 0.9, dark, 8.4); nb(b, s * 1.9, 0.03 * s, 0.05, 0.16, 0.55, dark, 8.4);
+          nb(b, 0, s * 1.84, 3.7, 0.1, 0.2, gold, 5.2, 0.6); nb(b, s * 1.84, 0, 0.1, 3.7, 0.2, gold, 5.2, 0.6);
+        }
+        nb(b, 0, 0, 4.2, 4.2, 0.4, dstone, 10.5); nb(b, 0, 0, 3, 3, 1.2, navy, 10.9); nb(b, 0, 0, 1.8, 1.8, 1.2, dk(navy, 0.85), 12.1); nb(b, 0, 0, 0.2, 0.2, 1.6, gold, 13.3, 0.6); nb(b, 0, 0, 0.7, 0.7, 0.7, gold, 14.7, 1);
+        // the stage: a low platform with a back wall, speakers, lights and the year in lights
+        P.S(-15, -13.5, 9, 5, 0.5, wood); b.sym(-15, -16.2, 9, 0.5, 4.2, dark, { flat: true });
+        P.S(-19, -12, 1.2, 1.2, 2.2, dark, 0.5); P.S(-11, -12, 1.2, 1.2, 2.2, dark, 0.5);
+        for (const x of [-19, -11]) { nsym(b, x, -11.38, 0.8, 0.05, 0.8, [0.3, 0.3, 0.4], 0.75); nsym(b, x, -11.38, 0.5, 0.05, 0.5, [0.3, 0.3, 0.4], 1.9); }
+        nsym(b, -15, -13.5, 9.4, 0.2, 0.2, dark, 4.3); nsym(b, -19.5, -11.2, 0.2, 0.2, 4.4, dark, 0.5); nsym(b, -10.5, -11.2, 0.2, 0.2, 4.4, dark, 0.5); nsym(b, -15, -11.2, 9.2, 0.2, 0.2, dark, 4.7);
+        for (let i = 0; i < 6; i++) { nsym(b, -19 + i * 1.6, -13.5, 0.3, 0.3, 0.25, party[i % 5], 4.05, 1); nsym(b, -19 + i * 1.6, -11.2, 0.3, 0.3, 0.25, party[(i + 2) % 5], 4.45, 1); }
+        sign(yr, -15, -15.9, 1.7, 0.4, gold, 1); sign(yr, 15, 15.9, 1.7, 0.4, gold, -1);
+        // a cafe with big windows, and a ticket booth
+        shell(P, -9, 15, 8, 5, 3, cream, { side: 2, dw: 1.6, ww: 1.3, sill: 0.9, wh: 1.9, roof: brick, eave: 0.25 });
+        P.S(-9, 16.6, 4.4, 0.7, 1.1, wood); P.D(-9, 15, 7, 4.2, 0.02, dk(cream, 0.6)); P.D(-9, 15, 0.4, 0.4, 0.1, lit, 2.88, 1);
+        P.D(-9, 12.2, 3, 0.1, 0.5, brick, 2.4, 0.2); P.D(-9, 11.9, 8.2, 1, 0.1, [0.85, 0.3, 0.3], 2.9);
+        shell(P, -22, 10, 4, 4, 2.4, teal, { side: 3, dw: 1.4, ww: 0.9, sill: 0.9, wh: 0.9, rt: 0.25, eave: 0.1, roof: dk(teal, 0.7) });
+        P.D(-22, 10, 0.3, 0.3, 0.1, lit, 2.28, 1); P.D(-22, 10, 2.6, 0.1, 0.4, gold, 2.75, 0.7);
+        // market stalls: a counter to duck behind under a cloth roof
+        for (const p of [[-12, 6.5, party[0]], [-21, -3, party[3]], [-7, -7.5, party[1]]]) {
+          b.sym(p[0], p[1], 3.2, 1.2, 1.1, wood, { flat: true }); nsym(b, p[0], p[1], 3.6, 2.4, 0.14, p[2], 2.6); nsym(b, p[0], p[1] - 0.8, 3.6, 0.8, 0.12, [0.95, 0.95, 0.95], 2.5);
+          for (const q of [[-1.6, -1], [1.6, -1], [-1.6, 1], [1.6, 1]]) nsym(b, p[0] + q[0], p[1] + q[1], 0.12, 0.12, 2.6, wood, 0);
+          nsym(b, p[0] - 0.8, p[1], 0.5, 0.5, 0.3, party[4], 1.1); nsym(b, p[0] + 0.2, p[1], 0.5, 0.5, 0.26, party[1], 1.1); nsym(b, p[0] + 1, p[1], 0.5, 0.5, 0.28, party[2], 1.1); nsym(b, p[0], p[1], 0.2, 0.2, 0.2, lit, 2.4, 1);
+        }
+        // a food truck, crowd barriers, planters and crates
+        b.sym(-15.5, 1.5, 5, 2.2, 2.6, [0.85, 0.32, 0.42], { flat: true }); nsym(b, -15.5, 1.5, 5.1, 2.3, 0.3, [0.95, 0.95, 0.97], 1.2); nsym(b, -15.5, 0.37, 2.4, 0.06, 0.9, dark, 1.5); nsym(b, -15.5, 0.1, 2.8, 0.6, 0.08, [0.95, 0.95, 0.97], 2.45);
+        for (const q of [-17.2, -13.8]) { nsym(b, q, 0.42, 0.7, 0.12, 0.7, dark, 0); nsym(b, q, 2.58, 0.7, 0.12, 0.7, dark, 0); }
+        nsym(b, -15.5, 1.5, 3, 0.5, 0.3, lit, 2.6, 0.9);
+        b.sym(-23.5, -6, 1, 4, 1.4, dstone, { flat: true }); nsym(b, -23.5, -6, 1.1, 4.1, 0.14, gold, 1.26, 0.3); b.sym(-23.5, 4, 1, 3, 1.4, dstone, { flat: true }); nsym(b, -23.5, 4, 1.1, 3.1, 0.14, gold, 1.26, 0.3);
+        b.sym(-6.5, 8.5, 3, 1.2, 1, dstone, { flat: true }); nsym(b, -6.5, 8.5, 2.6, 0.8, 0.5, [0.25, 0.55, 0.3], 1); b.sym(-5.5, -13, 1.2, 3, 1, dstone, { flat: true }); nsym(b, -5.5, -13, 0.8, 2.6, 0.5, [0.25, 0.55, 0.3], 1);
+        for (const p of [[-10.5, -3], [-18.5, 6.5], [-3.5, 13.2], [-26, -13], [-9.5, 1.5]]) { b.sym(p[0], p[1], 1.2, 1.2, 1.2, wood, { flat: true }); nsym(b, p[0], p[1], 1.26, 1.26, 0.12, dk(wood, 0.7), 1.08); nsym(b, p[0], p[1], 1.26, 1.26, 0.12, dk(wood, 0.7), 0); }
+        b.sym(-18.5, 7.8, 1.2, 1.2, 0.9, dk(wood, 1.15), { flat: true });
+        // lamp posts and balloons
+        for (const p of [[-8, 4], [-20, -9], [-27, 9], [-4, -4.5], [-13, -6]]) { nsym(b, p[0], p[1], 0.14, 0.14, 3.4, dark, 0); nsym(b, p[0], p[1], 0.5, 0.5, 0.4, lit, 3.4, 1); nsym(b, p[0], p[1], 0.7, 0.7, 0.08, dark, 3.8); }
+        balloons(-26.5, -4.5); balloons(-26.5, 5); balloons(-19.8, -10.8); balloons(-4.6, 12.2);
+        // paving, lantern lines, signs
+        nb(b, 0, 0, 13, 13, 0.02, dk(stone, 0.62)); nsym(b, -17, 0, 21, 3, 0.015, dk(stone, 0.55)); nsym(b, 0, -13.3, 3, 13.4, 0.015, dk(stone, 0.55));
+        for (let i = 0; i < 40; i++) nsym(b, -32 + b.rnd() * 32, -19 + b.rnd() * 38, 0.7 + b.rnd() * 1.4, 0.6 + b.rnd() * 1.1, 0.014, dk(stone, 0.5 + b.rnd() * 0.2));
+        for (const x of [-26, -18, -10, 10, 18, 26]) bunting(b, this, x, party, 0.9);
+        wallTrim(b, this, { band: gold, bandY: 0.5, bandH: 0.22, bandE: 0.45, skirt: dk(stone, 0.5), skirtH: 0.35, lamp: lit });
+        teamSigns(b, this, 3.3, 0.3);
+        ['HAPPY', 'NEW', 'YEAR', yr].forEach((w, i) => { wallText(b, this, w, 'n', -10 + i * 8, 3.2, 0.3, gold, 0.9); wallText(b, this, w, 's', 14 - i * 8, 3.2, 0.3, gold, 0.9); });
+        // outside: the city at night
+        for (let i = 0; i < 26; i++) {
+          const a = i / 26 * 6.283 + b.rnd() * 0.15, r = 48 + b.rnd() * 26, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r, w = 7 + b.rnd() * 8, h = 12 + b.rnd() * 26;
+          nb(b, x, z, w, w, h, [0.08 + b.rnd() * 0.05, 0.08, 0.2 + b.rnd() * 0.08]);
+          for (let k = 0; k < 7; k++) { const wy = 3 + b.rnd() * (h - 5), off = (b.rnd() - 0.5) * (w - 1.5), c = b.rnd() < 0.8 ? lit : party[k % 5]; if (Math.abs(x) * hz > Math.abs(z) * hx) nb(b, x - Math.sign(x) * w / 2, z + off, 0.1, 0.8, 1, c, wy, 0.9); else nb(b, x + off, z - Math.sign(z) * w / 2, 0.8, 0.1, 1, c, wy, 0.9); }
+        }
+      }
+    },
+    {
+      id: 'lantern', name: 'Lantern Market', desc: 'A night market under strings of lanterns. Shops to walk into and tea houses with a roof to climb.',
+      hx: 30, hz: 18, seed: 151, party: true,
+      bases: [{ x: -24, z: 0 }, { x: 24, z: 0 }], spawns: spawnsAt(27.5, SPAWN_Z),
+      pads: [],
+      pal: { ground: [0.34, 0.28, 0.3], wall: [0.34, 0.2, 0.22] },
+      env: { skyTop: [0.05, 0.03, 0.14], fog: [0.2, 0.1, 0.22], sun: [-0.3, 0.8, 0.4], sunCol: [0.7, 0.55, 0.6], amb: [0.64, 0.58, 0.66], fogD: 0.011, weather: 'dust', sunDisc: 0 },
+      build(b) {
+        const stone = [0.5, 0.46, 0.48], red = [0.72, 0.16, 0.16], dred = [0.42, 0.12, 0.14], wood = [0.46, 0.3, 0.2], gold = [1, 0.8, 0.25], paper = [0.94, 0.88, 0.74], roof = [0.2, 0.24, 0.3], glowr = [1, 0.4, 0.22], lit = [1, 0.82, 0.45], green = [0.25, 0.5, 0.3];
+        const lamps = [[1, 0.35, 0.22], [1, 0.8, 0.25]];
+        const hx = this.hx, hz = this.hz, P = symP(b, [1, 0.88, 0.6]), yr = String(TR.Party.year());
+        // a round paper lantern hanging at a height
+        const lantern = (x, z, y, s, c) => { nsym(b, x, z, s, s, s * 1.1, c, y, 0.9); nsym(b, x, z, s * 0.6, s * 0.6, s * 0.14, gold, y + s * 1.1); nsym(b, x, z, s * 0.6, s * 0.6, s * 0.14, gold, y - s * 0.14); nsym(b, x, z, 0.04, 0.04, 0.5, [0.15, 0.12, 0.12], y + s * 1.24); };
+        // the great lantern in the middle on a pillar
+        b.box(0, 0, 3.2, 3.2, 0.5, stone, { flat: true }); b.box(0, 0, 1.4, 1.4, 3.4, dred, { flat: true }); nb(b, 0, 0, 1.6, 1.6, 0.2, gold, 3.4, 0.3);
+        nb(b, 0, 0, 2.6, 2.6, 2.4, glowr, 3.8, 0.95); nb(b, 0, 0, 1.8, 1.8, 0.3, gold, 6.2, 0.4); nb(b, 0, 0, 1.8, 1.8, 0.2, gold, 3.6, 0.4); nb(b, 0, 0, 2.7, 0.3, 2.4, dk(glowr, 0.8), 3.8, 0.7); nb(b, 0, 0, 0.3, 2.7, 2.4, dk(glowr, 0.8), 3.8, 0.7);
+        // the tea houses: two floors and a flat roof to climb to
+        shell(P, -16, 10.5, 7, 7, 6, paper, { floors: 2, side: 1, roof: roof, eave: 0.4, floor: dk(wood, 0.9), stairs: wood });
+        P.D(-16, 10.5, 7.9, 7.9, 0.14, dred, 3); P.D(-19.9, 10.5, 0.14, 0.14, 6, dred, 0); P.D(-12.1, 7, 0.2, 0.2, 6, dred, 0); P.D(-12.1, 14, 0.2, 0.2, 6, dred, 0); P.D(-19.6, 7, 0.2, 0.2, 6, dred, 0); P.D(-19.6, 14, 0.2, 0.2, 6, dred, 0);
+        lantern(-12, 6.6, 3.6, 0.5, lamps[0]); lantern(-12, 14.4, 3.6, 0.5, lamps[0]);
+        // the shop rows: a long shop with a glass front on each side of the market
+        shell(P, -5, -13.5, 9, 5, 3, red, { side: 0, dw: 1.6, ww: 1.3, sill: 0.9, wh: 1.9, roof: roof, eave: 0.35 });
+        P.S(-5, -15.2, 5, 0.7, 1.1, wood); P.D(-5, -13.5, 8.2, 4.2, 0.02, dk(wood, 0.8)); P.D(-5, -13.5, 0.4, 0.4, 0.1, lit, 2.88, 1); P.D(-5, -10.7, 9.4, 0.5, 0.3, gold, 2.75, 0.5);
+        lantern(-9, -10.5, 2.2, 0.4, lamps[0]); lantern(-1, -10.5, 2.2, 0.4, lamps[1]);
+        // stalls along the lane
+        for (const p of [[-9, 3.5, red], [-11, -4.5, [0.2, 0.45, 0.6]], [-3.5, 8, [0.85, 0.6, 0.2]]]) {
+          b.sym(p[0], p[1], 3.2, 1.2, 1.1, wood, { flat: true }); nsym(b, p[0], p[1], 3.6, 2.4, 0.14, p[2], 2.6); nsym(b, p[0], p[1] + 0.8, 3.6, 0.8, 0.12, paper, 2.5);
+          for (const q of [[-1.6, -1], [1.6, -1], [-1.6, 1], [1.6, 1]]) nsym(b, p[0] + q[0], p[1] + q[1], 0.12, 0.12, 2.6, wood, 0);
+          nsym(b, p[0] - 0.8, p[1], 0.5, 0.5, 0.3, [0.9, 0.5, 0.2], 1.1); nsym(b, p[0] + 0.3, p[1], 0.5, 0.5, 0.26, paper, 1.1); nsym(b, p[0] + 1.1, p[1], 0.4, 0.4, 0.34, green, 1.1);
+          lantern(p[0] - 1.5, p[1] - 1.1, 1.9, 0.3, lamps[1]); lantern(p[0] + 1.5, p[1] - 1.1, 1.9, 0.3, lamps[0]);
+        }
+        // a gate in front of each base, low walls, a cart, crates and jars
+        b.sym(-20, -3.6, 0.7, 0.7, 4.4, red, { flat: true }); b.sym(-20, 3.6, 0.7, 0.7, 4.4, red, { flat: true }); nsym(b, -20, 0, 0.8, 9.2, 0.5, dred, 4.4); nsym(b, -20, 0, 1.3, 10, 0.25, roof, 4.9); nsym(b, -20, 0, 0.9, 8, 0.3, red, 3.6);
+        nsym(b, -19.6, 0, 0.1, 2.2, 0.7, gold, 3.75, 0.8); lantern(-20, -2, 2.6, 0.45, lamps[0]); lantern(-20, 2, 2.6, 0.45, lamps[0]);
+        b.sym(-21, -8, 1, 4, 1.4, stone, { flat: true }); nsym(b, -21, -8, 1.1, 4.1, 0.14, dred, 1.26); b.sym(-6.5, -1.5, 1.2, 3, 1.2, stone, { flat: true }); nsym(b, -6.5, -1.5, 0.8, 2.6, 0.4, green, 1.2);
+        b.sym(-14.5, -9.5, 3, 1.6, 0.8, wood, { y: 0.5, flat: true }); nsym(b, -14.5, -10.4, 3.1, 0.1, 0.6, dk(wood, 0.8), 1.3); nsym(b, -14.5, -8.6, 3.1, 0.1, 0.6, dk(wood, 0.8), 1.3); nsym(b, -13.4, -10.4, 0.9, 0.12, 0.9, [0.2, 0.18, 0.2], 0.05); nsym(b, -13.4, -8.6, 0.9, 0.12, 0.9, [0.2, 0.18, 0.2], 0.05);
+        for (const p of [[-15, 3], [-25, 12], [-9.5, 14.5], [-2.5, -6], [-17, -14.5]]) { b.sym(p[0], p[1], 1.2, 1.2, 1.2, wood, { flat: true }); nsym(b, p[0], p[1], 1.26, 1.26, 0.12, dk(wood, 0.7), 1.08); nsym(b, p[0], p[1], 1.26, 1.26, 0.12, dk(wood, 0.7), 0); }
+        for (const p of [[-24.5, -13.5], [-23.4, -14.3], [-8, 9.5], [-13.5, -1]]) { b.sym(p[0], p[1], 0.9, 0.9, 1.2, [0.3, 0.42, 0.55], { flat: true }); nsym(b, p[0], p[1], 0.6, 0.6, 0.14, dk(wood, 0.8), 1.2); }
+        // paving, lantern lines, signs
+        nsym(b, -13, 0, 26, 4, 0.015, dk(stone, 0.6)); nb(b, 0, 0, 7, 7, 0.02, dk(stone, 0.7)); nsym(b, 0, -10, 3, 16, 0.015, dk(stone, 0.6));
+        for (let i = 0; i < 36; i++) nsym(b, -28 + b.rnd() * 28, -17 + b.rnd() * 34, 0.7 + b.rnd() * 1.4, 0.6 + b.rnd() * 1.1, 0.014, dk(stone, 0.5 + b.rnd() * 0.2));
+        for (const x of [-25, -9, -3, 3, 9, 25]) bunting(b, this, x, lamps, 0.9);
+        wallTrim(b, this, { band: dred, bandY: 0.5, bandH: 0.4, skirt: dk(stone, 0.6), skirtH: 0.4, lamp: glowr });
+        for (let x = -hx + 0.8; x <= hx - 0.5; x += 1.6) { nb(b, x, hz + 0.5, 1.2, 1.5, 0.25, roof, 6.3); nb(b, x, -hz - 0.5, 1.2, 1.5, 0.25, roof, 6.3); }
+        teamSigns(b, this, 3.3, 0.3);
+        ['HAPPY', 'NEW', 'YEAR', yr].forEach((w, i) => { wallText(b, this, w, 'n', -14 + i * 8, 3.2, 0.3, gold, 0.9); wallText(b, this, w, 's', 10 - i * 8, 3.2, 0.3, gold, 0.9); });
+        // outside: dark hills, roofs, and sky lanterns drifting up
+        for (let i = 0; i < 10; i++) { const a = i * 0.63 + b.rnd() * 0.3, r = 70 + b.rnd() * 20, x = Math.cos(a) * r, z = Math.sin(a) * r, w = 40 + b.rnd() * 22, h = 12 + b.rnd() * 12; nb(b, x, z, w, w * 0.8, h * 0.5, [0.08, 0.1, 0.16]); nb(b, x, z, w * 0.6, w * 0.5, h * 0.4, [0.07, 0.09, 0.14], h * 0.5); }
+        for (const q of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = q[0] * (hx + 4), z = q[1] * (hz + 4); nb(b, x, z, 5, 5, 8, dred); nb(b, x, z, 7.4, 7.4, 0.5, roof, 8); nb(b, x, z, 3.6, 3.6, 3, dred, 8.5); nb(b, x, z, 5.6, 5.6, 0.5, roof, 11.5); nb(b, x, z, 0.3, 0.3, 1.4, gold, 12, 0.5); }
+        for (let i = 0; i < 46; i++) { const a = b.rnd() * 6.283, r = 26 + b.rnd() * 60, s = 0.5 + b.rnd() * 0.7; nb(b, Math.cos(a) * r * 1.2, Math.sin(a) * r, s, s, s * 1.2, lamps[i % 2], 10 + b.rnd() * 30, 1); }
       }
     }
   ];
@@ -1024,7 +1149,7 @@
   }
   function bigMap(o) {
     return {
-      id: o.id, name: o.name, desc: o.desc, big: true, hx: 220, hz: 160, seed: o.seed * 13 + 5, pads: [],
+      id: o.id, name: o.name, desc: o.desc, only: o.only, party: o.party, big: true, hx: 220, hz: 160, seed: o.seed * 13 + 5, pads: [],
       spawns: [[{ x: -6, z: 8 }], [{ x: 6, z: -8 }]],   // (a fallback only: Free-for-all finds its own places to come back in)
       pal: o.pal, env: o.env, vehicles: [],
       build(b) { bigBuild(b, this, o); }
@@ -1041,7 +1166,7 @@
       walls: [[0.9, 0.86, 0.76], [0.8, 0.52, 0.4], [0.7, 0.76, 0.82], [0.86, 0.78, 0.56], [0.62, 0.68, 0.6]], roofs: [[0.6, 0.26, 0.2], [0.3, 0.34, 0.42], [0.42, 0.3, 0.22]]
     }),
     bigMap({
-      id: 'ridge', name: 'Frost Ridge', desc: 'Deep snow and pine trees. Frozen ponds and long runways.', seed: 2, flip: -1, trees: 70, tree: 'pine', ice: true,
+      id: 'ridge', name: 'Frost Ridge', desc: 'Deep snow and pine trees. Frozen ponds and long runways.', only: 'xmas', seed: 2, flip: -1, trees: 70, tree: 'pine', ice: true,
       pal: { ground: [0.88, 0.9, 0.95], wall: [0.6, 0.65, 0.74] },
       env: { skyTop: [0.42, 0.62, 0.9], fog: [0.86, 0.91, 0.98], sun: [0.3, 0.72, -0.5], sunCol: [0.66, 0.64, 0.68], amb: [0.6, 0.64, 0.74], fogD: 0.0036, weather: 'snow' },
       road: [0.34, 0.36, 0.4], line: [0.95, 0.95, 0.98], tarmac: [0.4, 0.42, 0.46], dirt: [0.7, 0.72, 0.76], sand: [0.66, 0.68, 0.7], canvas: [0.86, 0.87, 0.9], metal: [0.56, 0.62, 0.7],
@@ -1057,6 +1182,16 @@
       rock: [0.72, 0.5, 0.36], leaf: [0.3, 0.56, 0.3], bush: [0.6, 0.6, 0.3], water: [0.2, 0.62, 0.72], shore: [0.5, 0.66, 0.36], park: [0.7, 0.62, 0.4], crop: [0.62, 0.66, 0.3], barn: [0.8, 0.6, 0.36],
       glass: [0.4, 0.7, 0.9], door: [0.3, 0.46, 0.56], flag: [1, 0.4, 0.2], tufts: [[0.74, 0.64, 0.4], [0.62, 0.6, 0.3], [0.92, 0.82, 0.6]],
       walls: [[0.92, 0.84, 0.68], [0.86, 0.7, 0.52], [0.96, 0.92, 0.84], [0.78, 0.6, 0.46], [0.9, 0.8, 0.6]], roofs: [[0.7, 0.42, 0.28], [0.86, 0.8, 0.66], [0.5, 0.36, 0.26]]
+    }),
+    // the New Year map: the valley at night, with lit windows and fireworks all around
+    bigMap({
+      id: 'festival', name: 'Firework Valley', desc: 'A valley at night. Lit-up towns, airfields and fireworks all around.', seed: 5, flip: -1, trees: 56, tree: 'leaf', party: true,
+      pal: { ground: [0.2, 0.3, 0.27], wall: [0.24, 0.24, 0.4] },
+      env: { skyTop: [0.03, 0.04, 0.16], fog: [0.1, 0.1, 0.27], sun: [0.3, 0.8, 0.4], sunCol: [0.5, 0.52, 0.8], amb: [0.62, 0.62, 0.78], fogD: 0.0036, weather: 'sparkle', sunDisc: 0 },
+      road: [0.16, 0.17, 0.24], line: [1, 0.82, 0.3], tarmac: [0.2, 0.21, 0.28], dirt: [0.34, 0.3, 0.3], sand: [0.44, 0.4, 0.38], canvas: [0.7, 0.26, 0.36], metal: [0.46, 0.5, 0.62],
+      rock: [0.32, 0.33, 0.42], leaf: [0.12, 0.32, 0.22], bush: [0.14, 0.3, 0.2], water: [0.12, 0.22, 0.55], shore: [0.36, 0.36, 0.4], park: [0.18, 0.36, 0.28], crop: [0.4, 0.38, 0.24], barn: [0.6, 0.2, 0.22],
+      glass: [1, 0.86, 0.5], door: [0.3, 0.2, 0.16], flag: [1, 0.82, 0.25], tufts: [[0.16, 0.36, 0.24], [1, 0.84, 0.3], [0.9, 0.4, 0.7], [0.3, 0.7, 1]],
+      walls: [[0.62, 0.58, 0.66], [0.6, 0.36, 0.38], [0.4, 0.46, 0.62], [0.66, 0.6, 0.5], [0.46, 0.5, 0.52]], roofs: [[0.42, 0.18, 0.2], [0.16, 0.18, 0.3], [0.3, 0.22, 0.2]]
     })
     ,
     // A map of islands. The ground between them is sea: you wade slowly, wheels bog down, and boats only move there.
@@ -1390,11 +1525,26 @@
     b.box(x + s * 0.13, z, s * 0.2, s * 0.14, s * 0.12, rib, { y: h, solid: false, flat: true });
   }
 
+  // The blocks that stand around the lobby and the range: gift boxes at Christmas, party boxes at New Year, plain blocks the rest of the year.
+  function seasonBox(b, x, z, s, h, col, rib, plain) {
+    if (TR.Party.xmas()) { present(b, x, z, s, h, col, rib); return; }
+    if (TR.Party.ny()) {
+      const navy = [0.1, 0.12, 0.36];
+      b.box(x, z, s, s, h, navy, { flat: true });
+      nb(b, x, z, s + 0.06, s + 0.06, 0.12, GOLD, h - 0.12, 0.7); nb(b, x, z, s + 0.06, s + 0.06, 0.1, GOLD, 0, 0.4);
+      for (const q of [[-0.25, 0.3], [0.2, 0.62], [0.3, 0.25], [-0.1, 0.78]]) { nb(b, x + q[0] * s, z, 0.12, s + 0.05, 0.12, GOLD, q[1] * h, 1); nb(b, x, z + q[0] * s, s + 0.05, 0.12, 0.12, GOLD, q[1] * h, 1); }
+      return;
+    }
+    b.box(x, z, s, s, h, plain, { flat: true });
+    nb(b, x, z, s + 0.06, s + 0.06, 0.12, plain === WHITE ? BLACK : WHITE, h - 0.12); nb(b, x, z, s + 0.06, s + 0.06, 0.1, plain === WHITE ? BLACK : WHITE, 0);
+  }
+  const NY_PAL = { ground: [0.32, 0.32, 0.46], wall: [0.24, 0.24, 0.42] };
+  const NY_ENV = { skyTop: [0.03, 0.04, 0.16], fog: [0.11, 0.1, 0.28], sun: [0.35, 0.85, 0.3], sunCol: [0.55, 0.55, 0.8], amb: [0.66, 0.64, 0.8], fogD: 0.006, weather: 'confetti', sunDisc: 0 };
   // The walk-in lobby: every glowing pad teleports you into a match, the loadout or the shooting range.
   TR.HUB = {
     id: 'hub', name: 'Lobby', hx: 14, hz: 10, seed: 5, bases: null, pads: [],
     spawns: [[{ x: -10.5, z: 0 }], [{ x: 10.5, z: 0 }]],
-    pal: SKY_PAL, env: SKY_ENV,
+    get pal() { return TR.Party.ny() ? NY_PAL : SKY_PAL; }, get env() { return TR.Party.ny() ? NY_ENV : SKY_ENV; },
     gates: [
       { mode: '1v1', tip: 'Duel', x: 2.5, z: -7.5, col: [0.1, 0.75, 0.35] },
       { mode: '2v2', tip: 'Duos', x: 4.5, z: -4.5, col: [0.0, 0.65, 0.75] },
@@ -1426,10 +1576,21 @@
       b.sym(-6, -7, 1.5, 1.5, 0.3, BLACK, { y: 5, solid: false, flat: true }); b.sym(-6, 7, 1.5, 1.5, 0.3, BLACK, { y: 5, solid: false, flat: true });
       b.box(0, -10.4, 26, 0.3, 0.16, SKYB, { y: 3.4, e: 0.8, solid: false, flat: true });
       b.box(0, 10.4, 26, 0.3, 0.16, SKYB, { y: 3.4, e: 0.8, solid: false, flat: true });
-      present(b, -2.5, 0, 2, 1.1, RED, GREEN);
-      present(b, -12, -8, 2.4, 1.7, GREEN, RED);
-      present(b, 12, 7.5, 2.6, 2.0, RED, WHITE);
-      present(b, 12.2, -7.6, 2.2, 1.4, GREEN, GOLD);
+      seasonBox(b, -2.5, 0, 2, 1.1, RED, GREEN, WHITE);
+      seasonBox(b, -12, -8, 2.4, 1.7, GREEN, RED, BLACK);
+      seasonBox(b, 12, 7.5, 2.6, 2.0, RED, WHITE, WHITE);
+      seasonBox(b, 12.2, -7.6, 2.2, 1.4, GREEN, GOLD, BLACK);
+      if (TR.Party.ny()) {
+        // New Year in the lobby: the year in lights, lantern lines and balloons
+        const yr = String(TR.Party.year()), cols = [[1, 0.32, 0.3], [1, 0.84, 0.25], [0.35, 0.95, 0.5], [0.35, 0.7, 1], [0.9, 0.5, 1]];
+        wallText(b, this, 'HAPPY NEW YEAR', 'n', 0, 3.9, 0.36, GOLD, 1); wallText(b, this, 'HAPPY NEW YEAR', 's', 0, 3.9, 0.36, GOLD, 1);
+        wallText(b, this, yr, 'e', 0.5, 3.9, 0.42, GOLD, 1); wallText(b, this, yr, 'w', 0, 3.6, 0.42, GOLD, 1);
+        for (const x of [-10, -5, 5, 10]) bunting(b, this, x, cols, 0.9);
+        for (const p of [[-13.2, 9.2], [13.2, -3.4], [13.2, 4.4], [-13.3, -4.8], [-13.2, 0.2], [0, 9.4], [0, -9.4]]) for (let k = 0; k < 5; k++) {
+          const ux = p[0] + (k - 2) * 0.34, uz = p[1] + ((k * 7) % 3 - 1) * 0.3, y = 2.4 + (k % 3) * 0.45;
+          nb(b, ux, uz, 0.45, 0.45, 0.55, cols[k], y, 0.3); nb(b, ux, uz, 0.03, 0.03, y, [0.8, 0.8, 0.86], 0);
+        }
+      }
       b.box(-0.5, 4.2, 3.4, 1.6, 0.7, WHITE, { flat: true });        // white and black blocks to hop on
       b.box(-0.5, -4.2, 3.4, 1.6, 0.7, BLACK, { flat: true });
       b.box(-12.5, 4, 1.6, 1.6, 1.3, BLACK, { flat: true });
@@ -1464,8 +1625,8 @@
       b.box(0, 9.4, 42, 0.3, 0.16, SKYB, { y: 3.4, e: 0.8, solid: false, flat: true });
       b.box(-16.5, -7.6, 2.6, 2.6, 1.5, WHITE, { flat: true });                              // steps to practise jumps
       b.box(-13.2, -7.6, 2.6, 2.6, 3.0, BLACK, { flat: true });
-      present(b, 0, -6, 2, 1.2, RED, GREEN);
-      present(b, 9, 6.5, 2.2, 1.5, GREEN, RED);
+      seasonBox(b, 0, -6, 2, 1.2, RED, GREEN, WHITE);
+      seasonBox(b, 9, 6.5, 2.2, 1.5, GREEN, RED, BLACK);
     }
   };
 
@@ -1954,4 +2115,5 @@
       return out;
     }
   };
+  TR.Party.maps();   // only the maps that go with today's date are in the game
 })();
