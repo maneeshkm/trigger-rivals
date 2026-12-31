@@ -939,7 +939,7 @@
         if (!World.clear(c.x, c.y + 1.62 * (c.sz || 1), c.z, e.x, e.y + 1.1 * (e.sz || 1), e.z)) continue;
         best = e; bd = dist;
       }
-      if (c === TR.G.player) A.play(d.snd);
+      if (c === TR.G.player) A.play(d.snd, 1, d);
       if (best) {
         // a backstab blade knocks the target out at once when it lands from behind
         const l = Math.hypot(best.x - c.x, best.z - c.z) || 1;
@@ -1018,7 +1018,7 @@
         if (!TR.Net.live || TR.Net.nade(shot)) TR.Nades.list.push(shot);   // online, only the shooter's own game launches it
         FX.light(shot.x, shot.y, shot.z, 8, d.glow || [1, 0.7, 0.35], 0.1);
         const ear0 = G.player;
-        A.play(d.snd, c === ear0 ? 1 : TR.clamp(1 - Math.hypot(c.x - ear0.x, c.z - ear0.z) / 55, 0, 1) * 0.55);
+        A.play(d.snd, c === ear0 ? 1 : TR.clamp(1 - Math.hypot(c.x - ear0.x, c.z - ear0.z) / 55, 0, 1) * 0.55, d);
         if (w.ammo <= 0) this.reload(c);
         return true;
       }
@@ -1101,7 +1101,7 @@
       // (no recoil: shooting never moves your view, it stays exactly where you aim)
       const ear = G.player;
       const vol = (c === ear ? 1 : TR.clamp(1 - Math.hypot(c.x - ear.x, c.z - ear.z) / 55, 0, 1) * 0.55) * (d.sil ? 0.35 : 1);   // (a silencer is quiet)
-      A.play(d.snd, vol);
+      A.play(d.snd, vol, d);
       if (w.ammo <= 0) this.reload(c);
       return true;
     },

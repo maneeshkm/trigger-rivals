@@ -156,7 +156,7 @@
     }
   };
 
-  // ---------- sound: everything is synthesized, no audio files ----------
+  // ---------- sound: built-in synthesized sounds. Recorded weapon sounds are layered on top by sfx.js. ----------
   // The two tunes. A chord is [bass note, three chord notes]; a lead line is [step, note, length in steps] per bar. Notes are MIDI numbers.
   const AM = [45, 57, 60, 64], F = [41, 57, 60, 65], C = [48, 55, 60, 64], G = [43, 55, 59, 62], DM = [38, 57, 62, 65], EM = [40, 55, 59, 64];
   const LEAD_MATCH = [
