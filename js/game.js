@@ -1765,6 +1765,7 @@
     // the charm swings a little as you walk
     const cb = armed && !remote && !w.def.throw ? TR.charmOn(gun, p.loadout.charm) : null;
     if (cb) { const sw = Math.sin(G.time * 2.6) * 0.1 + Math.sin(p.walkPhase) * 0.3 * p.walkAmt; for (const a of cb) vbox([a[0], a[1], a[2] + sw * a[8], a[3], a[4], a[5]], a[6][0], a[6][1], a[6][2], a[7] || 0); }
+    if (armed && gun.fx) skinFx(gun, G.time, (x, y, z, sx, sy, sz, r, g, b, e) => vbox([x, y, z, sx, sy, sz], r, g, b, e));   // fire, sparks and the rest on special skins
     if (t >= 0 && rl.x && oy < -0.01) moved(rl.x);
     if (shell) { vbox([shell[0], shell[1], shell[2], 0.032, 0.032, 0.07], SHELL[0], SHELL[1], SHELL[2], 0); vbox([shell[0], shell[1], shell[2] + 0.04, 0.034, 0.034, 0.016], BRASS[0], BRASS[1], BRASS[2], 0); }
     if (hand2) {
@@ -1793,6 +1794,55 @@
   }
 
   // ---------- the weapon viewer: the picked weapon, big, in the middle of the screen, turning slowly ----------
+  // ---------- live effects on special skins: fire, sparks, bubbles, snow and stars that move on the weapon ----------
+  // Nothing is stored: every little piece is worked out from the clock, so it costs almost nothing and looks the same in the viewer and in the hand.
+  const fxH = (i) => { const v = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); };
+  function skinFx(gun, t, emit) {
+    let A = gun.fxA;
+    if (!A) {
+      const bx = gun.boxes.filter((a) => !(a[5] >= 0.45 && a[3] >= 0.1 && a[4] >= 0.1) && !(a[7] > 0.5) && a[3] * a[4] * a[5] > 0.00002);   // not the sleeves, not the tiny glowing bits
+      let back = bx[0], vol = 0;
+      for (const a of bx) { vol += a[3] * a[5] + 0.0004; if (a[2] + a[5] / 2 > back[2] + back[5] / 2) back = a; }
+      A = gun.fxA = [];
+      for (let i = 0; i < 18; i++) {
+        let b = bx[0], u = fxH(i + 7) * vol;
+        for (const a of bx) { u -= a[3] * a[5] + 0.0004; b = a; if (u <= 0) break; }                   // bigger tops get more pieces
+        A.push(gun.fxBack ? [back[0] + (fxH(i + 31) - 0.5) * back[3] * 0.7, back[1] + (fxH(i + 53) - 0.5) * back[4] * 0.7, back[2] + back[5] / 2, 0, b]
+          : [b[0] + (fxH(i + 31) - 0.5) * b[3] * 0.9, b[1] + b[4] / 2, b[2] + (fxH(i + 53) - 0.5) * b[5] * 0.92, (fxH(i + 77) < 0.5 ? -1 : 1) * (b[3] / 2 + 0.006), b]);
+      }
+    }
+    const k = gun.fx;
+    for (let i = 0; i < A.length; i++) {
+      const a = A[i], h = fxH(i), h2 = fxH(i + 200);
+      if (k === 'fire') {
+        const f = (t * (1.1 + h * 0.9) + h2) % 1, s = (1 - f) * (0.022 + h * 0.018), w = Math.sin(t * 9 + i * 2.1) * 0.008 * f;
+        const g = 0.85 - f * 0.8, bl = Math.max(0, 0.25 - f * 0.9);
+        if (gun.fxBack) emit(a[0] + w, a[1] + f * 0.03, a[2] + f * 0.2, s, s, s * 1.5, 1, g, bl, 1);
+        else emit(a[0] + w, a[1] + f * 0.1 + s * 0.3, a[2] + f * 0.03, s, s * 1.5, s, 1, g, bl, 1);
+      } else if (k === 'spark') {
+        if (i > 9) continue;
+        const tick = Math.floor(t * 11 + h * 7), on = fxH(tick * 3.7 + i * 13);
+        if (on > 0.3) continue;
+        const b = a[4], jx = fxH(tick + i * 5), jz = fxH(tick * 1.7 + i * 9), len = 0.03 + jx * 0.05, c = gun.fxCol || [0.6, 0.95, 1];
+        emit(b[0] + a[3], b[1] + (jx - 0.5) * b[4], b[2] + (jz - 0.5) * b[5], 0.006, jx < 0.5 ? len : 0.008, jx < 0.5 ? 0.008 : len, c[0], c[1], c[2], 1);
+        emit(b[0] + (jz - 0.5) * b[3], b[1] + b[4] / 2 + 0.008, b[2] + (jx - 0.5) * b[5], jz < 0.5 ? len * 0.7 : 0.007, 0.007, jz < 0.5 ? 0.007 : len * 0.7, 1, 1, 0.8, 1);
+      } else if (k === 'bubble') {
+        if (i > 11) continue;
+        const f = (t * (0.35 + h * 0.3) + h2) % 1, s = 0.012 + f * 0.02 * (0.6 + h), pop = f > 0.9 ? (1 - f) * 10 : 1, c = gun.fxCol || [0.55, 1, 0.3];
+        emit(a[0] + Math.sin(t * 3 + i) * 0.012, a[1] + f * 0.13 + s / 2, a[2], s * pop, s * pop, s * pop, c[0], c[1], c[2], 0.75);
+      } else if (k === 'snow') {
+        if (i > 12) continue;
+        const f = (t * (0.3 + h * 0.25) + h2) % 1, b = a[4], s = 0.012 + h * 0.008;
+        emit(a[0] + a[3] * 1.5 * (h2 - 0.3) + Math.sin(t * 2 + i) * 0.015, b[1] - b[4] / 2 - f * 0.16, a[2], s, s, s, 0.9, 0.97, 1, 0.8 * (1 - f));
+      } else {                                                                                       // star: twinkles that sit just off the weapon
+        if (i > 11) continue;
+        const tw = Math.max(0, Math.sin(t * (2 + h * 2.5) + i * 1.9)), s = 0.05 * tw * (0.5 + h), c = gun.fxCol ? gun.fxCol : h2 < 0.5 ? [1, 1, 1] : [1, 0.85, 0.35];
+        if (s < 0.004) continue;
+        const x = a[4][0] + a[3] * (1.4 + h2), y = a[1] - a[4][4] * h + 0.02, z = a[2];
+        emit(x, y, z, 0.006, s, s * 0.22, c[0], c[1], c[2], 1); emit(x, y, z, 0.006, s * 0.22, s, c[0], c[1], c[2], 1);
+      }
+    }
+  }
   function drawInspect() {
     const v = wv, pk = v.peek && TR.SKINS[v.peek], sk = (S().wskins || {})[v.id], k = pk && pk.wep === v.id ? pk : sk && ownsSkin(sk) && TR.SKINS[sk], gun = TR.GUNS[k && k.wep === v.id ? k.model : v.id];   // a skin you point at is shown before you buy it
     const now = performance.now() / 1000, dt = Math.min(0.1, now - (v.t || now)); v.t = now;
@@ -1814,6 +1864,7 @@
     for (const a of gun.boxes) pieces(fin, a, one);
     const cb = TR.WEAPONS[v.id].throw ? null : TR.charmOn(gun, S().charm);
     if (cb) { const sw = Math.sin(now * 2.6) * 0.1; for (const a of cb) put(a[0], a[1], a[2] + sw * a[8], a[3], a[4], a[5], a[6][0], a[6][1], a[6][2], a[7] || 0); }
+    if (gun.fx) skinFx(gun, now, put);
   }
 
   // ---------- weather: small things drifting through the air, different on every map ----------

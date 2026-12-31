@@ -776,6 +776,77 @@
       TR.GUNS[wep + '_' + k] = kit(wep, KITS[k].pal, KITS[k].make);
       TR.SKINS[k + '_' + wep] = { wep, model: wep + '_' + k, name: KITS[k].name + ' ' + TR.WEAPONS[wep].kind, r: KITS[k].r, tip: KITS[k].tip };
     }
+    // ---- build 56: a shaped skin for every weapon that did not get one above ----
+    const O2 = [0.95, 0.5, 0.12], SUBY = [1, 0.8, 0.15], LEAF = [0.35, 0.75, 0.3], WOOD = [0.85, 0.7, 0.45], INK = [0.08, 0.08, 0.1];
+    const KITS2 = {
+      penguin: { name: 'Penguin', r: 'e', tip: 'A black and white penguin with an orange beak, flippers and feet', pal: [[0.05, 0.05, 0.08], [0.09, 0.1, 0.14], [0.15, 0.16, 0.22], [0.85, 0.87, 0.9], [1, 1, 1]],
+        make: (B) => side(B, B.y - B.h * 0.08, B.z0 + B.len * 0.5, Math.min(B.h * 0.75, 0.08), WHT).concat(side(B, B.y + B.h * 0.22, B.z0 + Math.min(0.04, B.len * 0.15), 0.02, WHT), side(B, B.y + B.h * 0.22, B.z0 + Math.min(0.04, B.len * 0.15) - 0.004, 0.009, INK).map((q) => [q[0] * 1.03, q[1], q[2], q[3], q[4], q[5], q[6], q[7]]),
+          [[B.nx, B.ny, B.nz - 0.014, B.nw * 0.75, B.nw * 0.5, 0.034, ORG, 0], [B.x - B.w * 0.3, B.bot - 0.008, B.z0 + B.len * 0.6, 0.026, 0.012, 0.05, ORG, 0], [B.x + B.w * 0.3, B.bot - 0.008, B.z0 + B.len * 0.6, 0.026, 0.012, 0.05, ORG, 0],
+            [B.x - B.w / 2 - 0.012, B.y - 0.01, B.z0 + B.len * 0.55, 0.012, B.h * 0.9, 0.08, INK, 0], [B.x + B.w / 2 + 0.012, B.y - 0.01, B.z0 + B.len * 0.55, 0.012, B.h * 0.9, 0.08, INK, 0]]) },
+      frog: { name: 'Frog', r: 'r', tip: 'A green frog with big eyes on top, back legs and a pink tongue', pal: [[0.08, 0.3, 0.1], [0.15, 0.48, 0.15], [0.3, 0.7, 0.22], [0.5, 0.85, 0.3], [0.9, 0.95, 0.6]],
+        make: (B) => [[B.x - B.w * 0.32, B.top + 0.02, B.z0 + 0.04, 0.036, 0.04, 0.036, LEAF, 0], [B.x + B.w * 0.32, B.top + 0.02, B.z0 + 0.04, 0.036, 0.04, 0.036, LEAF, 0],
+          [B.x - B.w * 0.32, B.top + 0.024, B.z0 + 0.021, 0.026, 0.026, 0.004, WHT, 0], [B.x + B.w * 0.32, B.top + 0.024, B.z0 + 0.021, 0.026, 0.026, 0.004, WHT, 0], [B.x - B.w * 0.32, B.top + 0.024, B.z0 + 0.018, 0.012, 0.014, 0.004, INK, 0], [B.x + B.w * 0.32, B.top + 0.024, B.z0 + 0.018, 0.012, 0.014, 0.004, INK, 0],
+          [B.nx, B.ny - B.nw * 0.3, B.nz - 0.03, 0.014, 0.008, 0.06, PINK, 0], [B.nx, B.ny - B.nw * 0.3, B.nz - 0.064, 0.022, 0.012, 0.014, PINK, 0],
+          [B.x - B.w / 2 - 0.014, B.bot + 0.012, B.z1 - 0.05, 0.024, 0.034, 0.09, DGRN, 0], [B.x + B.w / 2 + 0.014, B.bot + 0.012, B.z1 - 0.05, 0.024, 0.034, 0.09, DGRN, 0], [B.x - B.w / 2 - 0.022, B.bot - 0.006, B.z1 - 0.09, 0.04, 0.01, 0.04, LEAF, 0], [B.x + B.w / 2 + 0.022, B.bot - 0.006, B.z1 - 0.09, 0.04, 0.01, 0.04, LEAF, 0]].concat(
+          side(B, B.y, B.z0 + B.len * 0.4, 0.018, DGRN), side(B, B.y + B.h * 0.2, B.z0 + B.len * 0.65, 0.014, DGRN)) },
+      fox: { name: 'Fox', r: 'e', tip: 'An orange fox with black-tipped ears, a white nose and a bushy tail', pal: [[0.3, 0.12, 0.03], [0.6, 0.26, 0.06], [0.9, 0.45, 0.1], [1, 0.6, 0.2], [1, 0.96, 0.9]],
+        make: (B) => [[B.x - B.w * 0.3, B.top + 0.02, B.z0 + 0.035, 0.02, 0.04, 0.02, O2, 0], [B.x + B.w * 0.3, B.top + 0.02, B.z0 + 0.035, 0.02, 0.04, 0.02, O2, 0], [B.x - B.w * 0.3, B.top + 0.045, B.z0 + 0.035, 0.014, 0.014, 0.014, INK, 0], [B.x + B.w * 0.3, B.top + 0.045, B.z0 + 0.035, 0.014, 0.014, 0.014, INK, 0],
+          [B.nx, B.ny, B.nz - 0.006, B.nw * 1.15, B.nw * 1.15, 0.016, WHT, 0], [B.nx, B.ny, B.nz - 0.018, B.nw * 0.5, B.nw * 0.5, 0.01, INK, 0],
+          [B.x, B.top + 0.02, B.z1 - 0.02, 0.04, 0.04, 0.07, O2, 0], [B.x, B.top + 0.03, B.z1 + 0.03, 0.034, 0.034, 0.04, WHT, 0]].concat(side(B, B.y + B.h * 0.2, B.z0 + Math.min(0.045, B.len * 0.18), 0.016, INK), side(B, B.y - B.h * 0.2, B.z0 + B.len * 0.5, Math.min(0.05, B.h * 0.5), WHT)) },
+      banana: { name: 'Banana', r: 'r', tip: 'A ripe banana with a brown stem and the peel coming off', pal: [[0.78, 0.58, 0.08], [0.92, 0.72, 0.12], [1, 0.82, 0.2], [1, 0.9, 0.35], [1, 0.97, 0.7]],
+        make: (B) => [[B.nx, B.ny, B.nz - 0.014, B.nw * 0.5, B.nw * 0.5, 0.034, BRN, 0], [B.x, B.y, B.z1 + 0.006, B.w * 0.6, B.h * 0.6, 0.014, BRN, 0],
+          [B.x - B.w / 2 - 0.014, B.y - B.h * 0.3, B.z1 - 0.04, 0.008, B.h, 0.06, [1, 0.95, 0.6], 0], [B.x + B.w / 2 + 0.014, B.y - B.h * 0.3, B.z1 - 0.04, 0.008, B.h, 0.06, [1, 0.95, 0.6], 0], [B.x, B.top + 0.014, B.z1 - 0.01, B.w * 0.7, 0.008, 0.07, [1, 0.95, 0.6], 0]].concat(side(B, B.y, B.z0 + B.len * 0.4, 0.022, SKY)) },
+      sub: { name: 'Submarine', r: 'l', tip: 'A yellow submarine with a tower, a periscope, glowing portholes and a propeller', pal: [[0.6, 0.45, 0.05], [0.85, 0.66, 0.08], [1, 0.8, 0.15], [1, 0.86, 0.25], [1, 0.93, 0.5]],
+        make: (B) => [[B.x, B.top + 0.025, B.z0 + B.len * 0.45, B.w * 0.6, 0.05, 0.1, SUBY, 0], [B.x, B.top + 0.075, B.z0 + B.len * 0.43, 0.01, 0.05, 0.01, GY, 0], [B.x, B.top + 0.1, B.z0 + B.len * 0.43 - 0.012, 0.01, 0.01, 0.034, GY, 0],
+          [B.x, B.y, B.z1 + 0.014, 0.1, 0.014, 0.012, GY, 0], [B.x, B.y, B.z1 + 0.014, 0.014, 0.1, 0.012, GY, 0], [B.x, B.y, B.z0 + B.len * 0.9, B.w + 0.006, B.h + 0.006, 0.016, CRED, 0]].concat(
+          side(B, B.y, B.z0 + B.len * 0.2, 0.026, CY, 0.9), side(B, B.y, B.z0 + B.len * 0.45, 0.026, CY, 0.9), side(B, B.y, B.z0 + B.len * 0.7, 0.026, CY, 0.9)) },
+      nightbat: { name: 'Night Bat', r: 'e', tip: 'A purple bat with spread wings, pointy ears and glowing eyes', pal: [[0.06, 0.03, 0.12], [0.14, 0.07, 0.26], [0.26, 0.13, 0.45], [0.4, 0.22, 0.62], [0.7, 0.5, 0.95]],
+        make: (B) => both([[0.15, -0.035, -0.35, 0.2, 0.05, 0.03, DPUR, 0], [0.09, -0.07, -0.35, 0.03, 0.03, 0.03, DPUR, 0], [0.16, -0.07, -0.35, 0.03, 0.03, 0.03, DPUR, 0], [0.23, -0.07, -0.35, 0.03, 0.03, 0.03, DPUR, 0],
+          [0.016, B.top + 0.02, B.z0 + 0.03, 0.014, 0.04, 0.016, PURP, 0], [B.w / 2 + 0.002, B.y + 0.005, B.z0 + 0.06, 0.004, 0.018, 0.018, YEL, 1]]) },
+      swordfish: { name: 'Swordfish', r: 'e', tip: 'A blue swordfish with a tall fin, a forked tail and a long bill', pal: [[0.05, 0.12, 0.3], [0.1, 0.25, 0.5], [0.2, 0.45, 0.75], [0.45, 0.7, 0.95], [0.9, 0.95, 1]],
+        make: (B) => [[B.x, B.top + 0.07, B.z0 + B.len * 0.45, 0.012, 0.1, 0.12, [0.1, 0.25, 0.5], 0], [B.x, B.top + 0.03, B.z1 + 0.02, 0.012, 0.12, 0.05, [0.1, 0.25, 0.5], 0], [B.x, B.bot - 0.03, B.z1 + 0.02, 0.012, 0.1, 0.05, [0.1, 0.25, 0.5], 0],
+          [B.x, B.bot - 0.003, B.z0 + B.len * 0.5, B.w * 0.8, 0.008, B.len * 0.8, WHT, 0]].concat(side(B, B.y + B.h * 0.18, B.z0 + 0.04, 0.026, WHT), side(B, B.y + B.h * 0.18, B.z0 + 0.036, 0.012, INK).map((q) => [q[0] * 1.03, q[1], q[2], q[3], q[4], q[5], q[6], q[7]]), side(B, B.y - B.h * 0.1, B.z0 + B.len * 0.5, 0.03, [0.1, 0.25, 0.5])) }
+    };
+    const USE2 = { penguin: ['rifle', 'heavysniper'], frog: ['shotgun', 'launcher'], fox: ['sniper', 'smg'], banana: ['pistol', 'revolver'], sub: ['rpg', 'minirockets'], nightbat: ['crossbow'], swordfish: ['chainsaw'] };
+    for (const k in USE2) for (const wep of USE2[k]) {
+      if (!TR.GUNS[wep] || !TR.WEAPONS[wep]) continue;
+      TR.GUNS[wep + '_' + k] = kit(wep, KITS2[k].pal, KITS2[k].make);
+      TR.SKINS[k + '_' + wep] = { wep, model: wep + '_' + k, name: KITS2[k].name + ' ' + TR.WEAPONS[wep].kind, r: KITS2[k].r, tip: KITS2[k].tip };
+    }
+    // one-off shapes: recolour the parts by number, then add the new parts
+    const one = (wep, name, r, tip, idx, extra) => { if (!TR.GUNS[wep]) return; TR.GUNS[wep + '_shape'] = mk(wep, null, idx, extra); TR.SKINS['shape_' + wep] = { wep, model: wep + '_shape', name, r, tip }; };
+    const two = (xs, f) => xs.flatMap(f);
+    one('bat', 'Giant Pencil', 'r', 'A yellow pencil with a pink rubber on the end and a sharp black point', { 0: SUBY, 1: SUBY, 2: WOOD, 3: SV, 4: PINK },
+      [[0, -0.02, -0.505, 0.03, 0.03, 0.04, INK], [0, -0.02, 0.185, 0.054, 0.054, 0.03, SV], [0, -0.02, 0.23, 0.05, 0.05, 0.03, PINK], [0, 0.006, -0.2, 0.02, 0.004, 0.36, [0.85, 0.62, 0.05]]]);
+    one('katana', 'Rainbow Star', 'l', 'A blade in every colour with a glowing star on the tip', { 0: WHT, 1: GOLD, 2: GOLD, 3: GOLD, 4: WHT, 5: WHT },
+      [CRED, ORG, YEL, LIME, CY, PURP].map((c, i) => [0, -0.01, -0.09 - i * 0.12, 0.014, 0.046, 0.118, c, 0.55]).concat([[0, -0.015, -0.87, 0.014, 0.1, 0.032, YEL, 1], [0, -0.015, -0.87, 0.014, 0.032, 0.1, YEL, 1], [0, -0.015, -0.87, 0.016, 0.06, 0.06, YEL, 1]]));
+    one('fists', 'Crab Claws', 'e', 'Two red crab claws that snap', { 0: CRED, 1: [0.75, 0.1, 0.1], 2: CRED, 3: [0.75, 0.1, 0.1] },
+      two([0, -0.46], (x) => [[x, 0.025, -0.25, 0.09, 0.05, 0.14, CRED], [x, -0.06, -0.24, 0.08, 0.035, 0.11, [1, 0.35, 0.25]], [x, -0.018, -0.3, 0.05, 0.02, 0.04, WHT], [x + 0.03, 0.06, -0.12, 0.014, 0.04, 0.014, CRED], [x + 0.03, 0.09, -0.12, 0.024, 0.024, 0.024, WHT], [x + 0.03, 0.09, -0.134, 0.012, 0.012, 0.006, INK]]));
+    one('hammer', 'Cupcake', 'e', 'A cupcake on a stick with pink icing, sprinkles and a cherry', { 0: WOOD, 1: PINK, 2: PINK, 3: SKY, 4: PINK, 5: [0.3, 0.55, 0.85], 6: SKY },
+      [[0, 0.125, -0.44, 0.11, 0.045, 0.12, PINK], [0, 0.16, -0.44, 0.075, 0.035, 0.08, PINK], [0, 0.19, -0.44, 0.03, 0.03, 0.03, CRED], [0, 0.21, -0.43, 0.006, 0.02, 0.006, DGRN],
+        [0.03, 0.15, -0.47, 0.012, 0.006, 0.012, YEL, 0.6], [-0.03, 0.15, -0.41, 0.012, 0.006, 0.012, CY, 0.6], [0.02, 0.18, -0.42, 0.012, 0.006, 0.012, LIME, 0.6], [-0.02, 0.18, -0.46, 0.012, 0.006, 0.012, WHT, 0.6]].concat(
+        both([[0.062, -0.03, -0.47, 0.004, 0.16, 0.014, WHT], [0.062, -0.03, -0.44, 0.004, 0.16, 0.014, WHT], [0.062, -0.03, -0.41, 0.004, 0.16, 0.014, WHT]])));
+    one('spear', 'Paintbrush', 'r', 'A giant paintbrush dripping glowing blue paint', { 0: WOOD, 1: CRED, 2: SV, 3: SAND, 4: [CY, 0.6], 5: [CY, 0.6], 6: SV },
+      [[0, -0.01, -0.77, 0.04, 0.055, 0.08, SV], [0, -0.01, -0.87, 0.034, 0.075, 0.13, SAND], [0, -0.01, -0.97, 0.036, 0.065, 0.09, CY, 0.6], [0, -0.01, -1.04, 0.024, 0.04, 0.05, CY, 0.6], [0, -0.065, -0.98, 0.012, 0.05, 0.012, CY, 0.6], [0, -0.1, -0.98, 0.016, 0.016, 0.016, CY, 0.6]]);
+    one('axe', 'Rock Guitar', 'l', 'A red electric guitar. It is an axe, after all', { 0: BRN, 1: INK, 2: CRED, 3: CRED, 4: CRED, 5: CRED },
+      [[0, 0.03, -0.33, 0.036, 0.2, 0.17, CRED], [0, 0.1, -0.4, 0.036, 0.09, 0.05, CRED], [0, -0.05, -0.4, 0.036, 0.07, 0.05, CRED], [0, 0.03, -0.33, 0.04, 0.07, 0.07, WHT], [0, 0.03, -0.33, 0.044, 0.03, 0.03, INK],
+        [0, -0.02, 0.24, 0.05, 0.06, 0.07, INK], [0.03, -0.005, 0.24, 0.014, 0.012, 0.012, GOLD], [0.03, -0.035, 0.24, 0.014, 0.012, 0.012, GOLD], [-0.03, -0.005, 0.24, 0.014, 0.012, 0.012, GOLD], [-0.03, -0.035, 0.24, 0.014, 0.012, 0.012, GOLD],
+        [0.017, -0.012, -0.08, 0.002, 0.003, 0.56, WHT, 0.4], [0.017, -0.028, -0.08, 0.002, 0.003, 0.56, WHT, 0.4], [0.021, 0.06, -0.3, 0.004, 0.016, 0.016, GOLD, 0.5], [0.021, 0.085, -0.3, 0.004, 0.016, 0.016, GOLD, 0.5]]);
+    one('bow', 'Rainbow Bow', 'l', 'A rainbow that ends in two fluffy clouds', { 0: WHT, 1: [YEL, 0.4], 2: [ORG, 0.4], 3: [CRED, 0.4], 4: [LIME, 0.4], 5: [SKY, 0.4], 6: [PURP, 0.4], 7: WHT, 8: WHT },
+      two([1, -1], (m) => [[0, 0.41 * m, 0.14, 0.08, 0.055, 0.1, WHT], [0, 0.45 * m, 0.16, 0.06, 0.045, 0.07, WHT], [0, 0.4 * m, 0.09, 0.06, 0.04, 0.05, WHT]]));
+    one('daggers', 'Thunderbolts', 'e', 'Two glowing yellow lightning bolts', { 0: NAVY, 1: SV, 2: [YEL, 1], 3: [YEL, 1], 4: YEL, 5: NAVY, 6: SV, 7: [YEL, 1], 8: [YEL, 1], 9: YEL },
+      two([[0, -0.01], [-0.2, -0.03]], (h) => [[h[0], h[1] + 0.035, -0.09, 0.012, 0.03, 0.1, YEL, 1], [h[0], h[1] - 0.035, -0.2, 0.012, 0.03, 0.1, YEL, 1], [h[0], h[1] + 0.028, -0.29, 0.012, 0.026, 0.07, YEL, 1], [h[0], h[1], -0.375, 0.01, 0.018, 0.04, WHT, 1]]));
+    one('warhorn', 'Party Blower', 'r', 'A striped party blower with streamers flying out', { 0: PINK, 1: YEL, 2: SKY, 3: PINK, 4: YEL, 5: SKY, 6: WHT, 7: WHT, 8: WHT },
+      [[0.035, 0.19, -0.4, 0.012, 0.012, 0.1, CRED, 0.5], [-0.035, 0.2, -0.41, 0.012, 0.012, 0.12, LIME, 0.5], [0, 0.15, -0.42, 0.012, 0.012, 0.14, CY, 0.5], [0, 0.22, -0.4, 0.012, 0.012, 0.09, YEL, 0.5],
+        [0.035, 0.2, -0.46, 0.024, 0.024, 0.024, CRED, 0.5], [-0.035, 0.21, -0.48, 0.024, 0.024, 0.024, LIME, 0.5], [0, 0.15, -0.5, 0.024, 0.024, 0.024, CY, 0.5], [0, 0.23, -0.455, 0.024, 0.024, 0.024, YEL, 0.5]]);
+    one('dualies', 'Space Twins', 'e', 'Two little rockets, one red and one blue, with fins and glowing windows', { 0: WHT, 3: [0.8, 0.82, 0.88], 5: CRED, 10: [CRED, 1], 13: WHT, 16: [0.8, 0.82, 0.88], 18: SKY, 23: [SKY, 1] },
+      two([[0, CRED], [-0.42, SKY]], (h) => [[h[0], 0.075, 0.0, 0.008, 0.05, 0.07, h[1]], [h[0] + 0.042, 0.02, 0.0, 0.034, 0.008, 0.07, h[1]], [h[0] - 0.042, 0.02, 0.0, 0.034, 0.008, 0.07, h[1]],
+        [h[0], 0.02, -0.262, 0.044, 0.05, 0.026, h[1]], [h[0], 0.02, -0.285, 0.026, 0.03, 0.02, h[1]], [h[0], 0.02, -0.17, 0.056, 0.066, 0.014, h[1]],
+        [h[0] + 0.027, 0.025, -0.1, 0.004, 0.026, 0.026, CY, 0.9], [h[0] - 0.027, 0.025, -0.1, 0.004, 0.026, 0.026, CY, 0.9]]));
+    one('balisong', 'Dragonfly', 'l', 'A teal knife with four glowing wings', null,
+      both([[0.075, 0.035, 0.0, 0.13, 0.004, 0.045, CY, 0.7], [0.065, 0.035, 0.06, 0.11, 0.004, 0.036, AQUA, 0.7], [0.016, 0.03, -0.02, 0.014, 0.014, 0.014, LIME, 1]]));
+    TR.GUNS.balisong_shape = skinOf('balisong', repaint('balisong', [[0.03, 0.2, 0.25], [0.05, 0.4, 0.45], [0.1, 0.6, 0.6], [0.3, 0.85, 0.8], [0.8, 1, 0.95]]).concat(TR.GUNS.balisong_shape.boxes.slice(TR.GUNS.balisong.boxes.length)));
+    if (TR.GUNS.balisong.rl) TR.GUNS.balisong_shape.rl = TR.GUNS.balisong.rl;
   }
   // ---- themed skins: every weapon gets two of these ten colour themes, so no weapon is left without a choice ----
   const THEMES = [
@@ -801,6 +872,23 @@
         TR.SKINS[t.id + '_' + wep] = { wep, model: wep + '_' + t.id, name: t.name + ' ' + d.kind, r: t.r, tip: t.tip };
       }
       n++;
+    }
+  }
+  // ---- live effects: some skins burn, spark, bubble, snow or twinkle while you hold them (drawn by skinFx in game.js) ----
+  {
+    const FXN = { fire: 'it burns with live flames', spark: 'electric sparks jump across it', bubble: 'bubbles rise off it', snow: 'snow falls from it', star: 'stars twinkle around it' };
+    const byStart = { lava_: ['fire'], ice_: ['snow'], toxic_: ['bubble'], galaxy_: ['star', [0.85, 0.7, 1]], royal_: ['star', [1, 0.85, 0.35]], rocket_: ['fire', null, true], robot_: ['spark'], sub_: ['bubble', [0.6, 0.9, 1]], ny: ['star'] };
+    const byId = { dragon: ['fire'], ember: ['fire'], magma: ['fire'], sun: ['fire'], pumpkin: ['fire'], fun_dynamite: ['fire'], shape_dualies: ['fire', null, true], firework: ['spark', [1, 0.8, 0.3]], storm: ['spark'], circuit: ['spark', [0.4, 1, 0.5]],
+      neon: ['spark'], glow: ['spark', [0.5, 1, 0.4]], shape_daggers: ['spark', [1, 0.95, 0.4]], fun_flash: ['spark', [1, 1, 0.7]], robofist: ['spark'], venom: ['bubble'], fun_molotov: ['bubble', [1, 0.9, 0.7]], gumball: ['bubble', [1, 0.6, 0.85]],
+      water: ['bubble', [0.6, 0.9, 1]], soaker: ['bubble', [0.6, 0.9, 1]], frost: ['snow'], arctic: ['snow'], fun_freeze: ['snow'], space: ['star'], moon: ['star'], stars: ['star'], crystal: ['star', [0.7, 0.95, 1]], gem: ['star', [0.7, 0.95, 1]],
+      fun_cluster: ['star'], fun_vortex: ['star', [0.85, 0.7, 1]], shape_katana: ['star'], unicorn: ['star', [1, 0.7, 0.9]], shape_warhorn: ['star'], fun_satchel: ['star', [1, 0.85, 0.35]], midnight: ['star'] };
+    for (const id in TR.SKINS) {
+      const k = TR.SKINS[id], g = TR.GUNS[k.model];
+      let f = byId[id];
+      if (!f) for (const st in byStart) if (id.startsWith(st)) f = byStart[st];
+      if (!f || !g || g === TR.GUNS[k.wep]) continue;
+      g.fx = f[0]; if (f[1]) g.fxCol = f[1]; if (f[2]) g.fxBack = true;
+      k.fx = f[0]; k.tip = (k.tip ? k.tip.replace(/\.$/, '') + '. ' : '') + 'Live effect: ' + FXN[f[0]];
     }
   }
   // ---- charms: a small trinket that hangs from the weapon you hold. Parts are measured from the hook, and y goes down. ----
