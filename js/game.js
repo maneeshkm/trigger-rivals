@@ -1751,7 +1751,12 @@
     const sc = 0.72 * (ps[4] || 1);
     M.trs(base, x, y, z - 0.1, rx, ry, sc, sc, sc);
     const tc = TR.TEAM_COL[0];
-    const vbox = (a, r, g, b, e) => { M.trs(m1, a[0], a[1], a[2], 0, 0, a[3], a[4], a[5]); M.mul(m2, base, m1); R.vm(m2, r, g, b, e); };
+    // Long thin parts with a square end (barrels, tubes, scopes, sleeves) are drawn round: two boxes, one turned an eighth of a turn.
+    const vbox = (a, r, g, b, e) => {
+      const lo = Math.min(a[3], a[4]), hi = Math.max(a[3], a[4]), tube = a[5] >= hi * 2.6 && hi <= lo * 1.4 && hi <= 0.13, k = tube ? 0.9 : 1;
+      M.trs(m1, a[0], a[1], a[2], 0, 0, a[3] * k, a[4] * k, a[5]); M.mul(m2, base, m1); R.vm(m2, r, g, b, e);
+      if (tube) { m1[0] = 0.7071 * a[3] * k; m1[1] = 0.7071 * a[3] * k; m1[4] = -0.7071 * a[4] * k; m1[5] = 0.7071 * a[4] * k; M.mul(m2, base, m1); R.vm(m2, r, g, b, e); }
+    };
     const fin = remote || gun !== TR.GUNS[w.id] ? '' : p.loadout.skin;
     const still = (a) => { const q = finish3(fin, a[6], a); vbox(a, q[0], q[1], q[2], a[7] || 0); };
     const moved = (b) => pieces(fin, b, (a) => { const q = finish3(fin, a[6], a); vbox([a[0] + ox, a[1] + oy, a[2] + oz, a[3], a[4], a[5]], q[0], q[1], q[2], a[7] || 0); });

@@ -3,7 +3,7 @@
   'use strict';
   const TR = window.TR, M = TR.M;
   const STRIDE = 21; // 16 matrix + 4 colour (rgb + glow) + 1 alpha
-  const MAX_OP = 6000, MAX_BL = 3000, MAX_VM = 200, MAX_SH = 160, MAX_GL = 800, MAX_LT = 4;
+  const MAX_OP = 6000, MAX_BL = 3000, MAX_VM = 420, MAX_SH = 160, MAX_GL = 800, MAX_LT = 4;
   const R = TR.R = { ok: false, width: 1, height: 1, WEAPON_ROWS: 210, shadows: true, low: false, soft: false, shadowR: 48, shadowSize: 2048, shadowC: null, near: 0.08, far: 320, lights: 4 };   // lights: how many flashes (explosions, gun fire) may light the world at once   // low: lighter drawing for phones; shadowR: how wide the shadows reach // WEAPON_ROWS: how many chunky pixels tall the weapon layer is
 
   let gl, canvas, prog, U, skyProg, SU, cubeVBO, skyVAO;
@@ -22,21 +22,22 @@ layout(location=2) in mat4 iModel;
 layout(location=6) in vec4 iColor;
 layout(location=7) in float iAlpha;
 uniform mat4 uVP;
-out vec3 vN; out vec3 vW; out vec4 vColor; out float vAlpha; out vec3 vLocal; out vec3 vLN; out vec3 vScale;
+out vec3 vN; out vec3 vW; out vec4 vColor; out float vAlpha; out vec3 vLocal; out vec3 vLN; out vec3 vScale; out vec3 vAx; out vec3 vAy; out vec3 vAz;
 void main(){
   vec4 w = iModel * vec4(aPos, 1.0);
   vW = w.xyz;
   vN = mat3(iModel) * aNormal;
   vColor = iColor; vAlpha = iAlpha; vLocal = aPos; vLN = aNormal;
   vScale = vec3(length(iModel[0].xyz), length(iModel[1].xyz), length(iModel[2].xyz));
+  vAx = iModel[0].xyz / max(vScale.x, 1e-5); vAy = iModel[1].xyz / max(vScale.y, 1e-5); vAz = iModel[2].xyz / max(vScale.z, 1e-5);
   gl_Position = uVP * w;
 }`;
 
   const FS = `#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vW; in vec4 vColor; in float vAlpha; in vec3 vLocal; in vec3 vLN; in vec3 vScale;
+in vec3 vN; in vec3 vW; in vec4 vColor; in float vAlpha; in vec3 vLocal; in vec3 vLN; in vec3 vScale; in vec3 vAx; in vec3 vAy; in vec3 vAz;
 uniform vec3 uSun, uSunCol, uAmb, uFog, uCam;
-uniform float uFogD, uGrid, uNoFog, uShadowOn, uTexel, uQ;
+uniform float uFogD, uGrid, uNoFog, uShadowOn, uTexel, uQ, uGun;
 uniform vec4 uLP[4]; uniform vec3 uLC[4]; uniform int uLN;
 uniform mat4 uLVP;
 uniform highp sampler2DShadow uShadow;
@@ -60,6 +61,27 @@ void main(){
   vec3 n = normalize(vN);
   vec3 base = vColor.rgb;
   float world = step(0.5, uGrid);
+  float metal = 0.0, wood = 0.0;
+  if (uGun > 0.5) {
+    // The weapon in your hands. Its edges are rounded off: near an edge the surface leans towards the next side, so light rolls round it.
+    vec3 dl = (0.5 - abs(vLocal)) * vScale;
+    vec3 inF = 1.0 - abs(vLN);
+    float small = min(mix(1.0, vScale.x, inF.x), min(mix(1.0, vScale.y, inF.y), mix(1.0, vScale.z, inF.z)));
+    float rr = clamp(small * 0.3, 0.0012, 0.008);
+    vec3 lean = sign(vLocal) * (1.0 - smoothstep(0.0, rr, dl)) * inF;
+    vec3 nl = normalize(vLN + lean * 1.1);
+    n = normalize(vAx * nl.x + vAy * nl.y + vAz * nl.z);
+    // What it is made of, told from its colour: greys and blacks are metal, browns are wood, the rest is paint.
+    float hi = max(base.r, max(base.g, base.b)), lo = min(base.r, min(base.g, base.b));
+    metal = 1.0 - smoothstep(0.05, 0.2, hi - lo);
+    wood = step(base.b + 0.04, base.g) * step(base.g + 0.04, base.r) * step(hi, 0.75) * (1.0 - metal);
+    // fine lines along the longest side: brushed metal, or the grain of wood
+    vec3 q = vLocal * vScale;
+    vec3 st = vScale.z >= vScale.x && vScale.z >= vScale.y ? vec3(q.x * 90.0, q.y * 90.0, q.z * 4.0) : vScale.x >= vScale.y ? vec3(q.x * 4.0, q.y * 90.0, q.z * 90.0) : vec3(q.x * 90.0, q.y * 4.0, q.z * 90.0);
+    float line = noise(st * 4.0);
+    base *= mix(1.0, 0.86 + 0.28 * line, max(metal * 0.6, wood) * (1.0 - vColor.a));
+    if (wood > 0.5) base *= 0.82 + 0.3 * noise(st * 0.9);
+  }
   if (world > 0.5 && n.y > 0.9) {
     float c = mod(floor(vW.x * 0.5) + floor(vW.z * 0.5), 2.0);
     base *= mix(0.92, 1.0, c);
@@ -82,7 +104,7 @@ void main(){
   vec3 lit = base * (uAmb * (0.56 + 0.44 * hemi) + uSunCol * d * 1.25);
   // walls get darker where they meet the ground
   if (world > 0.5 && abs(n.y) < 0.5) lit *= mix(0.8, 1.0, smoothstep(0.0, 0.8, vW.y));
-  lit *= mix(0.8, 1.0, edge);
+  lit *= mix(0.8, 1.0, max(edge, uGun));
   // a soft shine where the sun bounces towards your eye
   if (uNoFog < 0.5 && d > 0.0) { vec3 h = normalize(normalize(uCam - vW) + uSun); lit += uSunCol * pow(max(dot(n, h), 0.0), 40.0) * 0.16 * sh; }
   // a flash close by (an explosion, gun fire) lights up what is around it for a moment
@@ -91,6 +113,16 @@ void main(){
     vec3 dl = uLP[i].xyz - vW;
     float q = 1.0 - dot(dl, dl) / (uLP[i].w * uLP[i].w);
     if (q > 0.0) lit += base * uLC[i] * q * q * (0.45 + 0.55 * max(dot(n, normalize(dl)), 0.0));
+  }
+  if (uGun > 0.5) {
+    // light for the weapon: a shine from the sun, a soft light from the other side, the sky mirrored in the metal, and a bright rim
+    vec3 V = normalize(uCam - vW), h = normalize(V + uSun), rf = reflect(-V, n);
+    vec3 lightC = uAmb * 0.6 + uSunCol * 0.7;
+    float gloss = mix(0.35, 1.0, metal) * (1.0 - wood * 0.6);
+    lit += lightC * pow(max(dot(n, h), 0.0), mix(26.0, 70.0, metal)) * 0.55 * gloss;
+    lit += base * uAmb * max(dot(n, normalize(vec3(-0.6, 0.15, 0.3))), 0.0) * 0.35;
+    lit += mix(uAmb * 0.35, lightC, smoothstep(-0.2, 0.9, rf.y)) * (0.05 + 0.2 * base) * metal;
+    lit += lightC * pow(1.0 - max(dot(n, V), 0.0), 3.0) * 0.14 * gloss;
   }
   lit = mix(lit, base * 1.25, vColor.a);
   float dist = length(vW - uCam);
@@ -293,7 +325,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) return false;
     prog = link(VS, FS);
-    U = uniforms(prog, ['uVP', 'uSun', 'uSunCol', 'uAmb', 'uFog', 'uCam', 'uFogD', 'uGrid', 'uNoFog', 'uShadowOn', 'uTexel', 'uQ', 'uLVP', 'uShadow', 'uNoise', 'uLP', 'uLC', 'uLN']);
+    U = uniforms(prog, ['uVP', 'uSun', 'uSunCol', 'uAmb', 'uFog', 'uCam', 'uFogD', 'uGrid', 'uNoFog', 'uGun', 'uShadowOn', 'uTexel', 'uQ', 'uLVP', 'uShadow', 'uNoise', 'uLP', 'uLC', 'uLN']);
     makeNoise();
     shProg = link(SHADOW_VS, SHADOW_FS);
     ShU = uniforms(shProg, ['uVP']);
@@ -446,7 +478,9 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
       gl.uniform1f(U.uNoFog, 0); gl.uniform1f(U.uShadowOn, 0);
       gl.uniform3f(U.uCam, 0, 0, 0);
       gl.uniform3f(U.uSun, 0.3, 0.8, 0.5);
+      gl.uniform1f(U.uGun, 1);
       drawDyn(dynVm, vmN);
+      gl.uniform1f(U.uGun, 0);
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
     }

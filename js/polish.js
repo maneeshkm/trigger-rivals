@@ -7,9 +7,10 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 46;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 47;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['Realistic weapons', 'The weapon in your hands has round barrels and scopes, rounded edges, shiny brushed metal and wood with grain.'],
     ['No more pixels', 'The weapon in your hands is drawn sharp now, and the weapon pictures in the menus are smooth.'],
     ['Realistic sounds', 'Guns crack, thump and echo. Reloads click and clack, explosions rumble, and the music is played on softer instruments.'],
     ['Happy New Year!', 'The lobby is dressed up for the party. Walk up to the gold star for your gift, and be here at midnight for the countdown and the fireworks.'],
