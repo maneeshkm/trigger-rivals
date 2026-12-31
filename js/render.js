@@ -70,6 +70,21 @@ void main(){
     float rr = clamp(small * 0.3, 0.0012, 0.008);
     vec3 lean = sign(vLocal) * (1.0 - smoothstep(0.0, rr, dl)) * inF;
     vec3 nl = normalize(vLN + lean * 1.1);
+    if (vAlpha > 1.5) {
+      // A round part: a real cylinder inside its box. Follow the line of sight from this spot on the box to where it meets the cylinder.
+      vec3 q0 = vLocal * vScale, vd = normalize(vW - uCam), dd = vec3(dot(vd, vAx), dot(vd, vAy), dot(vd, vAz));
+      vec2 rad = vScale.xy * 0.5, qa = q0.xy / rad, da = dd.xy / rad;
+      float cc = dot(qa, qa) - 1.0;
+      if (cc <= 0.0) nl = vLN;   // the flat round end
+      else {
+        float aa = dot(da, da), bb = 2.0 * dot(qa, da), disc = bb * bb - 4.0 * aa * cc;
+        if (aa < 1e-9 || disc < 0.0) discard;
+        float tt = (-bb - sqrt(disc)) / (2.0 * aa);
+        vec3 hit = q0 + dd * tt;
+        if (tt < 0.0 || abs(hit.z) > vScale.z * 0.5) discard;
+        nl = normalize(vec3(hit.xy / (rad * rad), 0.0));
+      }
+    }
     n = normalize(vAx * nl.x + vAy * nl.y + vAz * nl.z);
     // What it is made of, told from its colour: greys and blacks are metal, browns are wood, the rest is paint.
     float hi = max(base.r, max(base.g, base.b)), lo = min(base.r, min(base.g, base.b));
@@ -127,7 +142,7 @@ void main(){
   lit = mix(lit, base * 1.25, vColor.a);
   float dist = length(vW - uCam);
   float f = (1.0 - exp(-dist * dist * uFogD * uFogD)) * (1.0 - uNoFog);
-  o = vec4(mix(lit, uFog, f), vAlpha);
+  o = vec4(mix(lit, uFog, f), min(vAlpha, 1.0));
 }`;
 
   const SKY_VS = `#version 300 es
@@ -377,7 +392,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
   R.light = function (x, y, z, rad, r, g, b) { if (lts.length < 24) lts.push([x, y, z, rad, r, g, b]); };
   R.box = function (m, r, g, b, e) { if (opN < MAX_OP) put(op, opN++, m, r, g, b, e || 0, 1); };
   R.glow = function (m, r, g, b, a) { if (blN < MAX_BL) put(bl, blN++, m, r, g, b, 1, a); };
-  R.vm = function (m, r, g, b, e) { if (vmN < MAX_VM) put(vm, vmN++, m, r, g, b, e || 0, 1); };
+  R.vm = function (m, r, g, b, e, round) { if (vmN < MAX_VM) put(vm, vmN++, m, r, g, b, e || 0, round ? 2 : 1); };   // round: the part is drawn as a real cylinder along its length
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, R.low ? 1.5 : 2);
