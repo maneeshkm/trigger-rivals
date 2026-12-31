@@ -7,9 +7,10 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 51;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 52;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['Real sounds for every weapon', 'Rocket and grenade launchers, explosions, the flamethrower, lasers, the bow, blades and fists now use recordings too. Launcher and explosion sounds by Michel Baradari, apollo-music.de (CC BY 3.0); flame sound by Bart K. (CC BY 3.0).'],
     ['Echo on every weapon', 'Every shot, rocket, laser, blast and blade swing now rings out and bounces back off the far walls, like a real open space.'],
     ['Real weapon sounds', 'Every rifle, pistol, revolver, sniper and shotgun now fires with a real recording, and reloads click for real. Free recordings from OpenGameArt; the Stubby shot is by Vincent Sevedge (CC BY 3.0).'],
     ['Round weapons', 'Barrels, scopes, drums and launcher tubes are real circles now, with rounded edges, shiny brushed metal and wood with grain.'],
