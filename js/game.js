@@ -3326,6 +3326,9 @@
     setText($('tAim'), fly ? 'BOMB' : d.reflect ? 'BLOCK' : d.backstab ? 'STAB' : 'AIM');
     setText($('tReload'), fly ? 'MISSILE' : 'RELOAD');
     setText($('tFire'), d.throw ? (p.satchel ? 'BOOM' : 'THROW') : d.melee ? 'HIT' : 'FIRE');
+    const st = TR.Sub.touch(p);   // in a submarine crew the buttons belong to the station you are at
+    if (st) { if (st.fire) setText($('tFire'), st.fire); if (st.aim) setText($('tAim'), st.aim); if (st.reload) setText($('tReload'), st.reload); }
+    setText($('tJump'), st && st.jump ? st.jump : 'JUMP'); setText($('tSlide'), st && st.slide ? st.slide : 'SLIDE');
     const ids = p.weapons.map((x) => x.id).join(), bar = $('tSlots');
     if (ids !== slotIds) { slotIds = ids; bar.innerHTML = p.weapons.map((x, i) => '<button class="tb w" data-slot="' + i + '"><img alt="" src="' + (ICONS[x.id] || (ICONS[x.id] = TR.gunIcon(x.id, 96, 48))) + '"></button>').join(''); }
     for (let i = 0; i < bar.children.length; i++) bar.children[i].classList.toggle('on', p.cur === i);

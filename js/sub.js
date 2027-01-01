@@ -274,9 +274,22 @@
       return true;
     },
 
+    // ---- a phone: which buttons show at this station, and what they say (null: you are not in a crewed submarine) ----
+    touch(p) {
+      const v = p && p.alive && p.veh && p.veh.crew && !TR.debug.auto ? p.veh : null;
+      if (!v) return null;
+      const n = H.near, big = !!v.T.gun2;
+      if (H.use === 'helm') return { st: 'helm', jump: 'UP', slide: 'DIVE', aim: 'ZOOM', drive: 'LEAVE' };
+      if (H.use === 'fire') return { st: big ? 'fire2' : 'fire', fire: 'MISSILE', reload: 'GIANT', aim: 'ZOOM', drive: 'LEAVE' };
+      if (H.use === 'scope') return { st: 'scope', aim: 'ZOOM', drive: 'LEAVE' };
+      if (n === 2) return { st: 'mine', fire: 'MINE' };
+      return { st: n >= 0 ? 'walk' : 'walk0', drive: n === 3 ? 'LOOK' : 'TAKE' };
+    },
+
     help(v, move) {
       const p = TR.G.player; if (!mine(v)) return move;
       const s = seatOf(p), F = TR.G.K ? TR.G.K('use') : 'F', E = TR.G.K ? TR.G.K('aim') : 'E', Rk = TR.G.K ? TR.G.K('reload') : 'R';
+      if (document.body.classList.contains('touch')) return H.use === 'helm' ? 'Stick drives \u00b7 UP and DIVE \u00b7 drag to look \u00b7 LEAVE steps away' : H.use === 'fire' ? 'Drag to aim \u00b7 MISSILE fires \u00b7 LEAVE steps away' : H.use === 'scope' ? 'Drag to look \u00b7 LEAVE steps away' : 'You: ' + SEAT_NAME[s < 0 ? 3 : s] + ' \u00b7 Stick walks \u00b7 TAKE at a station for that job';
       if (H.use === 'helm') return 'WASD drive \u00b7 Space up \u00b7 Shift dive \u00b7 ' + E + ' zoom \u00b7 ' + F + ' step away';
       if (H.use === 'fire') return 'Mouse aims \u00b7 Click missile' + (v.T.gun2 ? ' \u00b7 ' + Rk + ' giant missile' : '') + ' \u00b7 ' + E + ' zoom \u00b7 ' + F + ' step away';
       if (H.use === 'scope') return 'Mouse looks \u00b7 ' + E + ' zoom \u00b7 ' + F + ' step away';
@@ -296,6 +309,13 @@
           '#subScope b{position:absolute;left:50%;top:calc(50% + 31vmin);transform:translateX(-50%);color:#d8ffe6;font:800 2.1vmin/1.2 inherit;letter-spacing:.14em;text-shadow:0 1px 3px #000;white-space:nowrap}' +
           '#subScope u{position:absolute;left:50%;top:calc(50% - 35vmin);transform:translateX(-50%);color:#ffd23f;font:900 2.4vmin/1.2 inherit;letter-spacing:.2em;text-decoration:none;text-shadow:0 1px 3px #000}' +
           '#subTip{position:absolute;top:64%;left:50%;transform:translateX(-50%);zoom:var(--s);background:rgba(10,14,26,.82);border-radius:12px;padding:8px 16px;font-size:18px;font-weight:800;text-align:center;white-space:nowrap}#subTip b{color:#ffd23f}#subTip span{display:block;font-size:12px;opacity:.8;font-weight:700}';
+        st.textContent += 'body[data-sub] #tSlots,body[data-sub] #tHook,body[data-sub] #tDash,body[data-sub] #tStrike,body[data-sub] #tDuel,body[data-sub] #tFlare,body[data-sub] #tView{display:none!important}' +
+          'body[data-sub^=walk] #tFire,body[data-sub=helm] #tFire,body[data-sub=scope] #tFire,body[data-sub=mine] #tDrive,body[data-sub=walk0] #tDrive{display:none!important}' +
+          'body[data-sub^=walk] #tAim,body[data-sub=mine] #tAim,body[data-sub^=walk] #tJump,body[data-sub=mine] #tJump,body[data-sub^=fire] #tJump,body[data-sub=scope] #tJump{display:none!important}' +
+          'body[data-sub^=walk] #tSlide,body[data-sub=mine] #tSlide,body[data-sub^=fire] #tSlide,body[data-sub=scope] #tSlide{display:none!important}' +
+          'body[data-sub] #tReload{display:none!important}body[data-sub=fire2] #tReload{display:flex!important}body.touch[data-sub] #subTip{top:26%}' +
+          'body.touch[data-sub] #vehHud{left:calc(14px / var(--s));right:auto;transform:none;bottom:auto;top:calc(47% / var(--s));width:230px;text-align:left;padding:5px 10px}body.touch[data-sub] #vehHud #vehHelp,body.touch[data-sub] #vehHud #vehInfo{display:none}body.touch[data-sub] #vehHud .vr{display:none}body.touch[data-sub] #vehHud #vehAmmo{font-size:11px;white-space:nowrap}' +
+          'body.touch #subScope u{top:calc(50% - 25vmin)}';
         document.head.appendChild(st);
         wet = this.elW = document.createElement('div'); wet.id = 'subWet'; wet.className = 'hidden'; document.body.appendChild(wet);
         sc = this.elS = document.createElement('div'); sc.id = 'subScope'; sc.className = 'hidden'; sc.innerHTML = '<i class="h"></i><i class="v"></i><i class="t"></i><u></u><b></b>'; document.body.appendChild(sc);
@@ -303,6 +323,8 @@
       }
       const v = p && p.alive && p.veh && p.veh.crew && !TR.debug.auto && G.inMatch && (G.phase === 'live' || G.phase === 'countdown') && !G.podium && !G.replay ? p.veh : null;
       const scope = !!v && scoping();
+      const ts = document.body.classList.contains('touch') && !document.body.classList.contains('tedit') ? this.touch(p) : null, tsS = ts && v ? ts.st : '';
+      if ((document.body.dataset.sub || '') !== tsS) { if (tsS) document.body.dataset.sub = tsS; else delete document.body.dataset.sub; }
       if (sc.classList.contains('hidden') === scope) sc.classList.toggle('hidden', !scope);
       const under = H.under && !!G.inMatch && (scope || !v);
       if (wet.classList.contains('hidden') === under) wet.classList.toggle('hidden', !under);
@@ -313,8 +335,8 @@
         const l = ('00' + hd).slice(-3) + '\u00b0 \u00b7 ' + Math.round(Math.abs(v.spd) * 3.6) + ' KM/H \u00b7 ' + dep + (H.use === 'fire' && v.lock && v.lock.alive ? ' \u00b7 LOCKED ON' : '');
         if (a + l !== this.scT) { this.scT = a + l; sc.querySelector('u').textContent = a; sc.querySelector('b').textContent = l; }
       } else if (v && H.near >= 0) {
-        const n = H.near, s = seatOf(p), j = JOBS[n], F = G.K ? G.K('use') : 'F', who = v.crew[n];
-        if (n === 2) txt = '<b>Click</b> LAY A SEA MINE<span>' + (v.mines >= 1 ? Math.floor(v.mines) + ' left' + (s !== 2 && who ? ' \u00b7 you take over from ' + who.name : '') : 'None left. More are on the way') + '</span>';
+        const n = H.near, s = seatOf(p), j = JOBS[n], tch = document.body.classList.contains('touch'), F = tch ? (n === 3 ? 'Tap LOOK' : 'Tap TAKE') : G.K ? G.K('use') : 'F', who = v.crew[n];
+        if (n === 2) txt = '<b>' + (tch ? 'Tap MINE' : 'Click') + '</b> LAY A SEA MINE<span>' + (v.mines >= 1 ? Math.floor(v.mines) + ' left' + (s !== 2 && who ? ' \u00b7 you take over from ' + who.name : '') : 'None left. More are on the way') + '</span>';
         else if (n === 3) txt = '<b>' + F + '</b> PERISCOPE<span>Look outside</span>';
         else txt = '<b>' + F + '</b> ' + j.name + '<span>' + (s === n ? 'Your job: ' + j.does : who ? 'Take over from ' + who.name + ' and ' + j.does : 'Nobody is here. Take it and ' + j.does) + '</span>';
       }

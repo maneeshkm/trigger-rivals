@@ -1361,7 +1361,7 @@
       const mw = $('mslWarn'); if (mw) { const on = live && G.mslNear > 0; mw.classList.toggle('hidden', !on); if (on) { const s = 'MISSILE!  ' + Math.round(G.mslNear) + ' m' + (v && v.T.air ? (v.flares >= 1 ? (touch ? '  \u00b7  tap FLARE' : '  \u00b7  press G for a flare') : '  \u00b7  no flares left') : ''); if (mw.textContent !== s) mw.textContent = s; } }
       $('hud').classList.toggle('driving', !!v); $('hud').classList.toggle('flying', !!(v && (v.T.bomb || v.T.mine))); document.body.classList.toggle('airOn', !!(v && v.T.air));
       box.classList.toggle('hidden', !v);
-      const tb = $('tDrive'); if (tb) { const s = v ? 'EXIT' : 'DRIVE'; if (tb.textContent !== s) tb.textContent = s; }
+      const tb = $('tDrive'); if (tb) { const ct = v && v.crew ? TR.Sub.touch(p) : null, s = ct ? ct.drive || 'LEAVE' : v ? 'EXIT' : 'DRIVE'; if (tb.textContent !== s) tb.textContent = s; }
       // the bomb sight: a ring drawn over everything at the place a bomb would land right now (your own vehicle would hide a mark on the ground)
       const bs = $('bombSight');
       if (bs) {
