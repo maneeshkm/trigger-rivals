@@ -42,6 +42,8 @@ uniform vec4 uLP[4]; uniform vec3 uLC[4]; uniform int uLN;
 uniform mat4 uLVP;
 uniform highp sampler2DShadow uShadow;
 uniform lowp sampler3D uNoise;
+uniform mediump sampler2DArray uTex;
+uniform float uTexOn; uniform vec3 uTexAvg[6];
 out vec4 o;
 // How much sun reaches a point: looked up in a picture of the world taken from the sun.
 float sunlight(vec3 w, vec3 n){
@@ -130,6 +132,23 @@ void main(){
   if (world > 0.5 && n.y > 0.9) {
     float c = mod(floor(vW.x * 0.5) + floor(vW.z * 0.5), 2.0);
     base *= mix(0.92, 1.0, c);
+  }
+  // Real photos (build 60): sand, rock, grass, planks, metal and concrete. The colour of a thing picks its photo; the photo
+  // only adds its light and dark detail, so every map keeps its own colours.
+  if (uTexOn > 0.5 && uGun < 0.5 && uNoFog < 0.5) {
+    float h2 = max(base.r, max(base.g, base.b)), sat = h2 - min(base.r, min(base.g, base.b)), layer = -1.0;
+    if (world > 0.5) {
+      if (base.b > base.r + 0.03 && base.b >= base.g) layer = -1.0;                       // water and blue paint stay as they are
+      else if (sat < 0.09) layer = h2 < 0.42 ? 1.0 : 5.0;                                  // dark grey is rock, light grey is concrete
+      else if (base.g > base.r + 0.02 && base.g > base.b) layer = 2.0;                     // green is grass
+      else if (base.r >= base.g && base.g > base.b) layer = (h2 > 0.62 && base.g > base.r * 0.72) ? 0.0 : 3.0;   // pale yellow is sand, brown is planks
+    } else layer = (base.r > base.g + 0.04 && base.g > base.b + 0.04 && h2 < 0.75 && sat > 0.1) ? 3.0 : 4.0;      // things that move: wood or metal
+    if (layer > -0.5) {
+      vec3 tq = world > 0.5 ? vW * 0.3 : vLocal * vScale * 0.9, an = world > 0.5 ? abs(n) : abs(vLN);
+      vec2 uv = an.y > an.x && an.y > an.z ? tq.xz : an.x > an.z ? tq.zy : tq.xy;
+      vec3 tx = texture(uTex, vec3(uv, layer)).rgb / uTexAvg[int(layer)];
+      base *= mix(vec3(1.0), tx, (world > 0.5 ? 0.9 : 0.4) * (1.0 - vColor.a));
+    }
   }
   // surface texture: the world uses its place in the world, moving things their own shape so it travels with them
   if (uNoFog < 0.5) {
@@ -370,7 +389,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) return false;
     prog = link(VS, FS);
-    U = uniforms(prog, ['uVP', 'uSun', 'uSunCol', 'uAmb', 'uFog', 'uCam', 'uFogD', 'uGrid', 'uNoFog', 'uGun', 'uShadowOn', 'uTexel', 'uQ', 'uLVP', 'uShadow', 'uNoise', 'uLP', 'uLC', 'uLN']);
+    U = uniforms(prog, ['uVP', 'uSun', 'uSunCol', 'uAmb', 'uFog', 'uCam', 'uFogD', 'uGrid', 'uNoFog', 'uGun', 'uShadowOn', 'uTexel', 'uQ', 'uLVP', 'uShadow', 'uNoise', 'uTex', 'uTexOn', 'uTexAvg', 'uLP', 'uLC', 'uLN']);
     makeNoise();
     shProg = link(SHADOW_VS, SHADOW_FS);
     ShU = uniforms(shProg, ['uVP']);
@@ -420,6 +439,40 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
   R.shade = function (m, a) { if (shN < MAX_SH) put(sh, shN++, m, 0, 0, 0, 1, a); };
   // A flash of light at a point: rad = how far it reaches.
   R.light = function (x, y, z, rad, r, g, b) { if (lts.length < 24) lts.push([x, y, z, rad, r, g, b]); };
+  // ---------- real photos of surfaces: six small pictures in one stack, loaded once ----------
+  let photoT = null, photoOn = false;
+  const photoAvg = new Float32Array(18).fill(1);
+  function photoTex() {
+    if (photoT) return photoT;
+    const N = 256, src = window.TR_TEX || [];
+    photoT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, photoT);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, N, N, 6);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+    let left = src.length === 6 ? 6 : -1;
+    const cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    src.forEach((url, i) => {
+      if (left < 0) return;
+      const im = new Image();
+      im.onload = () => {
+        try {
+          cx.drawImage(im, 0, 0, N, N);
+          const d = cx.getImageData(0, 0, N, N).data; let r = 0, g = 0, b = 0;
+          for (let k = 0; k < d.length; k += 4) { r += d[k]; g += d[k + 1]; b += d[k + 2]; }
+          const q = 1 / (N * N * 255); photoAvg[i * 3] = Math.max(0.05, r * q); photoAvg[i * 3 + 1] = Math.max(0.05, g * q); photoAvg[i * 3 + 2] = Math.max(0.05, b * q);
+          gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, photoT);
+          gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, N, N, 1, gl.RGBA, gl.UNSIGNED_BYTE, d);
+          if (--left === 0) { gl.generateMipmap(gl.TEXTURE_2D_ARRAY); photoOn = true; }
+          gl.activeTexture(gl.TEXTURE0);
+        } catch (e) { left = -1; }
+      };
+      im.onerror = () => { left = -1; };   // (if the pictures cannot be read the game simply looks as it did before)
+      im.src = url;
+    });
+    return photoT;
+  }
+  R.photoState = () => photoOn;
   R.box = function (m, r, g, b, e, rd) { if (opN < MAX_OP) put(op, opN++, m, r, g, b, e || 0, rd || 1); };   // rd: 2 = a cylinder along its length, 3 = a ball, 4 = a cylinder standing up
   R.glow = function (m, r, g, b, a) { if (blN < MAX_BL) put(bl, blN++, m, r, g, b, 1, a); };
   R.vm = function (m, r, g, b, e, round) { if (vmN < MAX_VM) put(vm, vmN++, m, r, g, b, e || 0, round ? 2 : 1); };   // round: the part is drawn as a real cylinder along its length
@@ -484,7 +537,8 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.uniform1f(U.uShadowOn, lit ? 1 : 0); gl.uniform1f(U.uQ, R.low ? 0 : R.soft ? 2 : 1); gl.uniform1f(U.uTexel, 1 / (shSize || 1));
     gl.uniformMatrix4fv(U.uLVP, false, lightVP);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.uniform1i(U.uShadow, 1);
-    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, noiseTex); gl.uniform1i(U.uNoise, 2); gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, noiseTex); gl.uniform1i(U.uNoise, 2);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, photoTex()); gl.uniform1i(U.uTex, 3); gl.uniform1f(U.uTexOn, photoOn && R.photos !== false ? 1 : 0); gl.uniform3fv(U.uTexAvg, photoAvg); gl.activeTexture(gl.TEXTURE0);
     // the flashes of light: the strongest few near the camera are used
     let ln = 0;
     if (R.lights > 0 && lts.length) {
