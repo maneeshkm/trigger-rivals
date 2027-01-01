@@ -847,6 +847,34 @@
       both([[0.075, 0.035, 0.0, 0.13, 0.004, 0.045, CY, 0.7], [0.065, 0.035, 0.06, 0.11, 0.004, 0.036, AQUA, 0.7], [0.016, 0.03, -0.02, 0.014, 0.014, 0.014, LIME, 1]]));
     TR.GUNS.balisong_shape = skinOf('balisong', repaint('balisong', [[0.03, 0.2, 0.25], [0.05, 0.4, 0.45], [0.1, 0.6, 0.6], [0.3, 0.85, 0.8], [0.8, 1, 0.95]]).concat(TR.GUNS.balisong_shape.boxes.slice(TR.GUNS.balisong.boxes.length)));
     if (TR.GUNS.balisong.rl) TR.GUNS.balisong_shape.rl = TR.GUNS.balisong.rl;
+    // ---- build 57: Blaze Spike, a spiky burning skin for every weapon: black rock, rows of glowing spikes and bigger flames ----
+    {
+      const ROCK = [0.1, 0.08, 0.09], EMB = [1, 0.5, 0.08], MID = [0.85, 0.22, 0.04], BP = [[0.04, 0.035, 0.045], [0.075, 0.06, 0.07], [0.12, 0.085, 0.09], [0.19, 0.09, 0.08], [[0.6, 0.13, 0.04], 0.3]];
+      // one spike: three blocks that get thinner, the last one glowing. dx, dy say which way it points.
+      const spike = (x, y, z, dx, dy, s) => [0, 1, 2].map((k) => { const w = s * [1, 0.64, 0.32][k], o = s * (0.45 + 0.9 * k); return [x + dx * o, y + dy * o, z + k * s * 0.25, dx ? s * 0.9 : w, dy ? s * 0.9 : w, w, [ROCK, MID, EMB][k], [0, 0.45, 1][k]]; });
+      const vol = (a) => a[3] * a[4] * a[5];
+      for (const wep in TR.WEAPONS) {
+        const d = TR.WEAPONS[wep], g = TR.GUNS[wep];
+        if (!d.slot || !g || !g.boxes || !g.boxes.length) continue;
+        TR.GUNS[wep + '_blaze'] = kit(wep, BP, (B) => {
+          const out = [], bx = g.boxes.filter((a) => !(a[5] >= 0.45 && a[3] >= 0.1 && a[4] >= 0.1) && !(a[7] > 0.5)).sort((p, q) => vol(q) - vol(p));
+          for (const a of bx.filter((q, i) => i < 3 && vol(q) >= vol(bx[0]) * 0.3)) {
+            const n = Math.max(2, Math.min(6, Math.round(a[5] / 0.055))), s = Math.max(0.018, Math.min(0.032, a[3] * 0.55));
+            for (let i = 0; i < n; i++) {
+              const z = a[2] - a[5] / 2 + (i + 0.5) * a[5] / n;
+              out.push(...spike(a[0], a[1] + a[4] / 2, z, 0, 1, s * (i % 2 ? 0.75 : 1)));
+              if (i % 2 === 0) out.push(...spike(a[0] + a[3] / 2, a[1] + a[4] * 0.15, z, 1, 0, s * 0.7), ...spike(a[0] - a[3] / 2, a[1] + a[4] * 0.15, z, -1, 0, s * 0.7));
+            }
+          }
+          const r = B.nw / 2, s = Math.max(0.013, B.nw * 0.5);
+          for (const k of [0.2, 0.5, 0.8]) out.push(...both([[B.w / 2 + 0.002, (k - 0.5) * B.h * 0.5, B.z0 + B.len * k, 0.004, 0.007, B.len * 0.22, EMB, 0.9]]).map((q) => [q[0] + B.x, q[1] + B.y, q[2], q[3], q[4], q[5], q[6], q[7]]));   // glowing cracks down both sides                                           // a crown of four spikes round the very front
+          out.push(...spike(B.nx, B.ny + r, B.nz + 0.015, 0, 1, s), ...spike(B.nx, B.ny - r, B.nz + 0.015, 0, -1, s), ...spike(B.nx + r, B.ny, B.nz + 0.015, 1, 0, s), ...spike(B.nx - r, B.ny, B.nz + 0.015, -1, 0, s));
+          return out;
+        });
+        TR.GUNS[wep + '_blaze'].fxBig = true;
+        TR.SKINS['blaze_' + wep] = { wep, model: wep + '_blaze', name: 'Blaze Spike ' + d.kind, r: 'l', tip: 'Black rock covered in glowing spikes' };
+      }
+    }
   }
   // ---- themed skins: every weapon gets two of these ten colour themes, so no weapon is left without a choice ----
   const THEMES = [
@@ -877,7 +905,7 @@
   // ---- live effects: some skins burn, spark, bubble, snow or twinkle while you hold them (drawn by skinFx in game.js) ----
   {
     const FXN = { fire: 'it burns with live flames', spark: 'electric sparks jump across it', bubble: 'bubbles rise off it', snow: 'snow falls from it', star: 'stars twinkle around it' };
-    const byStart = { lava_: ['fire'], ice_: ['snow'], toxic_: ['bubble'], galaxy_: ['star', [0.85, 0.7, 1]], royal_: ['star', [1, 0.85, 0.35]], rocket_: ['fire', null, true], robot_: ['spark'], sub_: ['bubble', [0.6, 0.9, 1]], ny: ['star'] };
+    const byStart = { blaze_: ['fire'], lava_: ['fire'], ice_: ['snow'], toxic_: ['bubble'], galaxy_: ['star', [0.85, 0.7, 1]], royal_: ['star', [1, 0.85, 0.35]], rocket_: ['fire', null, true], robot_: ['spark'], sub_: ['bubble', [0.6, 0.9, 1]], ny: ['star'] };
     const byId = { dragon: ['fire'], ember: ['fire'], magma: ['fire'], sun: ['fire'], pumpkin: ['fire'], fun_dynamite: ['fire'], shape_dualies: ['fire', null, true], firework: ['spark', [1, 0.8, 0.3]], storm: ['spark'], circuit: ['spark', [0.4, 1, 0.5]],
       neon: ['spark'], glow: ['spark', [0.5, 1, 0.4]], shape_daggers: ['spark', [1, 0.95, 0.4]], fun_flash: ['spark', [1, 1, 0.7]], robofist: ['spark'], venom: ['bubble'], fun_molotov: ['bubble', [1, 0.9, 0.7]], gumball: ['bubble', [1, 0.6, 0.85]],
       water: ['bubble', [0.6, 0.9, 1]], soaker: ['bubble', [0.6, 0.9, 1]], frost: ['snow'], arctic: ['snow'], fun_freeze: ['snow'], space: ['star'], moon: ['star'], stars: ['star'], crystal: ['star', [0.7, 0.95, 1]], gem: ['star', [0.7, 0.95, 1]],

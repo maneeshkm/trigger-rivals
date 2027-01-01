@@ -1804,7 +1804,7 @@
       let back = bx[0], vol = 0;
       for (const a of bx) { vol += a[3] * a[5] + 0.0004; if (a[2] + a[5] / 2 > back[2] + back[5] / 2) back = a; }
       A = gun.fxA = [];
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < (gun.fxBig ? 24 : 18); i++) {
         let b = bx[0], u = fxH(i + 7) * vol;
         for (const a of bx) { u -= a[3] * a[5] + 0.0004; b = a; if (u <= 0) break; }                   // bigger tops get more pieces
         A.push(gun.fxBack ? [back[0] + (fxH(i + 31) - 0.5) * back[3] * 0.7, back[1] + (fxH(i + 53) - 0.5) * back[4] * 0.7, back[2] + back[5] / 2, 0, b]
@@ -1815,10 +1815,11 @@
     for (let i = 0; i < A.length; i++) {
       const a = A[i], h = fxH(i), h2 = fxH(i + 200);
       if (k === 'fire') {
-        const f = (t * (1.1 + h * 0.9) + h2) % 1, s = (1 - f) * (0.022 + h * 0.018), w = Math.sin(t * 9 + i * 2.1) * 0.008 * f;
-        const g = 0.85 - f * 0.8, bl = Math.max(0, 0.25 - f * 0.9);
+        const big = gun.fxBig ? 1.12 : 1, f = (t * (1.1 + h * 0.9) + h2) % 1, s = (1 - f) * (0.022 + h * 0.018) * big, w = Math.sin(t * 9 + i * 2.1) * 0.008 * f;
+        const g = (gun.fxBig ? 0.68 : 0.85) - f * (gun.fxBig ? 0.66 : 0.8), bl = Math.max(0, (gun.fxBig ? 0.08 : 0.25) - f * 0.9);
         if (gun.fxBack) emit(a[0] + w, a[1] + f * 0.03, a[2] + f * 0.2, s, s, s * 1.5, 1, g, bl, 1);
-        else emit(a[0] + w, a[1] + f * 0.1 + s * 0.3, a[2] + f * 0.03, s, s * 1.5, s, 1, g, bl, 1);
+        else emit(a[0] + w, a[1] + f * 0.1 * big + s * 0.3, a[2] + f * 0.03, s, s * 1.5, s, 1, g, bl, 1);
+        if (gun.fxBig && i % 5 === 0) { const e = (t * (0.5 + h * 0.4) + h) % 1; emit(a[0] + Math.sin(t * 4 + i) * 0.03 * e, a[1] + 0.05 + e * 0.28, a[2] + e * 0.06, 0.007, 0.007, 0.007, 1, 0.75 - e * 0.4, 0.15, 1 - e); }   // embers that float up
       } else if (k === 'spark') {
         if (i > 9) continue;
         const tick = Math.floor(t * 11 + h * 7), on = fxH(tick * 3.7 + i * 13);
