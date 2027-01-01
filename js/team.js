@@ -5,7 +5,7 @@
   const TR = window.TR, M = TR.M, R = TR.R, World = TR.World, FX = TR.FX, A = TR.audio;
   const m1 = new Float32Array(16);
   const TDM_GOAL = 30, ZONE_GOAL = 150, ZONE_R = 4.4, CAP_TIME = 3.5;
-  const TIMES = { tdm: 360, zones: 420, infect: 150 };   // how long a match may last, in seconds
+  const TIMES = { tdm: 360, zones: 420, infect: 150, subs: 480 }, SUB_GOAL = 40;   // how long a match may last, in seconds
   const GREEN = [0.42, 0.95, 0.32], FREE = [0.9, 0.92, 0.97], HOT = [1, 0.85, 0.2];
   const NAME = ['BLUE', 'RED'], LETTER = ['A', 'B', 'C'];
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,8 +24,8 @@
   }
 
   const Team = TR.Team = {
-    TDM_GOAL, ZONE_GOAL, TIMES, zones: [], score: [0, 0], tick: 0,
-    is(rule) { return rule === 'tdm' || rule === 'zones' || rule === 'infect'; },
+    TDM_GOAL, ZONE_GOAL, SUB_GOAL, TIMES, zones: [], score: [0, 0], tick: 0,
+    is(rule) { return rule === 'tdm' || rule === 'zones' || rule === 'infect' || rule === 'subs'; },
 
     // ---- a new match ----
     setup() {
@@ -65,7 +65,7 @@
     kill(att, v) {
       const G = TR.G, p = G.player;
       if (G.phase !== 'live') return;
-      if (G.rule === 'tdm' && att && att !== v && att.team !== v.team) this.score[att.team]++;
+      if ((G.rule === 'tdm' || G.rule === 'subs') && att && att !== v && att.team !== v.team) this.score[att.team]++;
       if (G.rule === 'infect' && !v.infected && !v.turn) {
         v.turn = true;
         const left = G.chars.filter((c) => !c.infected && !c.turn).length;
@@ -79,7 +79,8 @@
     // ---- every frame of a live match: returns the result when the match is over ----
     step(dt) {
       const G = TR.G, p = G.player, sc = this.score;
-      if (G.rule === 'tdm') {
+      if (G.rule === 'tdm' || G.rule === 'subs') {
+        const TDM_GOAL = G.rule === 'subs' ? SUB_GOAL : Team.TDM_GOAL;
         const w = sc[0] >= TDM_GOAL ? 0 : sc[1] >= TDM_GOAL ? 1 : G.roundT <= 0 ? (sc[0] !== sc[1] ? (sc[0] > sc[1] ? 0 : 1) : G.teamDmg[0] >= G.teamDmg[1] ? 0 : 1) : -1;
         return w < 0 ? null : this.result(w, 'knockouts', G.roundT <= 0 ? 'time up' : 'first to ' + TDM_GOAL);
       }
@@ -132,8 +133,8 @@
     // ---- what the top of the screen says (null: not one of these modes) ----
     hud(clock) {
       const G = TR.G, p = G.player, sc = this.score, me = p.team, lead = sc[me] - sc[1 - me];
-      if (G.rule === 'tdm') {
-        return { l: 'BLUE ' + sc[0], r: 'RED ' + sc[1], lbl: (G.mode && G.mode.moon ? 'MOON SNIPERS' : 'TEAM DEATHMATCH') + '  -  FIRST TO ' + TDM_GOAL, t: clock,
+      if (G.rule === 'tdm' || G.rule === 'subs') {
+        return { l: 'BLUE ' + sc[0], r: 'RED ' + sc[1], lbl: (G.rule === 'subs' ? 'SUB BATTLE' : G.mode && G.mode.moon ? 'MOON SNIPERS' : 'TEAM DEATHMATCH') + '  -  FIRST TO ' + (G.rule === 'subs' ? SUB_GOAL : TDM_GOAL), t: clock,
           mine: 'You: ' + p.kills + (p.kills === 1 ? ' knockout' : ' knockouts'), mc: '',
           theirs: lead > 0 ? 'Your team leads by ' + lead : lead < 0 ? 'Your team is ' + -lead + ' behind' : 'The teams are level', tc: lead > 0 ? 'good' : lead < 0 ? 'warn' : '' };
       }

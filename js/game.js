@@ -24,6 +24,7 @@
     { id: 'boss', name: 'Boss Fight', n: [4, 0], tip: 'Beat the giant robot', rule: 'boss' },
     { id: 'hide', name: 'Hide and Seek', n: [4, 2], tip: 'Hide as a crate', rule: 'hide' },
     { id: 'moon', name: 'Moon Snipers', n: [4, 4], tip: 'Low gravity, snipers only', rule: 'tdm', moon: true },
+    { id: 'subs', name: 'Sub Battle', n: [15, 15], tip: '15 v 15 submarine crews', rule: 'subs' },
     { id: 'all', name: 'All In One', n: [4, 4], tip: 'Every game mode in one run', all: true }
   ];
   const ONLINE_MODES = MODES.concat(SPECIAL[0]), ROOM_MAX = 10;   // what a room of friends can play (Free-for-all has the vehicles)
@@ -704,6 +705,7 @@
   function makeRoster(m) {
     const mode = (m && m.n ? m : null) || ALL_MODES.find((x) => x.id === S().mode) || MODES[2];
     const names = botNames();
+    for (let i = 1; names.length < mode.n[0] + mode.n[1]; i++) names.push('Sailor ' + i);   // (a big mode needs more names than there are bots)
     G.mode = mode;
     G.roster = { blue: names.splice(0, mode.n[0] - 1), red: mode.copy ? [TR.Extra.copyName()] : names.splice(0, mode.n[1]) };
   }
@@ -851,7 +853,7 @@
       S().seekNext = !seek; G.hideTeam = seek ? 1 : 0;
       G.roster = { blue: names.splice(0, seek ? 1 : 3), red: names.splice(0, seek ? 4 : 2) };
     }
-    const def = voted ? voted : mode.moon ? TR.MAPS.find((m) => m.id === 'moonbase') : mode.rule === 'ffa' || mode.rule === 'br' ? (o ? TR.pick(TR.BIGMAPS) : bigDef()) : mode.rule === 'hide' ? TR.HIDEMAPS.find((m) => m.id === S().hidemap) || TR.pick(TR.HIDEMAPS) : o ? o.def : (S().map === 'custom' && TR.Extra.mapDef()) || TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);   // ('custom': the map from the map maker)
+    const def = mode.rule === 'subs' ? TR.BIGMAPS.find((m) => m.id === 'abyss') : voted ? voted : mode.moon ? TR.MAPS.find((m) => m.id === 'moonbase') : mode.rule === 'ffa' || mode.rule === 'br' ? (o ? TR.pick(TR.BIGMAPS) : bigDef()) : mode.rule === 'hide' ? TR.HIDEMAPS.find((m) => m.id === S().hidemap) || TR.pick(TR.HIDEMAPS) : o ? o.def : (S().map === 'custom' && TR.Extra.mapDef()) || TR.MAPS.find((m) => m.id === S().map) || TR.pick(TR.MAPS);   // ('custom': the map from the map maker)
     World.load(def); FX.clear();
     World.grav = mode.moon ? MOON_G : 0; G.env = TR.Plus.skyFor(def); G.envDef = def; G.pings = []; G.rules = TR.Fun.takeRules(); G.fixed = !!mode.moon || !!G.rules.snipe; TR.Fun.matchStart();
     G.chars = []; G.earned = 0;
@@ -1026,6 +1028,7 @@
       const pts = World.spawns[t].slice().sort((a, b) => Math.abs(a.z) - Math.abs(b.z));
       G.chars.filter((c) => c.team === t).forEach((c, i) => c.spawn(pts[i % pts.length]));
     }
+    TR.Sub.roundStart();   // Sub Battle: everybody boards a submarine
     if (G.ffa) for (const c of G.chars) { c.alive = false; } 
     if (G.ffa) for (const c of G.chars) {
       // spread out, facing the middle (on a very big map you start beside the vehicles in town)
@@ -1256,8 +1259,10 @@
       if (c.dummy && c.respawnT <= 0) { c.spawn(c.dummy); c.protectT = 0; FX.beam(c.x, c.z, TR.TEAM_COL[1], 0.4); }
       else if (G.respawns && G.phase === 'live' && c.respawnT <= 0) {
         // Free-for-all, Gun Game and the team modes: you come back somewhere far from your rivals
+        const ss = G.rule === 'subs' ? TR.Sub.spot(c) : null;
+        if (G.rule === 'subs' && !ss) return;   // (every seat in the fleet is taken: wait for a submarine)
         TR.Team.beforeSpawn(c);
-        c.spawn(farSpot(c, 14)); c.yaw = Math.atan2(c.x, c.z); FX.beam(c.x, c.z, TR.colOf(c), 0.5);
+        c.spawn(ss || farSpot(c, 14)); if (ss) TR.Sub.board(c, ss.v); c.yaw = Math.atan2(c.x, c.z); FX.beam(c.x, c.z, TR.colOf(c), 0.5);
         if (Net.live) Net.ev(['sp', c.id, Math.round(c.x * 100) / 100, Math.round(c.z * 100) / 100]);
         if (c === G.player) { show('dead', false); G.flashT = 0.3; A.play('tp'); }
       }
@@ -1916,7 +1921,7 @@
     TR.Plus.draw(); TR.Fun.draw(); TR.Party.draw();
     TR.Phys.draw(); FX.draw(); TR.Pol.shadows(); if (World.panes.length || World.deep) World.drawGlass(G.cam);
     if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium && !G.replay && !G.player.prop && !G.player.ride) drawViewmodel(); }
-    R.render(G.cam, TR.Plus.env(envNow(), G.paused ? 0 : G.dt || 0));
+    R.render(G.cam, TR.Sub.env(TR.Plus.env(envNow(), G.paused ? 0 : G.dt || 0), G.cam));
   }
 
   // ---------- HUD ----------
@@ -2003,6 +2008,7 @@
     let n = 0;
     for (const c of G.chars) {
       if (c === G.player || !c.alive || c.ride || (c.prop && TR.foe(G.player, c))) continue;
+      if (World.noSea || (c.veh && c.veh.crew && (c.veh === G.player.veh || c.veh.crew[0] !== c))) continue;   // (one name for a whole submarine crew, and none for your own crew mates)
       const dist = Math.hypot(c.x - cam.x, c.z - cam.z);
       const radar = (G.player.radarT > G.time && dist < 220) || (G.adm('wall') && G.inMatch && G.phase !== 'hub');   // (a radar scan shows rivals through walls)
       if (TR.foe(G.player, c) && !radar && (dist > 55 || !World.clear(cam.x, cam.y, cam.z, c.x, c.y + 1.5, c.z))) continue;
@@ -2798,7 +2804,8 @@
     S().moonmap = 'moonbase'; if (typeof S().sky !== 'string') S().sky = ''; if (typeof S().wx !== 'string') S().wx = '';
     if (big && !S().bigmap) S().bigmap = 'random';
     if (hide && !S().hidemap) S().hidemap = 'random';
-    if (moon) options('optMap', TR.MAPS.filter((m) => m.id === 'moonbase').map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] })), 'moonmap');
+    if (S().mode === 'subs') { S().submap = 'abyss'; options('optMap', TR.BIGMAPS.filter((m) => m.id === 'abyss').map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] })), 'submap'); }
+    else if (moon) options('optMap', TR.MAPS.filter((m) => m.id === 'moonbase').map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] })), 'moonmap');
     else options('optMap', [{ id: 'random', name: 'Random', tip: 'Surprise me' }].concat((big ? TR.BIGMAPS : hide ? TR.HIDEMAPS : TR.MAPS).map((m) => ({ id: m.id, name: m.name, tip: m.desc.split('.')[0] })), big || hide ? [] : [{ id: 'custom', name: 'My Map', tip: 'Built in the map maker' }]), big ? 'bigmap' : hide ? 'hidemap' : 'map');
     if (!TR.DIFFS[S().diff]) S().diff = S().diff === 'easy' ? 'l2' : 'l3'; // saves from before bot levels
     options('optDiff', Object.keys(TR.DIFFS).map((id) => ({ id, name: TR.DIFFS[id].name, tip: TR.DIFFS[id].tip })), 'diff');
@@ -2816,6 +2823,7 @@
     $('rosterB').innerHTML = row(playerName(), true) + G.roster.blue.map((n) => row(n)).join('');
     $('rosterR').innerHTML = G.roster.red.map((n) => row(n)).join('');
     const special = {
+      subs: 'Sub Battle: 15 against 15 on Deep Blue, and everybody crews a submarine. Each submarine has four jobs: the first one in drives, the second fires the missiles, the third lays the mines and the fourth rides along. You are inside the submarine and only see out through the periscope. Walk to another station and press ' + K('use') + ' to take that job. When a submarine goes down, its whole crew is knocked out and comes back in another one. The first team to ' + TR.Team.SUB_GOAL + ' knockouts wins.',
       ffa: 'Free-for-all: everyone is your rival on a very big map with vehicles, anti-air guns and supply crates. You come back after a knockout. The first to ' + FFA_GOAL + ' knockouts wins.',
       gun: 'Gun Game: every knockout gives you the next gun, and you come back after a knockout. The first to get a knockout with every gun wins.',
       waves: 'Zombies: you and two team mates hold out against waves of zombies. Anyone knocked out comes back when the wave is cleared. See how far you get.',

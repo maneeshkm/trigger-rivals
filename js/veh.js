@@ -402,6 +402,7 @@
   function reset(v) {
     const d = v.home;
     if (v.driver) v.driver.veh = null;
+    if (v.crew) { for (const c of v.crew) if (c && c.veh === v) c.veh = null; v.crew = [null, null, null, null]; }   // (a crewed submarine: everybody out)
     v.x = d.x; v.y = 0; v.dy = 0; v.z = d.z; v.yaw = d.yaw; v.pit = 0; v.roll = 0; v.vx = v.vy = v.vz = 0; v.spd = 0;
     v.hp = v.T.hp; v.alive = true; v.deadT = 0; v.wreckT = 0; v.driver = null; v.onGround = true; v.hitWall = false; v.air = false;
     v.cd = 0; v.cd2 = 0; v.cd3 = 0; v.lock = null; v.bombs = v.T.bombMax || 0; v.msl = v.T.mslMax || 0; v.aimYaw = d.yaw; v.aimPit = 0; v.aimP = null; v.flares = FLARE_MAX; v.rotor = 0; v.rotorV = 0; v.idleT = 0; v.sndT = 0; v.side = 1; v.airT = 0; v.lastAtt = null; v.dep = v.T.surf || 0; v.mines = v.T.mineMax || 0; if (v.T.sub) v.y = v.dy = v.dep;
@@ -452,6 +453,7 @@
   function hurt(v, amt, att, wid, told) {
     const G = TR.G, N = TR.Net;
     if (!v.alive || G.phase !== 'live' || (att && att === v.driver)) return;
+    if (v.crew && att && (att.veh === v || (G.rule === 'subs' && att.team === v.team))) return;   // (your own crew and your own fleet cannot hurt it)
     if (N.live && !told) {
       if (att && att.puppet) return;   // someone else's shot: their game reports it
       if (!mine(v)) {
@@ -482,6 +484,7 @@
   function explode(v, att, wid) {
     const G = TR.G, N = TR.Net, c = v.driver;
     wreck(v);
+    if (v.crew) { TR.Sub.sunk(v, att, wid); return; }   // a crewed submarine goes down with everybody in it
     if (c) {
       leave(c, v, true);
       const hit = () => Combat.damage(c, 85, att, false, wid || 'v_wreck');
@@ -703,6 +706,8 @@
     if (keel()) v.dep = Math.max(v.dep, pd);
     v.y = 0; v.vy = 0;
     World.move(v, dt);
+    const ex = World.hx - T.r - 2, ez = World.hz - T.r - 2;   // (the sea ends at the edge of the map)
+    if (Math.abs(v.x) > ex || Math.abs(v.z) > ez) { v.x = clamp(v.x, -ex, ex); v.z = clamp(v.z, -ez, ez); v.hitWall = true; }
     if (v.hitWall || keel()) {
       if (keel()) { v.x = px; v.z = pz; }
       if (Math.abs(v.spd) > 8 && v.driver === TR.G.player) A.play('land', 0.8);
@@ -898,7 +903,7 @@
       if (b.vt && b.vt.alive && Math.hypot(b.vt.x - v.x, b.vt.z - v.z) < 70 && Math.random() < dt * 0.05) q.mine = true;
     }
     // badly damaged: get out while you can
-    if (!T.air && v.hp < T.hp * 0.2) { leave(c, v); return; }
+    if (!T.air && !v.crew && v.hp < T.hp * 0.2) { leave(c, v); return; }
     const tx = t ? t.x : 0, tz = t ? t.z : 0, dx = tx - v.x, dz = tz - v.z, dist = Math.hypot(dx, dz), want = Math.atan2(-dx, -dz);
     if (t) setAim(v, t.x, t.y + 1.0, t.z);
     // bombs: let go when the place a bomb would land is right on a rival on the ground
@@ -951,10 +956,10 @@
       const ahead = feel(v.yaw);
       if (ahead < 9.5) { const l = feel(v.yaw + 0.7), r = feel(v.yaw - 0.7); goal = v.yaw + (l > r ? 1 : -1) * (ahead < 4.5 ? 1.4 : 0.8); }
       const d = angDiff(goal, v.yaw);
-      const hold = !!T.gun && !!t && b.vSee && dist < 34;   // it has a gun: stop and shoot
+      const hold = !!T.gun && !T.sub && !!t && b.vSee && dist < 34;   // it has a gun: stop and shoot
       q.steer = hold && v.T.track ? 0 : clamp(d * 2.5, -1, 1);
       q.thr = hold ? 0 : Math.abs(d) > 1.2 ? 0.5 : 1;
-      if (q.thr > 0 && Math.abs(v.spd) < 1.2) { b.stuckV = (b.stuckV || 0) + dt; if (b.stuckV > 1.1) { b.revT = 1.3; b.revS = Math.random() < 0.5 ? 1 : -1; b.stuckV = 0; } } else b.stuckV = 0;
+      if (q.thr > 0 && Math.abs(v.spd) < 1.2) { b.stuckV = (b.stuckV || 0) + dt; if (b.stuckV > 1.1) { b.revT = T.sub ? 4 : 1.3; b.revS = Math.random() < 0.5 ? 1 : -1; b.stuckV = 0; } } else b.stuckV = 0;
     }
     if (t && b.vSee && T.gun && Math.hypot(dist, t.y - v.y) < (T.gun === 'cannon' ? 95 : 80)) {
       b.vReact = (b.vReact || 0) + dt;
@@ -1098,6 +1103,7 @@
       if (G.vehPit === undefined) G.vehPit = !!TR.save.data.pit;
       if (!v.alive) { c.veh = null; return; }
       if (G.phase !== 'live') { q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = q.bomb = false; return; }
+      if (v.crew && TR.Sub.ride(c, v, dt)) return;   // a crew member who is not a bot at the helm
       if (c.isPlayer && !TR.debug.auto) {
         const sens = 0.0023 * TR.save.data.sens * (G.cam.fov / TR.BASE_FOV), k = I.keys;
         c.yaw -= I.mdx * sens; c.pitch = clamp(c.pitch - I.mdy * sens, -1.25, 1.2);
@@ -1149,14 +1155,16 @@
         else if (T.jet) flyJet(v, dt); else if (T.air) flyHeli(v, dt); else driveGround(v, dt);
         if (!v.alive) continue;   // (it crashed just now)
         const c = v.driver;
+        if (v.crew) TR.Sub.tick(v, dt);
         if (c) {
           c.x = v.x; c.y = v.y + 0.25; c.z = v.z; c.vx = v.vx; c.vy = 0; c.vz = v.vz; c.onGround = true; c.walkAmt = 0;
           if (own) {
             if (!c.isPlayer || TR.debug.auto) { c.yaw = v.aimYaw; c.pitch = v.aimPit; }
-            if (v.in.fire) fire(v, c, 0);
-            if (v.in.fire2) fire(v, c, 1);
+            const gc = v.crew ? v.crew[1] || c : c, mc = v.crew ? v.crew[2] || c : c;   // (in a crewed submarine the second seat shoots and the third lays mines)
+            if (v.in.fire) fire(v, gc, 0);
+            if (v.in.fire2) fire(v, gc, 1);
             if (v.in.bomb) dropBomb(v, c);
-            if (v.in.mine) dropMine(v, c);
+            if (v.in.mine) dropMine(v, mc);
           }
           v.idleT = 0;
         } else if (own) {
@@ -1243,6 +1251,7 @@
 
     // the camera sits behind and above the vehicle and turns with the mouse
     camera(cam, p, dt) {
+      if (p.veh.crew && TR.Sub.camera(cam, p, p.veh, dt)) return;
       const v = p.veh, T = v.T, cp = Math.cos(p.pitch), fx = -Math.sin(p.yaw) * cp, fy = Math.sin(p.pitch), fz = -Math.cos(p.yaw) * cp;
       const vy = T.sub ? Math.max(v.dy, -1.5) : v.dy;   // (a submarine deep down: the camera stays up above the water and looks down at it)
       const tx = v.x, ty = vy + T.camY, tz = v.z, G = TR.G;
@@ -1277,6 +1286,7 @@
           zr.fill(0); zr[0] = c; zr[1] = s; zr[4] = -s; zr[5] = c; zr[10] = 1; zr[15] = 1;
           M.mul(g2, base, zr); base.set(g2);
         }
+        if (!wreck && v.crew && TR.Sub.drawInside(v, base, parts)) continue;   // you are inside this one: draw its rooms, not its hull
         const pit = !wreck && G.vehPit && v === G.player.veh, pt = v.paint && TR.VPAINTS[v.paint].f ? TR.VPAINTS[v.paint] : null;
         parts(base, pit ? md.pitBody : md.body, k, pt);
         if (pit) parts(base, md.pit, 1);
@@ -1338,6 +1348,7 @@
     // the prompt beside a free vehicle, and the panel that replaces your ammo while you drive
     hud() {
       const G = TR.G, p = G.player, tip = $('vehTip'), box = $('vehHud');
+      TR.Sub.hud();
       if (!tip || !box) return;
       const live = G.phase === 'live' && p.alive && this.list.length > 0, v = live ? p.veh : null, near = live && !v ? G.vehNear : null;
       const key = G.K ? G.K('use') : 'F', touch = document.body.classList.contains('touch');
@@ -1370,11 +1381,12 @@
       const T = v.T, hp = Math.max(0, Math.ceil(v.hp)), f = clamp(v.hp / T.hp, 0, 1);
       const kE = G.K ? G.K('aim') : 'E', kR = G.K ? G.K('reload') : 'R', kC = G.K ? G.K('slide') : 'C';
       const g1n = T.gun ? 'Click ' + GUNS[T.gun].name : '', g2n = T.bomb ? kE + ' drop bombs \u00b7 ' + kR + ' missile' : T.mine ? kE + ' lay a mine' + (T.gun2 ? ' \u00b7 ' + kR + ' giant missile' : '') : T.gun2 ? kE + ' ' + GUNS[T.gun2].name : '';
-      const move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.sub ? 'Stick drive \u00b7 JUMP up \u00b7 SLIDE dive' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : T.fixed ? 'Look to aim' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.bomb ? ' \u00b7 BOMB drop bombs \u00b7 MISSILE missile' : T.mine ? ' \u00b7 BOMB lay a mine' + (T.gun2 ? ' \u00b7 MISSILE giant missile' : '') : T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 VIEW cockpit \u00b7 EXIT get out'
+      let move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.sub ? 'Stick drive \u00b7 JUMP up \u00b7 SLIDE dive' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : T.fixed ? 'Look to aim' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.bomb ? ' \u00b7 BOMB drop bombs \u00b7 MISSILE missile' : T.mine ? ' \u00b7 BOMB lay a mine' + (T.gun2 ? ' \u00b7 MISSILE giant missile' : '') : T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 VIEW cockpit \u00b7 EXIT get out'
         : (T.jet ? 'W faster \u00b7 S slower \u00b7 Mouse steers \u00b7 it lifts off by itself' : T.sub ? 'WASD drive \u00b7 Space up \u00b7 Shift dive \u00b7 Mouse aims' : T.air ? 'WASD fly \u00b7 Space up \u00b7 Shift down \u00b7 Mouse turns' : T.fixed ? 'Mouse aims \u00b7 it does not move' : 'WASD drive \u00b7 Mouse aims') + (g1n ? ' \u00b7 ' + g1n : '') + (g2n ? ' \u00b7 ' + g2n : '') + (T.air ? ' \u00b7 G flare' : '') + ' \u00b7 ' + kC + ' cockpit view \u00b7 ' + key + ' get out';
       const info = (T.jet ? Math.round(v.spd * 9) + ' km/h \u00b7 ' + Math.round(v.y) + ' m up' : T.sub ? Math.round(Math.abs(v.spd) * 3.6) + ' km/h \u00b7 ' + (v.dep > T.surf - 0.3 ? 'on the surface' : Math.round(-v.dep) + ' m deep') : T.air ? Math.round(v.y) + ' m up' : T.fixed ? 'Double damage to anything that flies' : T.heal ? 'Healing you \u00b7 ' + Math.round(Math.abs(v.spd) * 3.6) + ' km/h' : T.radar ? 'Radar on \u00b7 ' + Math.round(Math.abs(v.spd) * 3.6) + ' km/h' : Math.round(Math.abs(v.spd) * 3.6) + ' km/h')
         + (v.lock && v.lock.alive ? ' \u00b7 MISSILE LOCKED ON' : T.bomb && v.y < BOMB_MIN_Y ? ' \u00b7 take off to drop bombs' : '');
       const ammo = (T.mslMax && !T.bomb && !T.mine ? 'MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') + (T.mine ? 'MINES ' + Math.floor(v.mines) + '/' + T.mineMax + (T.mslMax ? ' \u00b7 GIANT MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') : '') + (T.bomb ? 'BOMBS ' + Math.floor(v.bombs) + '/' + T.bombMax + ' \u00b7 MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') + (T.air ? (T.bomb ? ' \u00b7 ' : '') + 'FLARES ' + Math.floor(v.flares) + '/' + FLARE_MAX : '');
+      if (v.crew) move = TR.Sub.help(v, move);
       const txt = T.name + '|' + hp + '|' + info + '|' + move + '|' + ammo;
       if (txt === this.hudTxt) return;
       this.hudTxt = txt;
@@ -1382,4 +1394,5 @@
       const bar = $('vehBar'); bar.style.width = (f * 100).toFixed(1) + '%'; bar.style.background = f < 0.25 ? '#ff5a4d' : f < 0.5 ? '#ffd23f' : '#7ddc6a';
     }
   };
+  Veh._ = { world, fire, dropMine, setAim, findLock, enter, rayVeh, GUNS };   // (what js/sub.js borrows)
 })();
