@@ -12,7 +12,10 @@
     heli: { name: 'Helicopter', hp: 650, r: 1.9, h: 2.8, max: 23, cam: 11, camY: 3.6, gun: 'mg', gun2: 'missile', bomb: 1.6, bombMax: 6, bombFill: 2.4, mslMax: 4, air: true, tip: 'Fly anywhere. Gun, bombs and missiles', help: 'heli' },
     flak: { name: 'Anti-Air Gun', hp: 700, r: 1.5, h: 2.2, max: 0, acc: 1, rev: 0, turn: 0, cam: 7.5, camY: 4.1, gun: 'flak', fixed: true, tip: 'Sit in it to shoot jets and helicopters out of the sky', help: 'drive' },
     jet: { name: 'Jet', hp: 480, r: 2.1, h: 1.9, max: 64, cam: 13, camY: 3.4, gun: 'mg', gun2: 'missile', bomb: 3.5, bombMax: 8, bombFill: 2, mslMax: 4, air: true, jet: true, tip: 'The fastest thing in the sky. Bombs and missiles', help: 'jet' },
-    boat: { name: 'Speedboat', hp: 380, r: 1.5, h: 1.5, max: 25, acc: 11, rev: 6, turn: 1.6, cam: 7.6, camY: 3.0, gun: 'mg', water: true, tip: 'Fast on the water. A machine gun on the bow', help: 'drive' }
+    boat: { name: 'Speedboat', hp: 380, r: 1.5, h: 1.5, max: 25, acc: 11, rev: 6, turn: 1.6, cam: 7.6, camY: 3.0, gun: 'mg', water: true, tip: 'Fast on the water. A machine gun on the bow', help: 'drive' },
+    // submarines: they go under the water (Space up, Shift down). They have no gun, only missiles and sea mines.
+    sub: { name: 'Submarine', hp: 800, r: 2.4, h: 2.6, max: 15, acc: 6, rev: 5, turn: 0.9, cam: 15, camY: 5, gun: 'torp', water: true, sub: true, mine: true, mineMax: 3, diveMax: 13, surf: -0.9, tip: 'Dives under the water. Missiles and sea mines', help: 'drive' },
+    nsub: { name: 'Nuclear Submarine', hp: 1600, r: 3.4, h: 3.8, max: 19, acc: 6, rev: 5, turn: 0.7, cam: 22, camY: 7, gun: 'torp', gun2: 'bigmsl', mslMax: 2, water: true, sub: true, mine: true, mineMax: 4, diveMax: 12, surf: -1.3, tip: 'Huge, fast and tough. Missiles, sea mines and a giant missile', help: 'drive' }
   };
   const GUNS = {
     mg: { name: 'machine gun', rate: 9, dmg: 15, range: 240, spread: 0.014, wid: 'v_mg', snd: 'rifle' },
@@ -22,13 +25,16 @@
     rocket: { name: 'rockets', rate: 1.3, dmg: 120, blast: 5.5, speed: 62, wid: 'v_rocket', snd: 'rocket' },
     // a missile follows the rival it is locked on to; a bomb just falls
     missile: { name: 'missiles', rate: 1.1, dmg: 130, blast: 5.5, speed: 72, wid: 'v_missile', snd: 'rocket', homing: true },
-    bomb: { name: 'bombs', dmg: 180, blast: 8, wid: 'v_bomb' }
+    bomb: { name: 'bombs', dmg: 180, blast: 8, wid: 'v_bomb' },
+    // what a submarine fires: a missile that also travels under water, and (nuclear submarines only) a giant missile that follows its target
+    torp: { name: 'missile', rate: 0.8, dmg: 140, blast: 6, speed: 48, wid: 'v_torp', snd: 'rocket' },
+    bigmsl: { name: 'giant missile', rate: 0.15, dmg: 330, blast: 14, speed: 55, wid: 'v_bigmsl', snd: 'rocket', homing: true }
   };
   // what the knockout feed says when a vehicle did it
-  TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_missile: 'MISSILE', v_bomb: 'BOMB', v_ram: 'RUN OVER', v_wreck: 'WRECK', airstrike: 'AIR STRIKE', v_flak: 'ANTI-AIR GUN' };
+  TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_missile: 'MISSILE', v_bomb: 'BOMB', v_ram: 'RUN OVER', v_wreck: 'WRECK', airstrike: 'AIR STRIKE', v_flak: 'ANTI-AIR GUN', v_torp: 'SUB MISSILE', v_bigmsl: 'GIANT MISSILE', v_mine: 'SEA MINE' };
   const MAX_BOT_RIDERS = 5, CEILING = 125, TAKEOFF = 26, JET_SLOW = 32, JET_CRUISE = 46, BOMB_G = 24, BOMB_MIN_Y = 2.5, MSL_FILL = 4;
   // where your eyes are in the cockpit view (x right, y up, z back, nose towards -z)
-  const EYES = { buggy: [0, 1.66, -0.05], jeep: [-0.45, 2.02, -0.25], tank: [0, 2.85, 0.2], heli: [0, 1.8, -1.45], jet: [0, 2.05, -1.85], flak: [0, 2.3, 0], boat: [0, 1.75, 0.55] };
+  const EYES = { buggy: [0, 1.66, -0.05], jeep: [-0.45, 2.02, -0.25], tank: [0, 2.85, 0.2], heli: [0, 1.8, -1.45], jet: [0, 2.05, -1.85], flak: [0, 2.3, 0], boat: [0, 1.75, 0.55], sub: [0, 4.3, -1.0], nsub: [0, 6.2, -1.6] };
 
   // ---------- how they look: lists of boxes [x, y, z, width, height, length, colour, glow], nose towards -z ----------
   const K = [0.12, 0.12, 0.14], GY = [0.46, 0.48, 0.52], LAMP = [1, 0.95, 0.7], GLASS = [0.45, 0.75, 0.95], WHITE = [0.93, 0.93, 0.9], SKIN = [0.96, 0.8, 0.64];
@@ -38,7 +44,25 @@
   const two = (l, x, y, z, sx, sy, sz, c, e) => { l.push([x, y, z, sx, sy, sz, c, e || 0], [-x, y, z, sx, sy, sz, c, e || 0]); };
   function model(type, P, accent) {
     const B = [], md = { body: B };
-    if (type === 'boat') {
+    if (type === 'sub' || type === 'nsub') {
+      // all round: a long tube with a ball at each end, a tower on top and fins at the back. The ninth number is the round shape (2 tube, 3 ball, 4 standing tube).
+      const big = type === 'nsub', q = big ? 1.45 : 1, L = big ? 17 : 11, W = 2.6 * q, red = [0.62, 0.12, 0.1], dkP = dk(P, 0.8);
+      B.push([0, 0.2, 0, W, W, L, P, 0, 2], [0, 0.2, -L / 2, W, W, 3.6 * q, P, 0, 3], [0, 0.2, L / 2, W * 0.92, W * 0.92, 5 * q, P, 0, 3]);
+      B.push([0, -0.62 * q + 0.2, 0, W * 0.72, W * 0.5, L * 0.96, red, 0, 2], [0, 1.3 * q + 0.2, 0, 1.0 * q, 0.1, L * 0.8, dkP, 0]);
+      B.push([0, 2.1 * q, -1.0 * q, 1.0 * q, 1.7 * q, 3.0 * q, dkP, 0, 4], [0, 3.0 * q, -1.0 * q, 1.06 * q, 0.1, 3.06 * q, K, 0, 4]);
+      B.push([0.1, 3.6 * q, -1.2 * q, 0.14, 1.3 * q, 0.14, GY, 0, 4], [-0.2, 3.4 * q, -0.5 * q, 0.1, 0.9 * q, 0.1, GY, 0, 4], [0.1, 4.25 * q, -1.26 * q, 0.2, 0.16, 0.3, K, 0]);
+      two(B, 0.95 * q, 2.3 * q, -1.0 * q, 1.1 * q, 0.1, 0.8 * q, dkP); two(B, 1.5 * q, 0.2, L / 2 + 0.6 * q, 1.7 * q, 0.12, 1.1 * q, dkP);
+      B.push([0, 1.3 * q + 0.1, L / 2 + 0.7 * q, 0.12, 1.5 * q, 1.1 * q, dkP, 0], [0, -0.9 * q + 0.2, L / 2 + 0.7 * q, 0.12, 1.2 * q, 1.0 * q, dkP, 0]);
+      B.push([0, 0.2, L / 2 + 2.45 * q, 0.5, 0.5, 0.5, GY, 0, 3], [0, 0.2, L / 2 + 2.5 * q, 0.2, 1.7 * q, 0.1, K, 0], [0, 0.2, L / 2 + 2.5 * q, 1.7 * q, 0.2, 0.1, K, 0]);
+      B.push([0.5 * q, 0.55, -L / 2 - 1.2 * q, 0.42 * q, 0.42 * q, 0.5, K, 0, 2], [-0.5 * q, 0.55, -L / 2 - 1.2 * q, 0.42 * q, 0.42 * q, 0.5, K, 0, 2]);
+      for (const z of [-0.26, -0.08, 0.1]) { B.push([W / 2 - 0.02, 0.6, L * z, 0.1, 0.34, 0.34, LAMP, 1, 3], [-W / 2 + 0.02, 0.6, L * z, 0.1, 0.34, 0.34, LAMP, 1, 3]); }
+      B.push([0, 2.5 * q, -2.5 * q, 0.5 * q, 0.3 * q, 0.1, GLASS, 0.3]);
+      if (big) {
+        // the hatches of the giant missiles, in two rows behind the tower, and a yellow warning band
+        for (let k = 0; k < 4; k++) { B.push([0.55, 1.3 * q + 0.24, 2.2 + k * 1.5, 0.9, 0.12, 0.9, [0.95, 0.55, 0.1], 0, 4], [-0.55, 1.3 * q + 0.24, 2.2 + k * 1.5, 0.9, 0.12, 0.9, [0.95, 0.55, 0.1], 0, 4]); }
+        B.push([0, 0.2, -L * 0.3, W + 0.04, W + 0.04, 0.5, [0.95, 0.8, 0.15], 0, 2], [0, 2.2 * q, -1.0 * q + 0.02, 1.02 * q, 0.5, 3.02 * q, [0.95, 0.8, 0.15], 0, 4]);
+      }
+    } else if (type === 'boat') {
       const wood = [0.62, 0.45, 0.28];
       B.push([0, 0.36, 0.2, 2.0, 0.72, 4.6, P, 0], [0, 0.4, -2.5, 1.5, 0.64, 0.9, P, 0], [0, 0.44, -3.2, 0.9, 0.52, 0.6, P, 0], [0, 0.66, 0.2, 2.06, 0.12, 4.64, WHITE, 0], [0, 0.66, -2.5, 1.56, 0.12, 0.94, WHITE, 0]);
       B.push([0, 0.74, 0.3, 1.7, 0.05, 4.2, wood, 0], [0, 1.0, -0.5, 1.5, 0.5, 0.3, K, 0], [0, 1.5, -0.62, 1.56, 0.56, 0.06, GLASS, 0.2], [0, 1.8, -0.62, 1.6, 0.06, 0.08, K, 0]);
@@ -158,7 +182,7 @@
   function make(def, i) {
     const T = TYPES[def.type], id = World.def.id;
     const army = id === 'ridge' ? SNOW : id === 'dunes' ? TAN : OLIVE;
-    const paint = def.type === 'buggy' || def.type === 'boat' ? BUGGY_COLS[i % BUGGY_COLS.length] : def.type === 'jet' ? [0.62, 0.66, 0.72] : army;
+    const paint = def.type === 'buggy' || def.type === 'boat' ? BUGGY_COLS[i % BUGGY_COLS.length] : def.type === 'jet' ? [0.62, 0.66, 0.72] : def.type === 'sub' ? [0.3, 0.36, 0.4] : def.type === 'nsub' ? [0.13, 0.14, 0.17] : army;
     const v = { id: i, type: def.type, T, home: def, radius: T.r, height: T.h, model: model(def.type, paint, BUGGY_COLS[(i >> 1) % BUGGY_COLS.length]), in: {} };
     reset(v);
     return v;
@@ -168,8 +192,8 @@
     if (v.driver) v.driver.veh = null;
     v.x = d.x; v.y = 0; v.dy = 0; v.z = d.z; v.yaw = d.yaw; v.pit = 0; v.roll = 0; v.vx = v.vy = v.vz = 0; v.spd = 0;
     v.hp = v.T.hp; v.alive = true; v.deadT = 0; v.wreckT = 0; v.driver = null; v.onGround = true; v.hitWall = false; v.air = false;
-    v.cd = 0; v.cd2 = 0; v.cd3 = 0; v.lock = null; v.bombs = v.T.bombMax || 0; v.msl = v.T.mslMax || 0; v.aimYaw = d.yaw; v.aimPit = 0; v.aimP = null; v.flares = FLARE_MAX; v.rotor = 0; v.rotorV = 0; v.idleT = 0; v.sndT = 0; v.side = 1; v.airT = 0; v.lastAtt = null;
-    const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.yaw = d.yaw; q.pitch = 0; q.fire = q.fire2 = q.bomb = false;
+    v.cd = 0; v.cd2 = 0; v.cd3 = 0; v.lock = null; v.bombs = v.T.bombMax || 0; v.msl = v.T.mslMax || 0; v.aimYaw = d.yaw; v.aimPit = 0; v.aimP = null; v.flares = FLARE_MAX; v.rotor = 0; v.rotorV = 0; v.idleT = 0; v.sndT = 0; v.side = 1; v.airT = 0; v.lastAtt = null; v.dep = v.T.surf || 0; v.mines = v.T.mineMax || 0; if (v.T.sub) v.y = v.dy = v.dep;
+    const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.yaw = d.yaw; q.pitch = 0; q.fire = q.fire2 = q.bomb = q.mine = false;
     v.nb = null; v.raw = null; v.sig = ''; v.lastDrv = -1; v.paint = '';
   }
 
@@ -206,7 +230,7 @@
     }
     c.x = px; c.y = py; c.z = pz; c.vx = v.vx * 0.4; c.vz = v.vz * 0.4; c.vy = thrown ? 7 : 0; c.onGround = false;
     if (c.bot) { c.bot.vehCd = TR.G.time + 14; c.bot.repathT = 0; c.bot.veh = null; c.yaw = v.yaw; }
-    const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = q.bomb = false; v.lock = null;
+    const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = q.bomb = q.mine = false; v.lock = null;
     const N = TR.Net;
     if (N.live) { v.nb = null; v.raw = null; if (!quiet && !c.puppet) N.ev(['vl', c.id, v.id, n2(v.x), n2(v.y), n2(v.z), n3(v.yaw), n3(v.pit), n2(v.vx), n2(v.vy), n2(v.vz), n2(v.spd), v.air ? 1 : 0]); }
   }
@@ -340,6 +364,7 @@
     if (v.type === 'jeep') { const p = world(v, 0, 2.33, 0.95); mz[0] = p[0] + dx * 1.4; mz[1] = p[1] + dy * 1.4; mz[2] = p[2] + dz * 1.4; }
     else if (v.type === 'flak') { const p = world(v, 0, 1.6, 0), k = 2.6; mz[0] = p[0] + dx * k; mz[1] = p[1] + dy * k; mz[2] = p[2] + dz * k; }
     else if (v.type === 'tank') { const k = kind === 'cannon' ? 4.4 : 2.2, p = world(v, kind === 'cannon' ? 0 : 0.9, 1.85, -0.1); mz[0] = p[0] + dx * k; mz[1] = p[1] + dy * k; mz[2] = p[2] + dz * k; }
+    else if (v.T.sub) { const p = kind === 'bigmsl' ? world(v, 0, v.T.h + 0.8, 3) : world(v, 0.7 * (v.side = -v.side), 0.55, -(v.type === 'nsub' ? 11.6 : 7.6)); mz[0] = p[0]; mz[1] = p[1]; mz[2] = p[2]; }
     else if (v.type === 'heli') { const p = kind === 'mg' ? world(v, 0, 0.56, -2.6) : world(v, 1.08 * (v.side = -v.side), 0.95, -1.4); mz[0] = p[0]; mz[1] = p[1]; mz[2] = p[2]; }
     else { const p = kind === 'mg' ? world(v, 0.5, 1.1, -4.4) : world(v, 2.2 * (v.side = -v.side), 0.9, -0.8); mz[0] = p[0]; mz[1] = p[1]; mz[2] = p[2]; }
     return mz;
@@ -373,6 +398,7 @@
       const home = lock && lock.alive ? lock : null;
       const n = { wid: g.wid, owner: c, veh: v, vid: v.id, dmg: g.dmg, radius: g.blast, life: g.homing ? 5.5 : 4.5, kind: 'rocket', msl: g.homing ? 1 : 0, home, turn: human ? 2.3 : 0.8, x: ox, y: oy, z: oz, vx: dx * sp, vy: dy * sp, vz: dz * sp };
       if (kind === 'cannon') n.col = [1, 0.8, 0.4];
+      if (T.sub) { n.sea = 1; n.msl = 1; n.life = 7; if (kind === 'bigmsl') { n.big = 2.2; n.vy += 14; } }   // (it may travel under water; the giant one leaps up out of its hatch first)
       if (home) n.hid = home.id;
       if (!TR.Net.live || TR.Net.nade(n)) TR.Nades.list.push(n);
       if (TR.Net.live) TR.Net.ev(['vf', v.id, slot, n2(ox), n2(oy), n2(oz)]);
@@ -449,8 +475,84 @@
     // spray behind it
     if (Math.abs(v.spd) > 6 && Math.random() < dt * Math.abs(v.spd) * 1.6) { const bx = Math.sin(v.yaw), bz = Math.cos(v.yaw), s = (Math.random() - 0.5) * 1.6; FX.puff(v.x + bx * 2.6 + bz * s, 0.1, v.z + bz * 2.6 - bx * s, bx * 2, 2 + Math.random() * 2, bz * 2, 0.6, 0.3, [0.92, 0.97, 1], 0, 1.2); }
   }
+  // A submarine: a boat that can also go down. It cannot come closer to land than the sea bed lets it.
+  function driveSub(v, dt) {
+    const T = v.T, q = v.in, t = TR.G.time, deep = World.deep || 0;
+    const target = q.thr > 0 ? T.max * q.thr : q.thr < 0 ? T.rev * q.thr : 0;
+    v.spd += clamp(target - v.spd, -(q.thr === 0 ? 3 : T.acc) * dt, (q.thr === 0 ? 3 : T.acc) * dt);
+    const grip = clamp(Math.abs(v.spd) / 4, 0.25, 1) * (v.spd < 0 ? -1 : 1);
+    v.yaw += q.steer * T.turn * grip * dt;
+    v.vx = -Math.sin(v.yaw) * v.spd; v.vz = -Math.cos(v.yaw) * v.spd;
+    const px = v.x, pz = v.z, pd = v.dep, up = v.driver ? q.up : 1;   // (with nobody in it, it comes back up by itself)
+    const keel = () => World.bed(v.x, v.z) > v.dep - 1.3;
+    v.dep = clamp(v.dep + up * 4.5 * dt, Math.min(T.surf, -Math.min(T.diveMax, deep - T.h - 1.5)), T.surf);
+    if (keel()) v.dep = Math.max(v.dep, pd);
+    v.y = 0; v.vy = 0;
+    World.move(v, dt);
+    if (v.hitWall || keel()) {
+      if (keel()) { v.x = px; v.z = pz; }
+      if (Math.abs(v.spd) > 8 && v.driver === TR.G.player) A.play('land', 0.8);
+      v.spd *= -0.15;
+    }
+    const top = v.dep > T.surf - 0.3;
+    v.y = v.dep + (top ? Math.sin(t * 1.6 + v.id) * 0.05 : 0); v.dy = v.y; v.vy = (v.dep - pd) / Math.max(dt, 1e-4); v.onGround = true;
+    v.pit += (clamp((v.dep - pd) / Math.max(dt, 1e-4) * 0.03, -0.16, 0.16) * (v.spd < 0 ? -1 : 1) - v.pit) * Math.min(1, 3 * dt);
+    v.roll += (clamp(-q.steer * grip * Math.abs(v.spd) / T.max * 0.1, -0.1, 0.1) - v.roll) * Math.min(1, 4 * dt);
+    // white water behind it while it is at the top
+    if (top && Math.abs(v.spd) > 5 && Math.random() < dt * Math.abs(v.spd) * 1.4) { const bx = Math.sin(v.yaw), bz = Math.cos(v.yaw), s = (Math.random() - 0.5) * 2.4, d = T.r * 2.6; FX.puff(v.x + bx * d + bz * s, 0.1, v.z + bz * d - bx * s, bx * 2, 1.5 + Math.random() * 2, bz * 2, 0.7, 0.3, [0.92, 0.97, 1], 0, 1.2); }
+  }
+  // ---- sea mines: the map's own float in the open water and go off under anybody; one a submarine lays waits for its owner's rivals ----
+  const MINE = { dmg: 260, blast: 9, wid: 'v_mine' };
+  function dropMine(v, c) {
+    if (!v.T.mine || v.cd3 > 0 || v.mines < 1) return;
+    v.cd3 = 1.2; v.mines -= 1;
+    const bx = Math.sin(v.yaw), bz = Math.cos(v.yaw), d = v.radius * 2.6 + 2, L = Veh.mines;
+    L.push({ x: v.x + bx * d, y: Math.min(-0.55, v.y + 0.4), z: v.z + bz * d, owner: c, arm: 2, ph: Math.random() * 6 });
+    const own = L.filter((m) => m.owner);
+    if (own.length > 14) L.splice(L.indexOf(own[0]), 1);
+    if (c === TR.G.player) A.play('magin', 0.7);
+  }
+  function mineBoom(m) {
+    const G = TR.G, ear = G.player, dist = Math.hypot(m.x - ear.x, m.y - ear.y, m.z - ear.z);
+    TR.Nades.blasts.push({ x: m.x, y: m.y + 0.6, z: m.z, life: 0.4, r: MINE.blast, big: true });
+    FX.burst(m.x, 0.3, m.z, [0.92, 0.97, 1], 34, 13, 0.32); FX.burst(m.x, 0.4, m.z, [1, 0.7, 0.25], 20, 9, 0.24);
+    FX.light(m.x, 1, m.z, 26, [2.2, 1.5, 0.7], 0.5);
+    A.play('boom', clamp(1.2 - dist / 70, 0, 1));
+    if (ear.alive) G.shake = Math.max(G.shake || 0, clamp(1.2 - dist / 30, 0, 1));
+  }
+  function mineStep(dt) {
+    const G = TR.G, L = Veh.mines, N = TR.Net;
+    if (!L.length || G.phase !== 'live') return;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const m = L[i], o = m.owner;
+      m.arm -= dt;
+      if (m.arm > 0) continue;
+      let hitV = null, hitC = null;
+      for (const v of Veh.list) {
+        if (!v.alive || v.T.air || (o ? !v.driver || v.driver === o || !TR.foe(o, v.driver) : !v.driver)) continue;
+        if (Math.hypot(v.x - m.x, v.z - m.z) < v.radius + 1.2 && m.y > v.y - 1.2 && m.y < v.y + v.height + 1.2) { hitV = v; break; }
+      }
+      if (!hitV) for (const e of G.chars) {
+        if (!e.alive || e.veh || e === o || (o && !TR.foe(o, e))) continue;
+        if (Math.hypot(e.x - m.x, e.y + 0.9 - m.y, e.z - m.z) < 1.7) { hitC = e; break; }
+      }
+      if (!hitV && !hitC) continue;
+      L.splice(i, 1);
+      if (N.live && !N.isHost) { mineBoom(m); continue; }   // (online, the computer of whoever made the room works out the damage)
+      if (o) {
+        // somebody laid it: it is their explosion, and their knockout
+        const n = { wid: MINE.wid, owner: o, veh: null, dmg: MINE.dmg, radius: MINE.blast, life: 0, kind: 'rocket', sea: 1, x: m.x, y: Math.max(m.y, -1) + 1.2, z: m.z, vx: 0, vy: 0, vz: 0 };
+        if (!N.live || N.nade(n)) TR.Nades.list.push(n);
+      } else {
+        mineBoom(m);
+        for (const v of Veh.list) { if (!v.alive) continue; const d = Math.max(0, Math.hypot(v.x - m.x, v.y + v.height / 2 - m.y, v.z - m.z) - v.radius); if (d < MINE.blast) hurt(v, MINE.dmg * 1.4 * (1 - d / MINE.blast * 0.7), null, MINE.wid); }
+        for (const e of G.chars) { if (!e.alive || e.veh) continue; const d = Math.hypot(e.x - m.x, e.y + 0.9 - m.y, e.z - m.z); if (d < MINE.blast * 0.6) { e.hp = Math.max(1, e.hp - 90 * (1 - d / MINE.blast)); e.lastHitT = G.time; if (e === G.player) A.play('hurt'); } }
+      }
+    }
+  }
   function driveGround(v, dt) {
     const T = v.T, q = v.in;
+    if (T.sub) { driveSub(v, dt); return; }
     if (T.water) { driveBoat(v, dt); return; }
     if (World.water && World.floor(v.x, v.z) < -0.3) v.spd = clamp(v.spd, -3, 3);   // wheels bog down in the sea
     const target = q.thr > 0 ? T.max * q.thr : q.thr < 0 ? T.rev * q.thr : 0;
@@ -573,7 +675,14 @@
       b.vSee = !!best && World.clear(v.x, v.y + T.h, v.z, best.x, best.y + 1.1, best.z) && !TR.Nades.smoked(v.x, v.y + T.h, v.z, best.x, best.y + 1.1, best.z);
     }
     const t = b.vt && b.vt.alive ? b.vt : null;
-    q.fire = q.fire2 = q.bomb = false; q.strafe = 0; q.up = 0;
+    q.fire = q.fire2 = q.bomb = q.mine = false; q.strafe = 0; q.up = 0;
+    if (T.sub) {
+      // a bot captain goes under for a while, comes back up, and leaves a mine behind when a rival is near
+      b.subT = (b.subT === undefined ? 4 + (v.id % 5) * 2 : b.subT) - dt;
+      if (b.subT < -9) b.subT = 7 + Math.random() * 6;
+      q.up = b.subT > 0 ? 1 : -1;
+      if (b.vt && b.vt.alive && Math.hypot(b.vt.x - v.x, b.vt.z - v.z) < 70 && Math.random() < dt * 0.05) q.mine = true;
+    }
     // badly damaged: get out while you can
     if (!T.air && v.hp < T.hp * 0.2) { leave(c, v); return; }
     const tx = t ? t.x : 0, tz = t ? t.z : 0, dx = tx - v.x, dz = tz - v.z, dist = Math.hypot(dx, dz), want = Math.atan2(-dx, -dz);
@@ -624,7 +733,7 @@
       b.revT -= dt; q.thr = -1; q.steer = b.revS;   // stuck: back up and turn
     } else {
       let goal = want;
-      const feel = (a) => World.ray(v.x, v.y + 0.75, v.z, -Math.sin(a), 0, -Math.cos(a), 11);
+      const feel = (a) => T.sub ? (World.bed(v.x - Math.sin(a) * 12, v.z - Math.cos(a) * 12) > v.dep - 2 ? 3 : 99) : World.ray(v.x, v.y + 0.75, v.z, -Math.sin(a), 0, -Math.cos(a), 11);
       const ahead = feel(v.yaw);
       if (ahead < 9.5) { const l = feel(v.yaw + 0.7), r = feel(v.yaw - 0.7); goal = v.yaw + (l > r ? 1 : -1) * (ahead < 4.5 ? 1.4 : 0.8); }
       const d = angDiff(goal, v.yaw);
@@ -670,14 +779,14 @@
       if (pt && !e && FIXED.indexOf(c) < 0) {
         // painted: keep how light or dark the part was, so the shape still reads
         const sh = clamp(0.62 + (c[0] + c[1] + c[2]) / 3, 0.72, 1.08), q = pt.f(p, i);
-        R.box(m2, q[0] * sh * k, q[1] * sh * k, q[2] * sh * k, k < 1 ? 0 : pt.e || 0);
-      } else R.box(m2, c[0] * k, c[1] * k, c[2] * k, k < 1 ? 0 : e);
+        R.box(m2, q[0] * sh * k, q[1] * sh * k, q[2] * sh * k, k < 1 ? 0 : pt.e || 0, p[8]);
+      } else R.box(m2, c[0] * k, c[1] * k, c[2] * k, k < 1 ? 0 : e, p[8]);
     }
   }
   function boxAt(mat, x, y, z, sx, sy, sz, c, e) { M.trs(m1, x, y, z, 0, 0, sx, sy, sz); M.mul(m2, mat, m1); R.box(m2, c[0], c[1], c[2], e || 0); }
 
   const Veh = TR.Veh = {
-    list: [], hitT: 0, scanT: 0, TYPES,
+    list: [], mines: [], mineDef: [], hitT: 0, scanT: 0, TYPES,
     // (the owner's admin panel: the kinds there are, and one more parked where it is asked for)
     typeList() { return Object.keys(TYPES).map((k) => [k, TYPES[k].name]); },
     add(type, x, z, yaw) { if (!TYPES[type] || this.list.length >= 40) return null; const v = make({ type, x, z, yaw: yaw || 0 }, this.list.length); this.list.push(v); return v; },
@@ -686,10 +795,13 @@
     load(def) {
       for (const c of (TR.G && TR.G.chars) || []) c.veh = null;
       this.list = (def.vehicles || []).map(make);
+      this.mineDef = def.mines || []; this.float();
       if (TR.G) TR.G.vehNear = null;
     },
+    // the map's own sea mines, back where they belong
+    float() { this.mines = this.mineDef.map((m, i) => ({ x: m.x, y: -0.55, z: m.z, owner: null, arm: 0, ph: i * 1.7 })); },
     // a new round: everything back on its own spot, whole again
-    reset() { for (const v of this.list) reset(v); if (TR.G) TR.G.vehNear = null; },
+    reset() { for (const v of this.list) reset(v); this.float(); if (TR.G) TR.G.vehNear = null; },
     enter, leave, hurt, mine, state,
     // ---- online: what the other computers tell us ----
     // where a vehicle is right now (ignored for the ones worked out here)
@@ -725,7 +837,7 @@
       v.driver = null; v.nb = null; v.raw = null;
       v.x = f(3, -World.hx, World.hx); v.y = f(4, 0, CEILING + 5); v.z = f(5, -World.hz, World.hz); v.yaw = f(6, -1e4, 1e4); v.pit = f(7, -1.6, 1.6);
       v.vx = f(8, -150, 150); v.vy = f(9, -150, 150); v.vz = f(10, -150, 150); v.spd = f(11, -150, 150); v.air = !!m[12]; v.dy = v.y;
-      const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = q.bomb = false; v.lock = null;
+      const q = v.in; q.thr = q.steer = q.strafe = q.up = 0; q.fire = q.fire2 = q.bomb = q.mine = false; v.lock = null;
     },
     netWreck(v, m) {
       if (!v.alive) return;
@@ -782,7 +894,7 @@
         if ((I.just.KeyC && !I.touch) || I.just.KeyV) { I.just.KeyC = I.just.KeyV = false; G.vehPit = !G.vehPit; TR.save.data.pit = G.vehPit; TR.save.store(); A.play('ui'); }
         q.yaw = c.yaw; q.pitch = c.pitch; q.fire = !!I.L;
         // in the air: E lets bombs go and R (or right click) fires a missile. On the ground E is the second gun.
-        const T = v.T; q.fire2 = !!I.R || !!(T.bomb ? k.KeyR : k.KeyE); q.bomb = !!T.bomb && !!k.KeyE;
+        const T = v.T; q.fire2 = !!I.R || !!(T.bomb || T.mine ? k.KeyR : k.KeyE); q.bomb = !!T.bomb && !!k.KeyE; q.mine = !!T.mine && !!k.KeyE;
         const P = camAim(c, v); setAim(v, P[0], P[1], P[2]);
         if (T.gun2 && GUNS[T.gun2].homing) {
           const oy = v.y + T.h, lx = P[0] - v.x, ly = P[1] - oy, lz = P[2] - v.z, ll = Math.hypot(lx, ly, lz) || 1;
@@ -795,7 +907,7 @@
 
     update(dt) {
       const G = TR.G, N = TR.Net, p = G.player, list = this.list;
-      decoyStep(dt);
+      decoyStep(dt); mineStep(dt);
       // a missile is after you: a warning that beeps faster as it closes in
       let near = 1e9;
       if (p && p.alive && G.phase === 'live') for (const m of chasing(p)) near = Math.min(near, Math.hypot(m.x - (p.veh ? p.veh.x : p.x), m.y - (p.veh ? p.veh.y : p.y), m.z - (p.veh ? p.veh.z : p.z)));
@@ -814,6 +926,7 @@
         v.cd -= dt; v.cd2 -= dt; v.cd3 -= dt;
         const T = v.T;
         if (T.bomb) { v.bombs = Math.min(T.bombMax, v.bombs + dt / T.bombFill); v.msl = Math.min(T.mslMax, v.msl + dt / MSL_FILL); }
+        if (T.mine) { v.mines = Math.min(T.mineMax, v.mines + dt / 7); if (T.mslMax) v.msl = Math.min(T.mslMax, v.msl + dt / 9); }
         if (T.air) { v.flares = Math.min(FLARE_MAX, v.flares + dt / FLARE_FILL); const d = v.driver; if (d && d.bot && d !== p && v.flares >= 1 && Math.random() < dt * 0.9 && chasing(d).length) flare(v, d); }   // (a bot pilot drops one when a missile is after it)
         const own = mine(v);
         if (!own) puppetMove(v, dt);
@@ -827,6 +940,7 @@
             if (v.in.fire) fire(v, c, 0);
             if (v.in.fire2) fire(v, c, 1);
             if (v.in.bomb) dropBomb(v, c);
+            if (v.in.mine) dropMine(v, c);
           }
           v.idleT = 0;
         } else if (own) {
@@ -901,7 +1015,7 @@
           if (riding >= MAX_BOT_RIDERS || (c.bot.vehCd || 0) > G.time || c.bot.target) continue;
           let best = null, bd = 38;
           for (const v of list) {
-            if (!v.alive || v.driver || v.T.fixed || v.T.water || list.length && G.chars.some((e) => e !== c && e.bot && e.bot.veh === v)) continue;
+            if (!v.alive || v.driver || v.T.fixed || (v.T.water && !v.T.sub) || list.length && G.chars.some((e) => e !== c && e.bot && e.bot.veh === v)) continue;
             const d = Math.hypot(v.x - c.x, v.z - c.z);
             if (d < bd) { bd = d; best = v; }
           }
@@ -914,16 +1028,17 @@
     // the camera sits behind and above the vehicle and turns with the mouse
     camera(cam, p, dt) {
       const v = p.veh, T = v.T, cp = Math.cos(p.pitch), fx = -Math.sin(p.yaw) * cp, fy = Math.sin(p.pitch), fz = -Math.cos(p.yaw) * cp;
-      const tx = v.x, ty = v.dy + T.camY, tz = v.z, G = TR.G;
+      const vy = T.sub ? Math.max(v.dy, -1.5) : v.dy;   // (a submarine deep down: the camera stays up above the water and looks down at it)
+      const tx = v.x, ty = vy + T.camY, tz = v.z, G = TR.G;
       if (G.vehPit) {
         // the cockpit: your eyes sit where the driver's head is, and you still look around with the mouse
         const e = v.model.eye, w = world(v, e[0], e[1], e[2]);
-        cam.x = w[0]; cam.y = Math.max(0.3, w[1] + v.dy - v.y); cam.z = w[2];
+        cam.x = w[0]; cam.y = Math.max(0.3, w[1] + vy - v.y); cam.z = w[2];
       } else {
         // The camera is lifted along its own "up", not straight up: the vehicle stays low on the screen however far down you look,
         // so it never hides what the middle of the screen points at (a rival, or where your bombs will land).
         const sp = Math.sin(p.pitch), ux = Math.sin(p.yaw) * sp, uy = cp, uz = Math.cos(p.yaw) * sp, lift = T.camY - T.h * 0.5;
-        const bx = tx + ux * lift, by = v.dy + T.h * 0.5 + uy * lift, bz = tz + uz * lift;
+        const bx = tx + ux * lift, by = vy + T.h * 0.5 + uy * lift, bz = tz + uz * lift;
         let dist = T.cam * (T.jet ? 1 + v.spd / 190 : 1);
         dist = Math.max(1.2, Math.min(dist, World.ray(bx, by, bz, -fx, -fy, -fz, dist + 0.5) - 0.5));
         cam.x = bx - fx * dist; cam.y = Math.max(0.3, by - fy * dist); cam.z = bz - fz * dist;
@@ -971,6 +1086,18 @@
         }
         if (v.type === 'heli' && c && Math.sin(G.time * 9) > 0.3) boxAt(base, 0, 0.6, 0.9, 0.2, 0.14, 0.2, [1, 0.2, 0.2], 1);
       }
+      // sea mines: a dark ball with spikes and a light that blinks (green on the ones you laid yourself)
+      for (const m of this.mines) {
+        if (Math.hypot(m.x - cam.x, m.z - cam.z) > 300) continue;
+        const y = m.y + (m.y > -1 ? Math.sin(G.time * 1.4 + m.ph) * 0.08 : 0), own = m.owner === G.player, on = Math.sin(G.time * 5 + m.ph) > 0;
+        M.trs(m1, m.x, y, m.z, 0, 0, 1.5, 1.5, 1.5); R.box(m1, 0.13, 0.14, 0.16, 0, 3);
+        M.trs(m1, m.x, y, m.z, 0, 0, 2.05, 0.16, 0.16); R.box(m1, 0.3, 0.31, 0.34, 0);
+        M.trs(m1, m.x, y, m.z, 0, 0, 0.16, 0.16, 2.05); R.box(m1, 0.3, 0.31, 0.34, 0);
+        M.trs(m1, m.x, y, m.z, 0, 0, 0.16, 2.05, 0.16); R.box(m1, 0.3, 0.31, 0.34, 0);
+        M.trs(m1, m.x, y, m.z, 0, 0.785, 1.8, 0.14, 0.14); R.box(m1, 0.3, 0.31, 0.34, 0);
+        M.trs(m1, m.x, y, m.z, 0, -0.785, 1.8, 0.14, 0.14); R.box(m1, 0.3, 0.31, 0.34, 0);
+        if (on) { M.trs(m1, m.x, y + 1.08, m.z, 0, 0, 0.26, 0.26, 0.26); if (own) R.box(m1, 0.3, 1, 0.4, 1, 3); else R.box(m1, 1, 0.2, 0.15, 1, 3); }
+      }
       const pv = G.player.veh;
       // the bomb sight: a square on the ground where a bomb would land right now. It turns red when a rival is inside the blast.
       if (pv && pv.alive && pv.T.bomb && pv.y >= BOMB_MIN_Y && !TR.debug.auto && bombSight(pv)) {
@@ -1005,7 +1132,7 @@
       }
       document.body.classList.toggle('vehOn', !!(near || v));
       const mw = $('mslWarn'); if (mw) { const on = live && G.mslNear > 0; mw.classList.toggle('hidden', !on); if (on) { const s = 'MISSILE!  ' + Math.round(G.mslNear) + ' m' + (v && v.T.air ? (v.flares >= 1 ? (touch ? '  \u00b7  tap FLARE' : '  \u00b7  press G for a flare') : '  \u00b7  no flares left') : ''); if (mw.textContent !== s) mw.textContent = s; } }
-      $('hud').classList.toggle('driving', !!v); $('hud').classList.toggle('flying', !!(v && v.T.bomb)); document.body.classList.toggle('airOn', !!(v && v.T.air));
+      $('hud').classList.toggle('driving', !!v); $('hud').classList.toggle('flying', !!(v && (v.T.bomb || v.T.mine))); document.body.classList.toggle('airOn', !!(v && v.T.air));
       box.classList.toggle('hidden', !v);
       const tb = $('tDrive'); if (tb) { const s = v ? 'EXIT' : 'DRIVE'; if (tb.textContent !== s) tb.textContent = s; }
       // the bomb sight: a ring drawn over everything at the place a bomb would land right now (your own vehicle would hide a mark on the ground)
@@ -1026,12 +1153,12 @@
       if (!v) return;
       const T = v.T, hp = Math.max(0, Math.ceil(v.hp)), f = clamp(v.hp / T.hp, 0, 1);
       const kE = G.K ? G.K('aim') : 'E', kR = G.K ? G.K('reload') : 'R', kC = G.K ? G.K('slide') : 'C';
-      const g1n = T.gun ? 'Click ' + GUNS[T.gun].name : '', g2n = T.bomb ? kE + ' drop bombs \u00b7 ' + kR + ' missile' : T.gun2 ? kE + ' ' + GUNS[T.gun2].name : '';
-      const move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : T.fixed ? 'Look to aim' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.bomb ? ' \u00b7 BOMB drop bombs \u00b7 MISSILE missile' : T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 VIEW cockpit \u00b7 EXIT get out'
-        : (T.jet ? 'W faster \u00b7 S slower \u00b7 Mouse steers \u00b7 it lifts off by itself' : T.air ? 'WASD fly \u00b7 Space up \u00b7 Shift down \u00b7 Mouse turns' : T.fixed ? 'Mouse aims \u00b7 it does not move' : 'WASD drive \u00b7 Mouse aims') + (g1n ? ' \u00b7 ' + g1n : '') + (g2n ? ' \u00b7 ' + g2n : '') + (T.air ? ' \u00b7 G flare' : '') + ' \u00b7 ' + kC + ' cockpit view \u00b7 ' + key + ' get out';
-      const info = (T.jet ? Math.round(v.spd * 9) + ' km/h \u00b7 ' + Math.round(v.y) + ' m up' : T.air ? Math.round(v.y) + ' m up' : T.fixed ? 'Double damage to anything that flies' : Math.round(Math.abs(v.spd) * 3.6) + ' km/h')
+      const g1n = T.gun ? 'Click ' + GUNS[T.gun].name : '', g2n = T.bomb ? kE + ' drop bombs \u00b7 ' + kR + ' missile' : T.mine ? kE + ' lay a mine' + (T.gun2 ? ' \u00b7 ' + kR + ' giant missile' : '') : T.gun2 ? kE + ' ' + GUNS[T.gun2].name : '';
+      const move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.sub ? 'Stick drive \u00b7 JUMP up \u00b7 SLIDE dive' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : T.fixed ? 'Look to aim' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.bomb ? ' \u00b7 BOMB drop bombs \u00b7 MISSILE missile' : T.mine ? ' \u00b7 BOMB lay a mine' + (T.gun2 ? ' \u00b7 MISSILE giant missile' : '') : T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 VIEW cockpit \u00b7 EXIT get out'
+        : (T.jet ? 'W faster \u00b7 S slower \u00b7 Mouse steers \u00b7 it lifts off by itself' : T.sub ? 'WASD drive \u00b7 Space up \u00b7 Shift dive \u00b7 Mouse aims' : T.air ? 'WASD fly \u00b7 Space up \u00b7 Shift down \u00b7 Mouse turns' : T.fixed ? 'Mouse aims \u00b7 it does not move' : 'WASD drive \u00b7 Mouse aims') + (g1n ? ' \u00b7 ' + g1n : '') + (g2n ? ' \u00b7 ' + g2n : '') + (T.air ? ' \u00b7 G flare' : '') + ' \u00b7 ' + kC + ' cockpit view \u00b7 ' + key + ' get out';
+      const info = (T.jet ? Math.round(v.spd * 9) + ' km/h \u00b7 ' + Math.round(v.y) + ' m up' : T.sub ? Math.round(Math.abs(v.spd) * 3.6) + ' km/h \u00b7 ' + (v.dep > T.surf - 0.3 ? 'on the surface' : Math.round(-v.dep) + ' m deep') : T.air ? Math.round(v.y) + ' m up' : T.fixed ? 'Double damage to anything that flies' : Math.round(Math.abs(v.spd) * 3.6) + ' km/h')
         + (v.lock && v.lock.alive ? ' \u00b7 MISSILE LOCKED ON' : T.bomb && v.y < BOMB_MIN_Y ? ' \u00b7 take off to drop bombs' : '');
-      const ammo = (T.bomb ? 'BOMBS ' + Math.floor(v.bombs) + '/' + T.bombMax + ' \u00b7 MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') + (T.air ? (T.bomb ? ' \u00b7 ' : '') + 'FLARES ' + Math.floor(v.flares) + '/' + FLARE_MAX : '');
+      const ammo = (T.mine ? 'MINES ' + Math.floor(v.mines) + '/' + T.mineMax + (T.mslMax ? ' \u00b7 GIANT MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') : '') + (T.bomb ? 'BOMBS ' + Math.floor(v.bombs) + '/' + T.bombMax + ' \u00b7 MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') + (T.air ? (T.bomb ? ' \u00b7 ' : '') + 'FLARES ' + Math.floor(v.flares) + '/' + FLARE_MAX : '');
       const txt = T.name + '|' + hp + '|' + info + '|' + move + '|' + ammo;
       if (txt === this.hudTxt) return;
       this.hudTxt = txt;

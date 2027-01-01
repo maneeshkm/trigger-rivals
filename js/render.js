@@ -61,7 +61,36 @@ void main(){
   vec3 n = normalize(vN);
   vec3 base = vColor.rgb;
   float world = step(0.5, uGrid);
-  float metal = 0.0, wood = 0.0;
+  float metal = 0.0, wood = 0.0, rnd = 0.0;
+  if (uGun < 0.5 && vAlpha > 1.5) {
+    // A round thing in the world: 2 = a cylinder lying along its length, 3 = a ball (or an egg), 4 = a cylinder standing up.
+    // The box is only its outline: follow the line of sight from this spot on the box to where it meets the round shape inside.
+    rnd = 1.0;
+    vec3 sc = vScale, q0 = vLocal * vScale, vd = normalize(vW - uCam), dd = vec3(dot(vd, vAx), dot(vd, vAy), dot(vd, vAz)), ln = vLN, nl;
+    if (vAlpha > 3.5) { sc = sc.xzy; q0 = q0.xzy; dd = dd.xzy; ln = ln.xzy; }
+    if (vAlpha > 2.5 && vAlpha < 3.5) {
+      vec3 rad = sc * 0.5, qa = q0 / rad, da = dd / rad;
+      float aa = dot(da, da), bb = 2.0 * dot(qa, da), cc = dot(qa, qa) - 1.0, disc = bb * bb - 4.0 * aa * cc;
+      if (disc < 0.0) discard;
+      float tt = (-bb - sqrt(disc)) / (2.0 * aa);
+      if (tt < -0.001) discard;
+      nl = normalize((q0 + dd * tt) / (rad * rad));
+    } else {
+      vec2 rad = sc.xy * 0.5, qa = q0.xy / rad, da = dd.xy / rad;
+      float cc = dot(qa, qa) - 1.0;
+      if (cc <= 0.0) nl = ln;
+      else {
+        float aa = dot(da, da), bb = 2.0 * dot(qa, da), disc = bb * bb - 4.0 * aa * cc;
+        if (aa < 1e-9 || disc < 0.0) discard;
+        float tt = (-bb - sqrt(disc)) / (2.0 * aa);
+        vec3 hit = q0 + dd * tt;
+        if (tt < 0.0 || abs(hit.z) > sc.z * 0.5) discard;
+        nl = normalize(vec3(hit.xy / (rad * rad), 0.0));
+      }
+    }
+    if (vAlpha > 3.5) nl = nl.xzy;
+    n = normalize(vAx * nl.x + vAy * nl.y + vAz * nl.z);
+  }
   if (uGun > 0.5) {
     // The weapon in your hands. Its edges are rounded off: near an edge the surface leans towards the next side, so light rolls round it.
     vec3 dl = (0.5 - abs(vLocal)) * vScale;
@@ -119,7 +148,7 @@ void main(){
   vec3 lit = base * (uAmb * (0.56 + 0.44 * hemi) + uSunCol * d * 1.25);
   // walls get darker where they meet the ground
   if (world > 0.5 && abs(n.y) < 0.5) lit *= mix(0.8, 1.0, smoothstep(0.0, 0.8, vW.y));
-  lit *= mix(0.8, 1.0, max(edge, uGun));
+  lit *= mix(0.8, 1.0, max(edge, max(uGun, rnd)));
   // a soft shine where the sun bounces towards your eye
   if (uNoFog < 0.5 && d > 0.0) { vec3 h = normalize(normalize(uCam - vW) + uSun); lit += uSunCol * pow(max(dot(n, h), 0.0), 40.0) * 0.16 * sh; }
   // a flash close by (an explosion, gun fire) lights up what is around it for a moment
@@ -376,7 +405,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     const data = new Float32Array(boxes.length * STRIDE), m = M.create();
     boxes.forEach((b, i) => {
       M.trs(m, b.x, b.y, b.z, 0, 0, b.sx, b.sy, b.sz);
-      put(data, i, m, b.c[0], b.c[1], b.c[2], b.e || 0, 1);
+      put(data, i, m, b.c[0], b.c[1], b.c[2], b.e || 0, b.rd || 1);
     });
     gl.bindBuffer(gl.ARRAY_BUFFER, stat.buf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
@@ -390,7 +419,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
   R.shade = function (m, a) { if (shN < MAX_SH) put(sh, shN++, m, 0, 0, 0, 1, a); };
   // A flash of light at a point: rad = how far it reaches.
   R.light = function (x, y, z, rad, r, g, b) { if (lts.length < 24) lts.push([x, y, z, rad, r, g, b]); };
-  R.box = function (m, r, g, b, e) { if (opN < MAX_OP) put(op, opN++, m, r, g, b, e || 0, 1); };
+  R.box = function (m, r, g, b, e, rd) { if (opN < MAX_OP) put(op, opN++, m, r, g, b, e || 0, rd || 1); };   // rd: 2 = a cylinder along its length, 3 = a ball, 4 = a cylinder standing up
   R.glow = function (m, r, g, b, a) { if (blN < MAX_BL) put(bl, blN++, m, r, g, b, 1, a); };
   R.vm = function (m, r, g, b, e, round) { if (vmN < MAX_VM) put(vm, vmN++, m, r, g, b, e || 0, round ? 2 : 1); };   // round: the part is drawn as a real cylinder along its length
 

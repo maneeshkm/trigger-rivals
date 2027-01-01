@@ -1370,6 +1370,7 @@
   };
 
   // ---------- grenades ----------
+  const seaSolid = (x, y, z) => y < World.bed(x, z) + 0.1 || !!World.crash(x, y - 0.1, z, 0.1, 0.2) || Math.abs(x) > World.hx || Math.abs(z) > World.hz;   // (a submarine's missile: it travels under the water too)
   const solid = (x, y, z) => y < 0.1 || !!World.crash(x, y - 0.1, z, 0.1, 0.2) || Math.abs(x) > World.hx || Math.abs(z) > World.hz;
   function flyStep(n, h) {
     n.vy -= 18 * h;
@@ -1419,7 +1420,7 @@
               }
             }
             const nx = n.x + n.vx * h, ny = n.y + n.vy * h, nz = n.z + n.vz * h;
-            if (solid(nx, ny, nz)) { boom = true; break; }
+            if (n.sea ? seaSolid(nx, ny, nz) : solid(nx, ny, nz)) { boom = true; break; }
             n.x = nx; n.y = ny; n.z = nz;
             if (TR.Phys.at(nx, ny, nz) || TR.Veh.at(nx, ny, nz, n.veh)) boom = true;
             for (const e of G.chars) if (e.alive && TR.foe(n.owner, e) && Math.abs(e.x - n.x) < (e.bw || 0.36) + 0.14 && Math.abs(e.z - n.z) < (e.bw || 0.36) + 0.14 && n.y > e.y && n.y < e.y + (e.hh || 1.9) + 0.05) boom = true;
@@ -1570,7 +1571,8 @@
       if (big && ear.alive) G.shake = Math.max(G.shake || 0, TR.clamp(1.25 - Math.hypot(n.x - ear.x, n.y - ear.y - 1, n.z - ear.z) / (R * 3.2), 0, 1));
       FX.burst(n.x, n.y + 0.2, n.z, col, big ? 30 : 8, 9, 0.22); if (big) FX.burst(n.x, n.y + 0.2, n.z, [0.4, 0.4, 0.42], 14, 5, 0.3);
       A.play(o.snd || 'boom', TR.clamp(1.1 - Math.hypot(n.x - ear.x, n.z - ear.z) / 50, 0, 1) * (big ? 1 : 0.4));
-      if (n.y < 0.7 && big) FX.mark(n.x, 0.014, n.z, R * 0.5, 0.02, R * 0.5, o.slow ? [0.75, 0.9, 1] : [0.13, 0.12, 0.12], 22);
+      if (World.deep && n.y < 2.5 && World.floor(n.x, n.z) < 0) FX.burst(n.x, 0.3, n.z, [0.92, 0.97, 1], big ? 30 : 10, 12, 0.3);   // (a column of white water)
+      else if (n.y < 0.7 && big) FX.mark(n.x, 0.014, n.z, R * 0.5, 0.02, R * 0.5, o.slow ? [0.75, 0.9, 1] : [0.13, 0.12, 0.12], 22);
       if (o.toss !== false) TR.Phys.blast(n.x, n.y, n.z, R, n.dmg, n.owner);
       if (!o.slow) TR.Veh.blast(n, R);
       if (World.panes.length) World.burst(n.x, n.y + 0.3, n.z, R * 0.85, n.owner);   // windows near a blast break
@@ -1601,8 +1603,8 @@
           const rocket = n.kind === 'rocket', yaw = Math.atan2(-n.vx, -n.vz), pitch = Math.atan2(n.vy, Math.hypot(n.vx, n.vz));
           if (n.kind === 'bomb' || n.msl) {
             // a bomb is fat and dark with a yellow nose; a missile is thin and white with a red nose
-            const b = n.kind === 'bomb', cp = Math.cos(pitch), fx = -Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(yaw) * cp, w = b ? 0.46 : 0.2, len = b ? 1.1 : 1.0;
-            M.trs(m0, n.x, n.y, n.z, pitch, yaw, w, w, len); if (b) R.box(m0, 0.2, 0.23, 0.2, 0); else R.box(m0, 0.92, 0.92, 0.9, 0);
+            const b = n.kind === 'bomb', cp = Math.cos(pitch), fx = -Math.sin(yaw) * cp, fy = Math.sin(pitch), fz = -Math.cos(yaw) * cp, w = (b ? 0.46 : 0.2) * (n.big || 1), len = (b ? 1.1 : 1.0) * (n.big || 1);
+            M.trs(m0, n.x, n.y, n.z, pitch, yaw, w, w, len); if (b) R.box(m0, 0.2, 0.23, 0.2, 0, 2); else R.box(m0, 0.92, 0.92, 0.9, 0, 2);
             M.trs(m0, n.x + fx * len * 0.55, n.y + fy * len * 0.55, n.z + fz * len * 0.55, pitch, yaw, w * 0.72, w * 0.72, len * 0.22); if (b) R.box(m0, 0.95, 0.75, 0.15, 0); else R.box(m0, 0.9, 0.2, 0.16, 0);
             M.trs(m0, n.x - fx * len * 0.45, n.y - fy * len * 0.45, n.z - fz * len * 0.45, pitch, yaw, w * 1.9, 0.05, len * 0.26); R.box(m0, 0.5, 0.52, 0.55, 0);
             M.trs(m0, n.x - fx * len * 0.45, n.y - fy * len * 0.45, n.z - fz * len * 0.45, pitch, yaw, 0.05, w * 1.9, len * 0.26); R.box(m0, 0.5, 0.52, 0.55, 0);

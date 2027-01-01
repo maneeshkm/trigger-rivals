@@ -7,9 +7,11 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 57;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 58;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['Deep Blue: submarines!', 'A new Free-for-all map: open ocean, a few small round islands and very deep water. Take a Submarine or a huge Nuclear Submarine from a pier. Space comes up, Shift dives. Click fires missiles, E lays a sea mine, and the nuclear one fires a giant missile with R. Keep clear of the mines that float in the sea.'],
+    ['Round shapes', 'The game can now draw real tubes and balls: submarines, missiles, islands, palm trees, rocks and clouds on the new map are round and smooth.'],
     ['Blaze Spike skins', 'A new legendary skin for every weapon: black rock covered in glowing spikes, with the biggest flames in the game and embers floating up. Find it under SKIN on the WEAPONS screen.'],
     ['Skins that come alive', 'Over 100 skins now have a live effect while you hold them: Lava skins burn with real flames, Toxic ones bubble, Glacier ones snow, Galaxy and Royal ones twinkle, robots throw sparks and rocket skins fire their engines. Look for "Live effect" on the skin.'],
     ['A new shape for every weapon', 'Every weapon in the game now has a shaped skin. New ones: penguin, frog, fox, banana and submarine guns, a pencil bat, a guitar axe, a cupcake hammer, a paintbrush spear, crab claws, a rainbow bow and more.'],

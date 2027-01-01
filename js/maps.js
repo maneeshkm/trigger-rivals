@@ -1337,6 +1337,93 @@
         }
       }
     }
+,
+    // Deep water with only a few small round islands. Submarines wait at every pier, and sea mines float in the open water.
+    {
+      id: 'abyss', name: 'Deep Blue', desc: 'Open ocean, a few small islands and very deep water. Submarines at every pier. Watch out for sea mines.',
+      big: true, sea: true, deep: 18, hx: 220, hz: 160, seed: 91, pads: [],
+      spawns: [[{ x: -150, z: -40 }], [{ x: 150, z: 40 }]],
+      pal: { ground: [0.05, 0.3, 0.55], bed: [0.1, 0.2, 0.26], wall: [0.55, 0.74, 0.9] },
+      env: { skyTop: [0.14, 0.45, 0.95], fog: [0.68, 0.87, 0.98], sun: [0.45, 0.8, 0.3], sunCol: [0.9, 0.84, 0.72], amb: [0.5, 0.55, 0.62], fogD: 0.0028, sunDisc: 1 },
+      vehicles: [], mines: [],
+      build(b) {
+        const def = this, hx = def.hx, hz = def.hz, veh = def.vehicles = [], mines = def.mines = [], land = def.land, deep = def.deep, keep = [];
+        const sand = [0.93, 0.85, 0.6], grass = [0.36, 0.64, 0.3], wood = [0.56, 0.41, 0.26], white = [0.95, 0.95, 0.97], rock = [0.45, 0.45, 0.48], leaf = [0.2, 0.58, 0.24], trunk = [0.5, 0.38, 0.24], red = [0.9, 0.22, 0.18], shallow = [0.3, 0.72, 0.84];
+        // every part is made twice: once here and once turned half way round the middle, so both sides get the same map
+        const put = (x, z, sx, sz, h, c, y, rd, e, solid) => { for (const m of [1, -1]) { b.out.push({ x: m * x, y: (y || 0) + h / 2, z: m * z, sx, sy: h, sz, c, e: e || 0, solid: !!solid, rd: rd || 0 }); if (!x && !z) break; } };
+        const park = (type, x, z, yaw) => { veh.push({ type, x, z, yaw }, { type, x: -x, z: -z, yaw: yaw + Math.PI }); keep.push([x, z, 9], [-x, -z, 9]); };
+        const onLand = (x, z, m) => World.shoreOf(land, x, z) < m;
+        const isles = [];
+        // a round island: sand, grass in the middle, pale shallow water round it, and rock all the way down to the sea bed
+        const isle = (x, z, r) => {
+          for (const m of [1, -1]) { land.push([m * x - r, m * z - r, m * x + r, m * z + r, r]); isles.push([m * x, m * z, r]); if (!x && !z) break; }
+          put(x, z, 2 * r + 10, 2 * r + 10, 0.02, shallow, -0.01, 4); put(x, z, 2 * r, 2 * r, 0.06, sand, 0, 4); if (r > 9) put(x, z, 2 * r - 9, 2 * r - 9, 0.08, grass, 0, 4);
+          put(x, z, 2 * r - 1, 2 * r - 1, deep, dk(rock, 0.8), -deep, 4); put(x, z, 2 * r + 9, 2 * r + 9, deep - 5, dk(rock, 0.62), -deep, 4);
+        };
+        // a wooden pier on round posts
+        const deck = (x, z, sx, sz) => {
+          for (const m of [1, -1]) land.push([m * x - sx / 2, m * z - sz / 2, m * x + sx / 2, m * z + sz / 2]);
+          put(x, z, sx, sz, 0.14, wood);
+          const along = sx >= sz, len = along ? sx : sz, wid = along ? sz : sx;
+          for (let u = -len / 2 + 1; u <= len / 2 - 0.5; u += 2) { if (along) put(x + u, z, 0.08, wid, 0.15, dk(wood, 0.72)); else put(x, z + u, wid, 0.08, 0.15, dk(wood, 0.72)); }
+          for (let u = -len / 2 + 1; u <= len / 2 - 0.5; u += 4) for (const q of [-1, 1]) { if (along) put(x + u, z + q * (wid / 2 - 0.1), 0.4, 0.4, 3.6, dk(wood, 0.8), -2.6, 4); else put(x + q * (wid / 2 - 0.1), z + u, 0.4, 0.4, 3.6, dk(wood, 0.8), -2.6, 4); }
+        };
+        const palm = (x, z, q) => {
+          put(x, z, 0.5, 0.5, 4.4 * q, trunk, 0, 4, 0, true);
+          for (const a of [0, 1.05, 2.1, 3.15, 4.2, 5.25]) put(x + Math.cos(a) * 1.3 * q, z + Math.sin(a) * 1.3 * q, 2.2 * q, 1.6 * q, 0.5 * q, dk(leaf, 0.9 + (a % 2) * 0.12), 4.1 * q, 3);
+          put(x, z, 1.5 * q, 1.5 * q, 1.0 * q, dk(leaf, 1.15), 4.1 * q, 3); put(x + 0.3, z + 0.2, 0.36, 0.36, 0.36, [0.4, 0.28, 0.16], 3.85 * q, 3);
+        };
+        const boulder = (x, z, w, h) => { put(x, z, w, w * 0.85, h, rock, -h * 0.35, 3, 0, true); put(x + w * 0.35, z - w * 0.2, w * 0.55, w * 0.5, h * 0.6, dk(rock, 1.15), -h * 0.2, 3); };
+        const bush = (x, z, q) => { put(x, z, 1.7 * q, 1.5 * q, 1.2 * q, dk(leaf, 0.85 + b.rnd() * 0.3), -0.3 * q, 3); };
+
+        // ---- the two home islands, each with a pier, two submarines, a nuclear submarine and a speedboat ----
+        isle(-150, -40, 24);
+        deck(-114, -40, 26, 3.4); park('sub', -108, -34.6, -Math.PI / 2); park('sub', -108, -45.4, -Math.PI / 2);
+        deck(-150, -2, 3.4, 30); park('nsub', -156.4, 6, Math.PI); park('boat', -145.2, 8, Math.PI);
+        // a round look-out tower in the middle of the home island
+        put(-150, -40, 5, 5, 5, white, 0, 4, 0, true); put(-150, -40, 6, 6, 0.4, red, 5, 4); put(-150, -40, 3.4, 3.4, 2.2, white, 5.4, 4); put(-150, -40, 4.2, 4.2, 2.2, red, 7.6, 3); put(-150, -40, 0.8, 0.8, 0.8, [1, 0.9, 0.5], 9.9, 3, 1);
+        // ---- the middle island: a lighthouse, and a nuclear submarine on each side ----
+        isle(0, 0, 17);
+        put(0, 0, 5.4, 5.4, 1.2, dk(rock, 0.9), 0, 4, 0, true);
+        for (let k = 0; k < 6; k++) put(0, 0, 4 - k * 0.3, 4 - k * 0.3, 2.6, k % 2 ? red : white, 1.2 + k * 2.6, 4, 0, k === 0);
+        put(0, 0, 3.6, 3.6, 0.3, dk(rock, 0.5), 16.8, 4); put(0, 0, 2, 2, 1.8, [1, 0.95, 0.6], 17.1, 4, 1); put(0, 0, 3, 3, 1.8, red, 18.6, 3);
+        deck(30, 0, 28, 3.4); park('nsub', 36, 6.4, -Math.PI / 2);
+        // ---- four little islands: a submarine and a speedboat at each ----
+        isle(-62, 92, 13); deck(-62, 70, 3.4, 20); park('sub', -67.6, 66, 0); park('boat', -57.4, 64, 0);
+        isle(-88, -112, 11); deck(-66, -112, 24, 3.4); park('sub', -60, -106.4, -Math.PI / 2);
+        isle(70, -20, 8);
+        keep.push([-150, -40, 5], [150, 40, 5], [0, 0, 5]);
+
+        // ---- palms, boulders and bushes on the islands ----
+        const free = (x, z, m) => !keep.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2] + m);
+        for (const I of isles) {
+          const n = Math.round(I[2] * 0.55);
+          for (let i = 0, got = 0; i < 300 && got < n; i++) {
+            const a = b.rnd() * 6.283, d = Math.sqrt(b.rnd()) * (I[2] - 2.5), x = I[0] + Math.cos(a) * d, z = I[1] + Math.sin(a) * d;
+            if (x > 0 || (x === 0 && z > 0) || !free(x, z, 1.5) || World.shoreOf(land.filter((q) => !q[4]), x, z) < 3) continue;   // (one half only: put() makes the twin)
+            const kind = got % 4;
+            if (kind === 0 || kind === 2) palm(x, z, 0.85 + b.rnd() * 0.5); else if (kind === 1) boulder(x, z, 1.8 + b.rnd() * 2, 1.4 + b.rnd() * 1.2); else bush(x, z, 0.8 + b.rnd() * 0.6);
+            keep.push([x, z, 2], [-x, -z, 2]); got++;
+          }
+        }
+        // ---- the open sea: lines of foam, round rocks that stick out, buoys and sea mines ----
+        const spot = () => [-(b.rnd()) * (hx - 10), (b.rnd() * 2 - 1) * (hz - 10)];
+        for (let i = 0; i < 90; i++) { const [x, z] = spot(); if (onLand(x, z, 8)) continue; put(x, z, 4 + b.rnd() * 7, 0.4, 0.012, [0.5, 0.78, 0.92], 0.0); }
+        for (let i = 0, n = 0; i < 300 && n < 5; i++) { const [x, z] = spot(); if (onLand(x, z, 30) || !free(x, z, 22)) continue; const w = 3 + b.rnd() * 4; land.push([x - w * 0.4, z - w * 0.4, x + w * 0.4, z + w * 0.4, w * 0.4], [-x - w * 0.4, -z - w * 0.4, -x + w * 0.4, -z + w * 0.4, w * 0.4]); put(x, z, w, w * 0.9, w * 1.1, dk(rock, 0.85), -w * 0.5, 3, 0, true); put(x, z, w * 0.9, w * 0.9, deep, dk(rock, 0.6), -deep, 4); keep.push([x, z, 8], [-x, -z, 8]); n++; }
+        for (const p of [[-100, 20], [-40, -50], [-30, 50], [-180, 60], [-120, -90], [-10, -110]]) { put(p[0], p[1], 1.1, 1.1, 1.0, red, -0.3, 4); put(p[0], p[1], 0.2, 0.2, 1.5, [0.2, 0.22, 0.26], 0.7, 4); put(p[0], p[1], 0.4, 0.4, 0.4, [1, 0.5, 0.3], 2.2, 3, 1); }
+        for (let i = 0, n = 0; i < 600 && n < 13; i++) { const [x, z] = spot(); if (onLand(x, z, 26) || !free(x, z, 20) || mines.some((m) => Math.hypot(m.x - x, m.z - z) < 30)) continue; mines.push({ x, z }, { x: -x, z: -z }); n++; }
+        // ---- far islands beyond the walls, and round clouds ----
+        for (let i = 0; i < 14; i++) {
+          const side = i % 2, u = (b.rnd() * 2 - 1), w = 50 + b.rnd() * 50, h = 14 + b.rnd() * 26, off = 50 + b.rnd() * 60;
+          const x = side ? u * (hx + 40) : hx + off, z = side ? hz + off : u * (hz + 40);
+          put(x, z, w * 1.3, w, 1.2, sand, 0, 4); put(x, z, w, w * 0.8, h * 2, dk(leaf, 0.8), -h * 0.9, 3); put(x + w * 0.2, z - 2, w * 0.5, w * 0.45, h * 2.4, dk(rock, 1.05), -h, 3);
+        }
+        for (let i = 0; i < 26; i++) {
+          const x = (b.rnd() * 2 - 1) * (hx + 140), z = (b.rnd() * 2 - 1) * (hz + 140), y = 105 + b.rnd() * 40, w = 24 + b.rnd() * 26, d = 14 + b.rnd() * 14;
+          for (const q of [[0, 0, 1, 1], [0.3, 0.12, 0.7, 1.2], [-0.32, -0.1, 0.6, 0.8], [0.05, 0.25, 0.55, 0.9]]) b.out.push({ x: x + w * q[0], y: y + q[3] * 2, z: z + d * q[1], sx: w * q[2], sy: 6 * q[3], sz: d * q[2], c: [1, 1, 1], e: 0, solid: false, rd: 3 });
+        }
+      }
+    }
   ];
 
   // ---------- hide and seek maps ----------
@@ -1675,7 +1762,7 @@
       box(x, z, sx, sz, h, c, o) {
         o = o || {};
         const y0 = o.y || 0, j = o.flat ? 0 : (rnd() - 0.5) * 0.07;
-        out.push({ x, y: y0 + h / 2, z, sx, sy: h, sz, c: [c[0] + j, c[1] + j, c[2] + j], e: o.e || 0, solid: o.solid !== false });
+        out.push({ x, y: y0 + h / 2, z, sx, sy: h, sz, c: [c[0] + j, c[1] + j, c[2] + j], e: o.e || 0, solid: o.solid !== false, rd: o.rd || 0 });   // rd: drawn round (2 lying cylinder, 3 ball, 4 standing cylinder)
       },
       sym(x, z, sx, sz, h, c, o) { this.box(x, z, sx, sz, h, c, o); this.box(-x, -z, sx, sz, h, c, o); },
       // a pane of window glass: you see and shoot through it, you cannot walk through it, and it breaks
@@ -1688,23 +1775,40 @@
   const World = TR.World = {
     def: null, hx: 0, hz: 0, boxes: [], panes: [], grid: null, pads: [], spawns: null, mini: null, grav: 0,
 
-    // How deep the ground is here: 0 on land, down to -0.6 in the sea (it slopes at the beach).
-    floor(x, z) {
+    // How far this spot is from the nearest land (0 = on land). A piece of land is a rectangle, or a circle when it has a fifth number (its radius).
+    shore(x, z) {
       const L = this.water;
-      if (!L) return 0;
       let best = 1e9;
       for (let i = 0; i < L.length; i++) {
-        const q = L[i], dx = x < q[0] ? q[0] - x : x > q[2] ? x - q[2] : 0, dz = z < q[1] ? q[1] - z : z > q[3] ? z - q[3] : 0;
-        if (!dx && !dz) return 0;
-        const d = dx > dz ? dx + dz * 0.4 : dz + dx * 0.4;
+        const q = L[i];
+        let d;
+        if (q[4]) { d = Math.hypot(x - (q[0] + q[2]) / 2, z - (q[1] + q[3]) / 2) - q[4]; if (d <= 0) return 0; }
+        else {
+          const dx = x < q[0] ? q[0] - x : x > q[2] ? x - q[2] : 0, dz = z < q[1] ? q[1] - z : z > q[3] ? z - q[3] : 0;
+          if (!dx && !dz) return 0;
+          d = dx > dz ? dx + dz * 0.4 : dz + dx * 0.4;
+        }
         if (d < best) best = d;
       }
-      return -Math.min(0.6, best * 0.5);
+      return best;
+    },
+    shoreOf(L, x, z) { const w = this.water; this.water = L; const d = L.length ? this.shore(x, z) : 1e9; this.water = w; return d; },   // (the same, for a list of land that is still being built)
+    // How deep your feet go here: 0 on land, down to -0.6 in the sea (it slopes at the beach). In deep water you swim, with your head out.
+    floor(x, z) {
+      if (!this.water) return 0;
+      const d = this.shore(x, z);
+      return d ? -Math.min(this.deep ? 1.25 : 0.6, d * 0.5) : 0;
+    },
+    // How deep the sea bed is here (what a submarine can hit)
+    bed(x, z) {
+      if (!this.water) return 0;
+      const d = this.shore(x, z);
+      return d ? -Math.min(this.deep || 0.6, d * (this.deep ? 1.5 : 0.5)) : 0;
     },
     // wading: slower the deeper you stand
     wade(e) { return this.water && e.y < -0.2 ? 0.62 : 1; },
     load(def) {
-      this.def = def; this.hx = def.hx; this.hz = def.hz; this.big = !!def.big;
+      this.def = def; this.hx = def.hx; this.hz = def.hz; this.big = !!def.big; this.deep = def.deep || 0;   // deep: a map of deep water, this many metres down
       const b = builder(def), P = def.pal, hx = def.hx, hz = def.hz;
       if (def.sea) def.land = [];
       def.build(b);
@@ -1714,7 +1818,7 @@
       b.box(0, hz + 0.5, 2 * hx + 2, 1, 6, P.wall, { flat: true });
       b.box(-hx - 0.5, 0, 1, 2 * hz, 6, P.wall, { flat: true });
       b.box(hx + 0.5, 0, 1, 2 * hz, 6, P.wall, { flat: true });
-      b.out.push({ x: 0, y: -0.25, z: 0, sx: 2 * hx + 2, sy: 0.5, sz: 2 * hz + 2, c: P.ground, e: 0, solid: false });
+      b.out.push({ x: 0, y: -0.25 - this.deep, z: 0, sx: 2 * hx + 2, sy: 0.5, sz: 2 * hz + 2, c: this.deep ? P.bed : P.ground, e: 0, solid: false });
       for (let t = 0; t < 2 && def.bases; t++) {
         const f = def.bases[t], tc = TR.TEAM_COL[t];
         const zone = [TR.lerp(P.ground[0], tc[0], 0.35), TR.lerp(P.ground[1], tc[1], 0.35), TR.lerp(P.ground[2], tc[2], 0.35)];
@@ -1764,7 +1868,7 @@
       c.width = Math.round(this.hx * 2 * s); c.height = Math.round(this.hz * 2 * s);
       const g = c.getContext('2d');
       g.fillStyle = 'rgba(10,14,26,0.72)'; g.fillRect(0, 0, c.width, c.height);
-      if (this.water) { g.fillStyle = 'rgba(214,196,130,0.55)'; for (const q of this.water) g.fillRect((q[0] + this.hx) * s, (q[1] + this.hz) * s, (q[2] - q[0]) * s, (q[3] - q[1]) * s); }
+      if (this.water) { g.fillStyle = 'rgba(214,196,130,0.55)'; for (const q of this.water) { if (q[4]) { g.beginPath(); g.arc(((q[0] + q[2]) / 2 + this.hx) * s, ((q[1] + q[3]) / 2 + this.hz) * s, q[4] * s, 0, 6.3); g.fill(); } else g.fillRect((q[0] + this.hx) * s, (q[1] + this.hz) * s, (q[2] - q[0]) * s, (q[3] - q[1]) * s); } }
       g.fillStyle = 'rgba(255,255,255,0.3)';
       for (const b of this.boxes) {
         if (b.maxy < 0.9 || b.miny > 1.9 || Math.abs(b.minx) > this.hx || Math.abs(b.minz) > this.hz) continue;   // (not a roof or the top of a doorway)
@@ -1871,6 +1975,12 @@
     },
     glassReset() { for (const p of this.panes) { p.on = true; p.t = 0; p.box.miny = p.y0; p.box.maxy = p.y1; } },
     drawGlass(cam) {
+      if (this.deep) {
+        // the top of the deep water: one big see-through sheet, so you can make out a submarine below it
+        const P = this.def.pal.ground;
+        TR.M.trs(this.wm || (this.wm = TR.M.create()), 0, -0.03, 0, 0, 0, 2 * this.hx + 2, 0.04, 2 * this.hz + 2);
+        TR.R.glass(this.wm, P[0], P[1], P[2], 0.66);
+      }
       const ps = this.panes;
       for (let k = 0; k < ps.length; k++) {
         const p = ps[k];
@@ -1935,7 +2045,7 @@
     // Distance to the first wall or floor along a ray, capped at maxT. (Window glass does not count: see shot.)
     ray(ox, oy, oz, dx, dy, dz, maxT) {
       let best = maxT;
-      if (dy < -1e-6) { const t = -oy / dy; if (t >= 0 && t < best) best = t; }
+      if (dy < -1e-6) { const t = -(oy + this.deep) / dy; if (t >= 0 && t < best) best = t; }
       const G = this.grid, C = G.C, nx = G.nx, nz = G.nz, cells = G.cells, wide = G.wide, rb = TR.rayBox;
       for (let k = 0; k < wide.length; k++) {
         const b = wide[k];

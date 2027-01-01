@@ -1900,7 +1900,7 @@
   function draw() {
     R.begin();
     if (wv) {   // the weapon viewer: only the empty room behind the weapon, nothing walking through the picture
-      TR.Pol.shadows(); if (World.panes.length) World.drawGlass(G.cam);
+      TR.Pol.shadows(); if (World.panes.length || World.deep) World.drawGlass(G.cam);
       drawInspect(); R.render(G.cam, TR.Plus.env(envNow(), 0)); return;
     }
     drawPads(); drawWeather();
@@ -1914,7 +1914,7 @@
     }
     TR.Veh.draw(); if (G.inMatch) { TR.More.draw(); TR.Team.draw(); }
     TR.Plus.draw(); TR.Fun.draw(); TR.Party.draw();
-    TR.Phys.draw(); FX.draw(); TR.Pol.shadows(); if (World.panes.length) World.drawGlass(G.cam);
+    TR.Phys.draw(); FX.draw(); TR.Pol.shadows(); if (World.panes.length || World.deep) World.drawGlass(G.cam);
     if (G.inMatch) { TR.Nades.draw(G.player); if (!G.player.emote && !G.player.veh && !G.podium && !G.replay && !G.player.prop && !G.player.ride) drawViewmodel(); }
     R.render(G.cam, TR.Plus.env(envNow(), G.paused ? 0 : G.dt || 0));
   }
