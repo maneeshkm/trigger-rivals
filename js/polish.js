@@ -7,9 +7,11 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 58;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 59;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['Real-looking vehicles', 'Every vehicle was rebuilt with round wheels, round barrels and sloped armour. The jet has twin tails, a bubble canopy and swept wings. The helicopter has a long round cabin and wheels. The buggy has huge tyres and a roll bar. The anti-air gun has one long barrel on four legs.'],
+    ['16 new army vehicles', 'Find the army depot on the big Free-for-all maps: Quad Bike, Army 4x4, Armoured Car, Scout Car, Armoured Truck, Transport Truck, Ambulance (heals you), Command Truck (radar), Missile Launcher, Rocket Truck, Armoured Carrier, Fighting Vehicle, Howitzer, Anti-Air Tank, Amphibious Carrier (it swims) and Bridge Layer.'],
     ['Deep Blue: submarines!', 'A new Free-for-all map: open ocean, a few small round islands and very deep water. Take a Submarine or a huge Nuclear Submarine from a pier. Space comes up, Shift dives. Click fires missiles, E lays a sea mine, and the nuclear one fires a giant missile with R. Keep clear of the mines that float in the sea.'],
     ['Round shapes', 'The game can now draw real tubes and balls: submarines, missiles, islands, palm trees, rocks and clouds on the new map are round and smooth.'],
     ['Blaze Spike skins', 'A new legendary skin for every weapon: black rock covered in glowing spikes, with the biggest flames in the game and embers floating up. Find it under SKIN on the WEAPONS screen.'],

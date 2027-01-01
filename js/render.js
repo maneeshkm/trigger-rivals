@@ -67,7 +67,8 @@ void main(){
     // The box is only its outline: follow the line of sight from this spot on the box to where it meets the round shape inside.
     rnd = 1.0;
     vec3 sc = vScale, q0 = vLocal * vScale, vd = normalize(vW - uCam), dd = vec3(dot(vd, vAx), dot(vd, vAy), dot(vd, vAz)), ln = vLN, nl;
-    if (vAlpha > 3.5) { sc = sc.xzy; q0 = q0.xzy; dd = dd.xzy; ln = ln.xzy; }
+    if (vAlpha > 4.5) { sc = sc.zyx; q0 = q0.zyx; dd = dd.zyx; ln = ln.zyx; }
+    else if (vAlpha > 3.5) { sc = sc.xzy; q0 = q0.xzy; dd = dd.xzy; ln = ln.xzy; }
     if (vAlpha > 2.5 && vAlpha < 3.5) {
       vec3 rad = sc * 0.5, qa = q0 / rad, da = dd / rad;
       float aa = dot(da, da), bb = 2.0 * dot(qa, da), cc = dot(qa, qa) - 1.0, disc = bb * bb - 4.0 * aa * cc;
@@ -88,7 +89,7 @@ void main(){
         nl = normalize(vec3(hit.xy / (rad * rad), 0.0));
       }
     }
-    if (vAlpha > 3.5) nl = nl.xzy;
+    if (vAlpha > 4.5) nl = nl.zyx; else if (vAlpha > 3.5) nl = nl.xzy;
     n = normalize(vAx * nl.x + vAy * nl.y + vAz * nl.z);
   }
   if (uGun > 0.5) {

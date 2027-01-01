@@ -8,11 +8,28 @@
   const TYPES = {
     buggy: { name: 'Buggy', hp: 320, r: 1.25, h: 1.5, max: 27, acc: 20, rev: 9, turn: 2.3, cam: 6.4, camY: 2.5, tip: 'Very fast. Run your rivals over', help: 'drive' },
     jeep: { name: 'Army Jeep', hp: 550, r: 1.45, h: 1.9, max: 21, acc: 14, rev: 8, turn: 1.9, cam: 7.2, camY: 3.1, gun: 'mg', tip: 'A machine gun on the back', help: 'drive' },
-    tank: { name: 'Tank', hp: 1500, r: 2.0, h: 2.3, max: 11, acc: 8, rev: 6, turn: 1.25, cam: 10, camY: 4.3, gun: 'cannon', gun2: 'mg', tip: 'Slow, tough, with a big cannon', help: 'drive' },
+    tank: { name: 'Tank', track: true, hp: 1500, r: 2.0, h: 2.3, max: 11, acc: 8, rev: 6, turn: 1.25, cam: 10, camY: 4.3, gun: 'cannon', gun2: 'mg', tip: 'Slow, tough, with a big cannon', help: 'drive' },
     heli: { name: 'Helicopter', hp: 650, r: 1.9, h: 2.8, max: 23, cam: 11, camY: 3.6, gun: 'mg', gun2: 'missile', bomb: 1.6, bombMax: 6, bombFill: 2.4, mslMax: 4, air: true, tip: 'Fly anywhere. Gun, bombs and missiles', help: 'heli' },
     flak: { name: 'Anti-Air Gun', hp: 700, r: 1.5, h: 2.2, max: 0, acc: 1, rev: 0, turn: 0, cam: 7.5, camY: 4.1, gun: 'flak', fixed: true, tip: 'Sit in it to shoot jets and helicopters out of the sky', help: 'drive' },
     jet: { name: 'Jet', hp: 480, r: 2.1, h: 1.9, max: 64, cam: 13, camY: 3.4, gun: 'mg', gun2: 'missile', bomb: 3.5, bombMax: 8, bombFill: 2, mslMax: 4, air: true, jet: true, tip: 'The fastest thing in the sky. Bombs and missiles', help: 'jet' },
     boat: { name: 'Speedboat', hp: 380, r: 1.5, h: 1.5, max: 25, acc: 11, rev: 6, turn: 1.6, cam: 7.6, camY: 3.0, gun: 'mg', water: true, tip: 'Fast on the water. A machine gun on the bow', help: 'drive' },
+    // the army vehicles (build 59)
+    atv: { name: 'Quad Bike', hp: 220, r: 0.9, h: 1.2, max: 29, acc: 22, rev: 9, turn: 2.5, cam: 5.4, camY: 2.2, tip: 'Tiny and very fast', help: 'drive' },
+    hmv: { name: 'Army 4x4', hp: 650, r: 1.55, h: 2.2, max: 22, acc: 14, rev: 8, turn: 1.8, cam: 7.6, camY: 3.4, gun: 'mg', tip: 'Wide and quick, with a gunner on the roof', help: 'drive' },
+    mrap: { name: 'Armoured Car', hp: 1250, r: 1.7, h: 3.0, max: 18, acc: 11, rev: 7, turn: 1.6, cam: 8.6, camY: 4.2, gun: 'mg', tip: 'Tall and very tough, with a gun turret on the roof', help: 'drive' },
+    recon: { name: 'Scout Car', hp: 700, r: 1.6, h: 2.1, max: 24, acc: 15, rev: 8, turn: 1.7, cam: 7.8, camY: 3.4, gun: 'auto', tip: 'Six wheels, fast, with a quick-firing cannon', help: 'drive' },
+    atruck: { name: 'Armoured Truck', hp: 900, r: 1.8, h: 3.1, max: 17, acc: 10, rev: 6, turn: 1.4, cam: 9.4, camY: 4.4, gun: 'mg', tip: 'A steel box on wheels with a roof gun', help: 'drive' },
+    truck: { name: 'Transport Truck', hp: 750, r: 1.8, h: 3.0, max: 18, acc: 10, rev: 6, turn: 1.4, cam: 9.4, camY: 4.4, tip: 'No gun. Big and heavy: run rivals over', help: 'drive' },
+    ambo: { name: 'Ambulance', hp: 700, r: 1.8, h: 3.0, max: 20, acc: 12, rev: 7, turn: 1.5, cam: 9.0, camY: 4.3, heal: 22, tip: 'No gun. It heals you while you drive it', help: 'drive' },
+    cmd: { name: 'Command Truck', hp: 850, r: 1.8, h: 3.1, max: 16, acc: 10, rev: 6, turn: 1.4, cam: 9.6, camY: 4.6, gun: 'mg', radar: true, tip: 'Its radar shows every rival on your map', help: 'drive' },
+    mlv: { name: 'Missile Launcher', hp: 800, r: 1.9, h: 3.0, max: 14, acc: 9, rev: 6, turn: 1.3, cam: 10, camY: 4.8, gun: 'rocket', gun2: 'missile', mslMax: 4, tip: 'Rockets, and guided missiles that follow their target', help: 'drive' },
+    rart: { name: 'Rocket Truck', hp: 800, r: 1.9, h: 3.0, max: 14, acc: 9, rev: 6, turn: 1.3, cam: 10, camY: 4.8, gun: 'salvo', tip: 'Twelve tubes: rockets one after another', help: 'drive' },
+    apc: { name: 'Armoured Carrier', hp: 1100, r: 1.9, h: 2.3, max: 15, acc: 10, rev: 6, turn: 1.4, cam: 9, camY: 4, gun: 'mg', track: true, tip: 'A tough steel box on tracks', help: 'drive' },
+    ifv: { name: 'Fighting Vehicle', hp: 1200, r: 1.9, h: 2.5, max: 14, acc: 9, rev: 6, turn: 1.35, cam: 9.4, camY: 4.2, gun: 'auto', gun2: 'missile', mslMax: 2, track: true, tip: 'Tracks, a quick-firing cannon and two guided missiles', help: 'drive' },
+    spg: { name: 'Howitzer', hp: 1100, r: 2.0, h: 2.9, max: 9, acc: 7, rev: 5, turn: 1.1, cam: 11, camY: 4.8, gun: 'howitzer', track: true, tip: 'Very slow to fire, but the biggest bang on land', help: 'drive' },
+    aav: { name: 'Anti-Air Tank', hp: 1000, r: 1.9, h: 2.8, max: 12, acc: 8, rev: 6, turn: 1.25, cam: 9.6, camY: 4.4, gun: 'flak', track: true, tip: 'An anti-air gun that can drive', help: 'drive' },
+    amph: { name: 'Amphibious Carrier', hp: 1000, r: 2.0, h: 2.4, max: 13, acc: 9, rev: 6, turn: 1.3, cam: 9.6, camY: 4.2, gun: 'mg', track: true, amph: true, tip: 'Drives on land and swims across water', help: 'drive' },
+    bridge: { name: 'Bridge Layer', hp: 1800, r: 2.1, h: 2.7, max: 9, acc: 7, rev: 5, turn: 1.1, cam: 12, camY: 5, track: true, tip: 'No gun. The toughest thing on tracks', help: 'drive' },
     // submarines: they go under the water (Space up, Shift down). They have no gun, only missiles and sea mines.
     sub: { name: 'Submarine', hp: 800, r: 2.4, h: 2.6, max: 15, acc: 6, rev: 5, turn: 0.9, cam: 15, camY: 5, gun: 'torp', water: true, sub: true, mine: true, mineMax: 3, diveMax: 13, surf: -0.9, tip: 'Dives under the water. Missiles and sea mines', help: 'drive' },
     nsub: { name: 'Nuclear Submarine', hp: 1600, r: 3.4, h: 3.8, max: 19, acc: 6, rev: 5, turn: 0.7, cam: 22, camY: 7, gun: 'torp', gun2: 'bigmsl', mslMax: 2, water: true, sub: true, mine: true, mineMax: 4, diveMax: 12, surf: -1.3, tip: 'Huge, fast and tough. Missiles, sea mines and a giant missile', help: 'drive' }
@@ -26,15 +43,20 @@
     // a missile follows the rival it is locked on to; a bomb just falls
     missile: { name: 'missiles', rate: 1.1, dmg: 130, blast: 5.5, speed: 72, wid: 'v_missile', snd: 'rocket', homing: true },
     bomb: { name: 'bombs', dmg: 180, blast: 8, wid: 'v_bomb' },
+    auto: { name: 'quick cannon', rate: 3.5, dmg: 34, range: 300, spread: 0.01, wid: 'v_auto', snd: 'thump' },
+    howitzer: { name: 'howitzer', rate: 0.28, dmg: 270, blast: 10, speed: 80, wid: 'v_howitzer', snd: 'thump' },
+    salvo: { name: 'rockets', rate: 2.6, dmg: 85, blast: 5, speed: 60, wid: 'v_salvo', snd: 'rocket' },
     // what a submarine fires: a missile that also travels under water, and (nuclear submarines only) a giant missile that follows its target
     torp: { name: 'missile', rate: 0.8, dmg: 140, blast: 6, speed: 48, wid: 'v_torp', snd: 'rocket' },
     bigmsl: { name: 'giant missile', rate: 0.15, dmg: 330, blast: 14, speed: 55, wid: 'v_bigmsl', snd: 'rocket', homing: true }
   };
   // what the knockout feed says when a vehicle did it
-  TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_missile: 'MISSILE', v_bomb: 'BOMB', v_ram: 'RUN OVER', v_wreck: 'WRECK', airstrike: 'AIR STRIKE', v_flak: 'ANTI-AIR GUN', v_torp: 'SUB MISSILE', v_bigmsl: 'GIANT MISSILE', v_mine: 'SEA MINE' };
+  TR.VEH_WEP = { v_mg: 'VEHICLE GUN', v_cannon: 'TANK SHELL', v_rocket: 'ROCKET', v_missile: 'MISSILE', v_bomb: 'BOMB', v_ram: 'RUN OVER', v_wreck: 'WRECK', airstrike: 'AIR STRIKE', v_flak: 'ANTI-AIR GUN', v_torp: 'SUB MISSILE', v_bigmsl: 'GIANT MISSILE', v_mine: 'SEA MINE', v_auto: 'QUICK CANNON', v_howitzer: 'HOWITZER SHELL', v_salvo: 'ROCKET' };
   const MAX_BOT_RIDERS = 5, CEILING = 125, TAKEOFF = 26, JET_SLOW = 32, JET_CRUISE = 46, BOMB_G = 24, BOMB_MIN_Y = 2.5, MSL_FILL = 4;
   // where your eyes are in the cockpit view (x right, y up, z back, nose towards -z)
-  const EYES = { buggy: [0, 1.66, -0.05], jeep: [-0.45, 2.02, -0.25], tank: [0, 2.85, 0.2], heli: [0, 1.8, -1.45], jet: [0, 2.05, -1.85], flak: [0, 2.3, 0], boat: [0, 1.75, 0.55], sub: [0, 4.3, -1.0], nsub: [0, 6.2, -1.6] };
+  const EYES = { buggy: [0, 1.66, -0.05], jeep: [-0.45, 2.02, -0.25], tank: [0, 2.85, 0.2], heli: [0, 1.8, -1.45], jet: [0, 2.05, -1.85], flak: [0, 2.3, 0], boat: [0, 1.75, 0.55], sub: [0, 4.3, -1.0], nsub: [0, 6.2, -1.6],
+    atv: [0, 1.75, 0.15], hmv: [-0.5, 2.0, -0.3], mrap: [-0.55, 2.3, -0.8], recon: [0, 2.6, 0.3], atruck: [-0.55, 2.55, -1.6], truck: [-0.55, 2.55, -1.6], ambo: [-0.55, 2.55, -1.6], cmd: [-0.55, 2.55, -1.6], mlv: [-0.55, 2.55, -1.6], rart: [-0.55, 2.55, -1.6],
+    apc: [0, 2.7, -0.5], ifv: [0, 2.9, 0.2], spg: [0, 3.4, 1.0], aav: [0, 3.1, 0], amph: [0, 2.9, -0.4], bridge: [-0.5, 3.0, -1.6] };
 
   // ---------- how they look: lists of boxes [x, y, z, width, height, length, colour, glow], nose towards -z ----------
   const K = [0.12, 0.12, 0.14], GY = [0.46, 0.48, 0.52], LAMP = [1, 0.95, 0.7], GLASS = [0.45, 0.75, 0.95], WHITE = [0.93, 0.93, 0.9], SKIN = [0.96, 0.8, 0.64];
@@ -42,8 +64,119 @@
   const dk = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
   const BUGGY_COLS = [[0.95, 0.5, 0.12], [0.2, 0.6, 0.95], [0.95, 0.8, 0.15], [0.9, 0.22, 0.22], [0.3, 0.75, 0.35], [0.7, 0.35, 0.9]];
   const two = (l, x, y, z, sx, sy, sz, c, e) => { l.push([x, y, z, sx, sy, sz, c, e || 0], [-x, y, z, sx, sy, sz, c, e || 0]); };
+  // ---------- round and tilted parts (build 59) ----------
+  // A part can also have a round shape and a tilt: [..., colour, glow, shape, pitch, yaw].
+  // shape: 2 a tube along its length, 3 a ball, 4 a tube standing up, 5 a tube lying across (a wheel, an axle)
+  const S1 = (l, x, y, z, sx, sy, sz, c, rd, e, pi, ya) => { l.push([x, y, z, sx, sy, sz, c, e || 0, rd || 0, pi || 0, ya || 0]); };
+  const S2 = (l, x, y, z, sx, sy, sz, c, rd, e, pi, ya) => { S1(l, x, y, z, sx, sy, sz, c, rd, e, pi, ya); S1(l, -x, y, z, sx, sy, sz, c, rd, e, pi, -(ya || 0)); };
+  // a pair of wheels: a fat tyre, a rim and a hub
+  function wheels(l, x, z, r, w) {
+    S2(l, x, r, z, w, 2 * r, 2 * r, K, 5); S2(l, x, r, z, w * 0.6, 2 * r + 0.04, 2 * r + 0.04, [0.07, 0.07, 0.08], 5);
+    S2(l, x + w * 0.5, r, z, 0.05, r * 1.15, r * 1.15, GY, 5); S2(l, x + w * 0.5 + 0.02, r, z, 0.05, r * 0.4, r * 0.4, K, 5);
+  }
+  // a pair of tank tracks: a belt round two wheels, road wheels along it and a guard on top
+  function tracks(l, x, len, w, P) {
+    const r = 0.5, n = Math.max(4, Math.round(len / 0.95));
+    S2(l, x, r, 0, w, 2 * r, len - 2 * r, K); S2(l, x, r, -(len / 2 - r), w, 2 * r, 2 * r, K, 5); S2(l, x, r, len / 2 - r, w, 2 * r, 2 * r, K, 5);
+    for (let i = 0; i < n; i++) { const z = -(len / 2 - r) + (len - 2 * r) * i / (n - 1), e = i === 0 || i === n - 1; S2(l, x + w / 2, e ? r + 0.06 : 0.38, z, 0.06, e ? 0.56 : 0.66, e ? 0.56 : 0.66, GY, 5); S2(l, x + w / 2 + 0.02, e ? r + 0.06 : 0.38, z, 0.06, 0.2, 0.2, K, 5); }
+    S2(l, x, 2 * r + 0.05, 0, w + 0.12, 0.07, len + 0.1, P);
+  }
+  // a machine gun: round barrel, ammo box, handles (and a shield on some)
+  function mgGun(P, shield) {
+    const g = [[0, 0, -0.2, 0.2, 0.22, 0.8, K, 0], [0.2, -0.02, 0, 0.2, 0.24, 0.3, dk(P, 0.8), 0], [0, 0, 0.3, 0.4, 0.06, 0.06, K, 0]];
+    S1(g, 0, 0.02, -0.98, 0.09, 0.09, 0.9, GY, 2); S1(g, 0, 0.02, -1.42, 0.13, 0.13, 0.12, K, 2);
+    if (shield) g.push([0, 0.1, -0.52, 0.7, 0.5, 0.05, P, 0]);
+    return g;
+  }
+  // a gunner's ring on a roof with a shielded machine gun
+  function roofGun(md, x, y, z, P) {
+    md.tp = [x, y, z]; md.turret = []; S1(md.turret, 0, 0.06, 0, 1.0, 0.12, 1.0, K, 4); md.turret.push([0, 0.34, 0.5, 0.8, 0.5, 0.06, dk(P, 0.8), 0]); S2(md.turret, 0.45, 0.34, 0.1, 0.06, 0.5, 0.8, dk(P, 0.8));
+    md.bp = [0, 0.5, -0.2]; md.barrel = mgGun(P, true); md.mzK = 1.6;
+  }
+  // ---------- the wheeled army vehicles: a cab, a body and whatever they carry ----------
+  const truckKinds = { hmv: 1, atruck: 1, truck: 1, mlv: 1, recon: 1, ambo: 1, mrap: 1, rart: 1, cmd: 1 };
+  const RED = [0.85, 0.12, 0.12], CANVAS = [0.42, 0.44, 0.32];
+  function nose(B, w, y, z, P) {   // grille, two round lamps and a bumper
+    B.push([0, y, z, w * 0.5, 0.42, 0.06, K, 0], [0, y - 0.42, z - 0.06, w + 0.1, 0.2, 0.16, GY, 0]);
+    S2(B, w * 0.36, y + 0.02, z - 0.02, 0.24, 0.24, 0.1, LAMP, 2, 1);
+  }
+  function truck(type, md, P, accent) {
+    const B = md.body, D = dk(P, 0.82), D2 = dk(P, 0.66);
+    if (type === 'hmv') {
+      // wide and low, with a sloping back and a gunner on the roof
+      wheels(B, 1.08, -1.5, 0.52, 0.42); wheels(B, 1.08, 1.45, 0.52, 0.42);
+      B.push([0, 1.08, 0, 2.1, 0.6, 4.3, P, 0], [0, 1.45, -1.45, 1.9, 0.2, 1.4, P, 0], [0, 1.78, 0.25, 2.0, 0.72, 2.0, P, 0], [0, 1.45, 1.75, 2.0, 0.16, 0.9, D, 0]);
+      S1(B, 0, 1.8, -0.8, 1.8, 0.66, 0.05, GLASS, 0, 0.2, 0.32); S2(B, 1.01, 1.86, 0.1, 0.04, 0.4, 0.7, GLASS, 0, 0.2); S1(B, 0, 1.78, 1.5, 2.0, 0.08, 1.0, P, 0, 0, -0.62);
+      S2(B, 1.08, 1.12, -1.5, 0.46, 0.08, 1.2, D); S2(B, 1.08, 1.12, 1.45, 0.46, 0.08, 1.2, D); nose(B, 1.9, 1.15, -2.17, P);
+      S1(B, 0.8, 2.6, 1.0, 0.03, 1.2, 0.03, K, 4); S1(B, -0.55, 1.58, -1.2, 0.5, 0.03, 0.5, WHITE, 4);
+      roofGun(md, 0, 2.14, 0.3, P); md.crewT = false; md.crew = [-0.5, 1.2, -0.1];
+    } else if (type === 'mrap') {
+      // tall and heavily armoured, with a V-shaped belly and a boxy gun turret on the roof
+      wheels(B, 1.12, -1.6, 0.62, 0.46); wheels(B, 1.12, 1.5, 0.62, 0.46);
+      B.push([0, 1.0, 0, 1.5, 0.5, 4.4, D2, 0], [0, 1.85, 0.45, 2.3, 1.4, 3.3, P, 0], [0, 1.6, -1.85, 2.1, 0.9, 1.3, P, 0], [0, 1.45, -2.52, 1.3, 0.62, 0.06, K, 0]);
+      S2(B, 0.95, 1.1, 0, 0.5, 0.1, 4.2, D, 0, 0, 0, 0); S1(B, 0.55, 2.15, -1.24, 0.95, 0.56, 0.05, GLASS, 0, 0.2, 0.28); S1(B, -0.55, 2.15, -1.24, 0.95, 0.56, 0.05, GLASS, 0, 0.2, 0.28);
+      S2(B, 1.16, 2.15, -0.5, 0.04, 0.4, 0.6, GLASS, 0, 0.2); S2(B, 1.16, 2.15, 0.6, 0.04, 0.36, 0.5, GLASS, 0, 0.2); S2(B, 0.8, 1.72, -2.52, 0.28, 0.24, 0.08, LAMP, 0, 1);
+      B.push([0, 0.95, -2.6, 2.3, 0.3, 0.2, D2, 0], [0, 1.7, 2.12, 1.1, 1.1, 0.05, D, 0]); S2(B, 1.3, 2.0, -1.2, 0.08, 0.3, 0.16, K); S2(B, 1.12, 1.25, -1.6, 0.5, 0.08, 1.4, D); S2(B, 1.12, 1.25, 1.5, 0.5, 0.08, 1.4, D);
+      S2(B, 0.7, 2.58, 1.6, 0.5, 0.1, 0.8, D2); S1(B, 0.9, 3.3, 1.8, 0.03, 1.5, 0.03, K, 4);
+      md.tp = [0, 2.55, 0.2]; md.turret = [[0, 0.42, 0.2, 1.3, 0.8, 1.4, P, 0], [0, 0.42, -0.52, 1.3, 0.8, 0.06, D, 0], [0, 0.86, 0.2, 1.1, 0.06, 1.2, D2, 0]]; S1(md.turret, 0, 0.04, 0, 1.4, 0.1, 1.4, K, 4);
+      md.bp = [0, 0.5, -0.5]; md.barrel = mgGun(P); md.mzK = 1.7; md.crew = [-0.55, 1.5, -0.6];
+    } else if (type === 'recon') {
+      // a low six-wheeled scout with a small turret and a fast-firing cannon
+      for (const z of [-1.7, 0, 1.7]) wheels(B, 1.05, z, 0.54, 0.4);
+      B.push([0, 1.15, 0.2, 2.0, 0.7, 4.4, P, 0], [0, 0.95, -2.2, 2.0, 0.4, 0.6, D, 0], [0, 1.1, 2.42, 1.8, 0.6, 0.05, D2, 0]);
+      S1(B, 0, 1.28, -2.15, 2.0, 0.1, 1.3, P, 0, 0, -0.5); S2(B, 0.75, 1.15, -2.5, 0.2, 0.2, 0.12, LAMP, 2, 1); S2(B, 1.05, 1.22, 0, 0.46, 0.06, 4.6, D); B.push([-0.5, 1.52, -1.2, 0.6, 0.05, 0.6, D, 0]);
+      md.tp = [0, 1.5, 0.3]; md.turret = []; S1(md.turret, 0, 0.28, 0, 1.5, 0.56, 1.6, P, 4); md.turret.push([0, 0.3, -0.7, 0.6, 0.4, 0.4, D, 0]); S1(md.turret, 0.35, 0.62, 0.2, 0.5, 0.12, 0.5, D, 4); S1(md.turret, -0.5, 1.1, 0.5, 0.03, 1.1, 0.03, K, 4);
+      md.bp = [0, 0.3, -0.7]; md.barrel = []; S1(md.barrel, 0, 0, -1.0, 0.12, 0.12, 1.9, K, 2); S1(md.barrel, 0, 0, -0.4, 0.2, 0.2, 0.7, D, 2); md.mzK = 2.8;
+    } else {
+      // the trucks: a bonnet and cab in front, and a different back for each job
+      const six = type !== 'atruck' && type !== 'ambo', eight = type === 'mlv';
+      wheels(B, 1.1, -2.3, 0.56, 0.42);
+      if (eight) { wheels(B, 1.1, -0.9, 0.56, 0.42); wheels(B, 1.1, 1.3, 0.56, 0.42); wheels(B, 1.1, 2.6, 0.56, 0.42); }
+      else if (six) { wheels(B, 1.1, 1.1, 0.56, 0.42); wheels(B, 1.1, 2.4, 0.56, 0.42); } else wheels(B, 1.1, 1.8, 0.56, 0.42);
+      const cab = type === 'ambo' ? P : P;
+      B.push([0, 0.98, 0.2, 1.4, 0.3, 6.0, D2, 0], [0, 1.55, -2.55, 1.9, 0.8, 1.1, cab, 0], [0, 2.0, -1.45, 2.2, 1.7, 1.3, cab, 0]);
+      S1(B, 0, 2.42, -2.12, 1.9, 0.62, 0.05, GLASS, 0, 0.2, 0.16); S2(B, 1.11, 2.42, -1.5, 0.04, 0.5, 0.7, GLASS, 0, 0.2); S2(B, 1.25, 2.3, -2.0, 0.06, 0.3, 0.16, K);
+      S2(B, 1.1, 1.18, -2.3, 0.46, 0.08, 1.3, D); nose(B, 1.9, 1.55, -3.12, P); B.push([0, 0.8, 3.25, 2.2, 0.2, 0.14, GY, 0]); S2(B, 0.85, 1.1, 3.3, 0.2, 0.14, 0.05, [1, 0.25, 0.2], 0, 0.6);
+      S2(B, 1.18, 0.95, 0.2, 0.3, 0.4, 0.9, K, 2);
+      if (type === 'truck') {
+        // open bed with a canvas cover over hoops
+        B.push([0, 1.3, 1.25, 2.3, 0.3, 4.0, P, 0]); S2(B, 1.12, 1.75, 1.25, 0.06, 0.6, 4.0, P); B.push([0, 1.75, 3.24, 2.3, 0.6, 0.06, P, 0]);
+        S1(B, 0, 2.05, 1.25, 2.3, 1.9, 3.9, CANVAS, 2); B.push([0, 1.9, 1.25, 2.26, 0.5, 3.9, CANVAS, 0]); for (const z of [-0.5, 1.25, 3.0]) S1(B, 0, 2.05, z, 2.36, 1.96, 0.08, dk(CANVAS, 0.8), 2);
+      } else if (type === 'atruck') {
+        B.push([0, 2.05, 1.3, 2.3, 1.7, 3.6, D, 0], [0, 2.95, 1.3, 2.1, 0.1, 3.4, D2, 0], [0, 1.95, 3.12, 1.2, 1.3, 0.05, D2, 0]); S2(B, 1.16, 2.3, 0.6, 0.04, 0.16, 0.5, K); S2(B, 1.16, 2.3, 2.0, 0.04, 0.16, 0.5, K);
+        roofGun(md, 0, 3.0, 0.9, P);
+      } else if (type === 'ambo') {
+        // a white box with red crosses and a blue light
+        B.push([0, 2.1, 1.3, 2.3, 1.8, 3.6, P, 0], [0, 2.0, 3.12, 1.6, 1.4, 0.05, D, 0]);
+        for (const s of [-1, 1]) { B.push([s * 1.16, 2.2, 1.3, 0.03, 1.1, 1.1, WHITE, 0], [s * 1.18, 2.2, 1.3, 0.03, 0.8, 0.26, RED, 0.2], [s * 1.18, 2.2, 1.3, 0.03, 0.26, 0.8, RED, 0.2]); }
+        B.push([0, 3.01, 1.3, 1.2, 0.03, 1.2, WHITE, 0], [0, 3.03, 1.3, 0.9, 0.03, 0.28, RED, 0.2], [0, 3.03, 1.3, 0.28, 0.03, 0.9, RED, 0.2], [0, 2.3, -2.13, 0.5, 0.03, 0.03, RED, 0]);
+        S1(B, 0, 2.95, -1.45, 0.3, 0.24, 0.3, [0.3, 0.5, 1], 3, 1);
+      } else if (type === 'cmd') {
+        // a radio room on wheels: aerials and a radar dish
+        B.push([0, 2.1, 1.5, 2.3, 1.8, 3.8, P, 0], [0, 2.0, 3.42, 1.2, 1.4, 0.05, D, 0]); S2(B, 1.16, 2.4, 1.0, 0.04, 0.3, 0.6, GLASS, 0, 0.2);
+        S1(B, 0.8, 4.0, 0.2, 0.04, 2.0, 0.04, K, 4); S1(B, -0.8, 3.8, 0.2, 0.04, 1.6, 0.04, K, 4); S1(B, 0.8, 3.7, 3.0, 0.04, 1.4, 0.04, K, 4);
+        S1(B, 0, 3.25, 1.8, 0.16, 0.5, 0.16, GY, 4); S1(B, 0, 3.8, 1.8, 1.5, 1.0, 0.3, WHITE, 3); S1(B, 0, 3.8, 1.62, 0.12, 0.12, 0.4, K, 2); B.push([0, 3.06, 2.8, 0.8, 0.12, 0.6, D2, 0], [0.4, 3.02, 0.6, 0.3, 0.06, 0.06, [0.4, 1, 0.6], 1]);
+        roofGun(md, 0, 2.86, -1.45, P);
+      } else if (type === 'mlv') {
+        // a flat bed with a turning launcher: a box of four guided missiles
+        B.push([0, 1.3, 1.1, 2.3, 0.3, 4.6, P, 0]);
+        md.tp = [0, 1.5, 1.4]; md.turret = []; S1(md.turret, 0, 0.1, 0, 1.8, 0.2, 1.8, K, 4); S2(md.turret, 0.7, 0.55, 0.3, 0.2, 0.9, 0.6, D);
+        md.bp = [0, 0.95, 0.3]; md.barrel = [[0, 0.1, -0.3, 1.9, 1.1, 3.6, P, 0], [0, 0.1, -0.3, 1.94, 0.1, 3.5, D2, 0], [0, 0.1, -0.3, 0.1, 1.14, 3.5, D2, 0]];
+        for (const x of [-0.48, 0.48]) for (const y of [-0.18, 0.38]) { S1(md.barrel, x, y, -2.12, 0.5, 0.42, 0.06, K, 2); S1(md.barrel, x, y, -2.1, 0.3, 0.3, 0.4, WHITE, 3); }
+        md.mzK = 2.6;
+      } else if (type === 'rart') {
+        // rocket artillery: a turning rack of twelve tubes
+        B.push([0, 1.3, 1.25, 2.3, 0.3, 4.0, P, 0]);
+        md.tp = [0, 1.5, 1.5]; md.turret = []; S1(md.turret, 0, 0.1, 0, 1.8, 0.2, 1.8, K, 4); S2(md.turret, 0.8, 0.5, 0.4, 0.16, 0.8, 0.5, D);
+        md.bp = [0, 0.9, 0.4]; md.barrel = [[0, 0, 0.9, 1.7, 1.2, 0.2, D2, 0], [0, -0.62, -0.3, 1.7, 0.08, 3.0, D2, 0]];
+        for (let ix = 0; ix < 4; ix++) for (let iy = 0; iy < 3; iy++) { const x = -0.63 + ix * 0.42, y = -0.38 + iy * 0.4; S1(md.barrel, x, y, -0.4, 0.38, 0.38, 3.2, D, 2); S1(md.barrel, x, y, -2.01, 0.28, 0.28, 0.04, K, 2); }
+        md.mzK = 2.4;
+      }
+      if (!md.crew) md.crew = null;
+    }
+  }
   function model(type, P, accent) {
-    const B = [], md = { body: B };
+    const B = [], md = { body: B }, D = dk(P, 0.82), D2 = dk(P, 0.66);
     if (type === 'sub' || type === 'nsub') {
       // all round: a long tube with a ball at each end, a tower on top and fins at the back. The ninth number is the round shape (2 tube, 3 ball, 4 standing tube).
       const big = type === 'nsub', q = big ? 1.45 : 1, L = big ? 17 : 11, W = 2.6 * q, red = [0.62, 0.12, 0.1], dkP = dk(P, 0.8);
@@ -64,74 +197,153 @@
       }
     } else if (type === 'boat') {
       const wood = [0.62, 0.45, 0.28];
-      B.push([0, 0.36, 0.2, 2.0, 0.72, 4.6, P, 0], [0, 0.4, -2.5, 1.5, 0.64, 0.9, P, 0], [0, 0.44, -3.2, 0.9, 0.52, 0.6, P, 0], [0, 0.66, 0.2, 2.06, 0.12, 4.64, WHITE, 0], [0, 0.66, -2.5, 1.56, 0.12, 0.94, WHITE, 0]);
-      B.push([0, 0.74, 0.3, 1.7, 0.05, 4.2, wood, 0], [0, 1.0, -0.5, 1.5, 0.5, 0.3, K, 0], [0, 1.5, -0.62, 1.56, 0.56, 0.06, GLASS, 0.2], [0, 1.8, -0.62, 1.6, 0.06, 0.08, K, 0]);
-      two(B, 0.45, 1.0, 0.75, 0.6, 0.5, 0.18, K); two(B, 0.98, 0.95, 0.6, 0.06, 0.3, 2.8, dk(P, 0.8)); two(B, 0.5, 0.82, -3.0, 0.16, 0.12, 0.06, LAMP, 1);
-      B.push([0, 0.95, 2.35, 0.9, 0.8, 0.5, K, 0], [0, 1.38, 2.35, 0.7, 0.08, 0.4, GY, 0], [0, 0.2, 2.65, 0.3, 0.7, 0.2, GY, 0], [0.8, 1.5, 2.3, 0.04, 1.4, 0.04, GY, 0], [0.8, 2.05, 2.5, 0.03, 0.26, 0.4, accent || [1, 0.3, 0.2], 0.2]);
-      md.tp = [0, 0.78, -1.9]; md.turret = [[0, 0.3, 0, 0.14, 0.6, 0.14, K, 0]];
-      md.bp = [0, 0.68, 0]; md.barrel = [[0, 0, -0.2, 0.2, 0.22, 0.8, K, 0], [0, 0.02, -0.98, 0.08, 0.08, 0.8, GY, 0], [0.2, -0.02, 0, 0.2, 0.24, 0.3, dk(P, 0.8), 0], [0, 0, 0.3, 0.4, 0.06, 0.06, K, 0]];
+      // a hull with a rounded, pointed bow
+      B.push([0, 0.36, 0.6, 2.0, 0.72, 3.8, P, 0]); S1(B, 0, 0.36, -1.3, 2.0, 0.72, 4.4, P, 3); S1(B, 0, 0.62, -1.3, 2.06, 0.26, 4.5, WHITE, 3);
+      B.push([0, 0.66, 0.6, 2.06, 0.12, 3.84, WHITE, 0], [0, 0.74, 0.5, 1.7, 0.05, 3.8, wood, 0], [0, 1.0, -0.5, 1.5, 0.5, 0.3, K, 0]);
+      S1(B, 0, 1.48, -0.55, 1.56, 0.6, 0.05, GLASS, 0, 0.2, 0.4); S1(B, 0, 1.76, -0.44, 1.6, 0.06, 0.06, K, 5);
+      two(B, 0.45, 1.0, 0.75, 0.6, 0.5, 0.18, K); S2(B, 0.98, 1.0, 0.7, 0.06, 0.06, 2.8, GY, 2); for (const z of [-0.6, 0.7, 2.0]) S2(B, 0.98, 0.88, z, 0.05, 0.26, 0.05, GY, 4);
+      S2(B, 0.5, 0.82, -3.0, 0.16, 0.16, 0.1, LAMP, 2, 1);
+      B.push([0, 0.95, 2.45, 0.7, 0.8, 0.5, K, 0], [0, 0.2, 2.75, 0.3, 0.7, 0.2, GY, 0]); S1(B, 0, 1.42, 2.45, 0.78, 0.5, 0.7, GY, 3); S1(B, 0, 0.05, 2.95, 0.4, 0.4, 0.14, K, 2);
+      S1(B, 0.8, 1.5, 2.2, 0.04, 1.4, 0.04, GY, 4); B.push([0.8, 2.05, 2.4, 0.03, 0.26, 0.4, accent || [1, 0.3, 0.2], 0.2]);
+      md.tp = [0, 0.78, -1.9]; md.turret = []; S1(md.turret, 0, 0.3, 0, 0.14, 0.6, 0.14, K, 4);
+      md.bp = [0, 0.68, 0]; md.barrel = mgGun(P);
       md.crew = [0, 0.7, 0.45];
     } else if (type === 'buggy') {
-      two(B, 0.86, 0.42, -1.08, 0.36, 0.84, 0.84, K); two(B, 0.9, 0.46, 1.08, 0.42, 0.92, 0.92, K);
-      two(B, 1.06, 0.42, -1.08, 0.05, 0.36, 0.36, GY); two(B, 1.13, 0.46, 1.08, 0.05, 0.4, 0.4, GY);
-      B.push([0, 0.56, 0, 1.3, 0.16, 2.8, dk(P, 0.8), 0], [0, 0.74, -1.2, 1.0, 0.3, 0.8, P, 0], [0, 0.5, -1.66, 1.5, 0.12, 0.12, GY, 0]);
-      two(B, 0.34, 0.8, -1.61, 0.2, 0.16, 0.06, LAMP, 1);
-      B.push([0, 0.95, 0.42, 0.7, 0.6, 0.16, K, 0], [0, 0.7, 0.12, 0.7, 0.12, 0.5, K, 0], [0, 0.88, 1.08, 0.9, 0.45, 0.6, GY, 0]);
-      two(B, 0.3, 1.15, 1.34, 0.1, 0.1, 0.44, K);
-      two(B, 0.64, 1.22, -0.4, 0.08, 1.2, 0.08, K); two(B, 0.64, 1.22, 0.62, 0.08, 1.2, 0.08, K); two(B, 0.64, 1.82, 0.11, 0.08, 0.08, 1.1, K);
-      B.push([0, 1.82, -0.4, 1.36, 0.08, 0.08, K, 0], [0, 1.82, 0.62, 1.36, 0.08, 0.08, K, 0], [0, 1.02, -0.5, 0.3, 0.3, 0.05, K, 0]);
-      two(B, 0.67, 0.82, 0.1, 0.06, 0.34, 1.6, P);
-      B.push([0.6, 2.3, 1.25, 0.03, 1.5, 0.03, GY, 0], [0.6, 2.95, 1.38, 0.03, 0.2, 0.3, [1, 0.3, 0.2], 0.3]);
+      // big chunky tyres, an angular body, a windscreen and a roll bar
+      wheels(B, 0.98, -1.15, 0.58, 0.46); wheels(B, 0.98, 1.15, 0.58, 0.46);
+      B.push([0, 0.66, 0, 1.3, 0.2, 3.0, D2, 0], [0, 0.96, -1.1, 1.36, 0.36, 1.2, P, 0], [0, 0.88, -1.76, 0.9, 0.3, 0.06, K, 0]);
+      S1(B, 0, 1.0, -1.7, 1.36, 0.46, 0.1, D, 0, 0, -0.35); S2(B, 0.5, 0.95, -1.78, 0.22, 0.22, 0.1, LAMP, 2, 1); S1(B, 0, 0.6, -1.88, 1.6, 0.13, 0.13, GY, 5);
+      S2(B, 0.98, 1.28, -1.15, 0.52, 0.07, 1.2, P); S2(B, 0.98, 1.28, 1.15, 0.52, 0.07, 1.2, P);
+      B.push([0, 0.95, 0.25, 1.4, 0.5, 1.5, P, 0], [0, 1.0, 1.35, 1.36, 0.42, 0.9, D, 0], [0, 1.0, 0.45, 0.7, 0.6, 0.16, K, 0], [0, 0.78, 0.15, 0.7, 0.12, 0.5, K, 0]);
+      S1(B, 0, 1.47, -0.5, 1.3, 0.6, 0.05, GLASS, 0, 0.2, 0.35); S1(B, 0, 1.76, -0.4, 1.36, 0.07, 0.07, K, 5); S2(B, 0.66, 1.46, -0.5, 0.07, 0.64, 0.07, K, 0, 0, 0.35);
+      S2(B, 0.64, 1.58, 0.6, 0.09, 0.85, 0.09, K, 4); S1(B, 0, 2.0, 0.6, 1.36, 0.09, 0.09, K, 5); S2(B, 0.64, 1.6, 1.12, 0.08, 0.08, 1.3, K, 2, 0, 0.72);
+      S2(B, 0.3, 2.06, 0.58, 0.2, 0.2, 0.12, LAMP, 2, 1);
+      S1(B, 0, 1.12, 1.86, 0.86, 0.86, 0.3, K, 2); S1(B, 0, 1.12, 2.02, 0.4, 0.4, 0.06, GY, 2); S1(B, 0, 1.12, -0.32, 0.34, 0.34, 0.05, K, 2);
+      S1(B, 0.6, 2.2, 1.3, 0.03, 1.5, 0.03, GY, 4); B.push([0.6, 2.9, 1.43, 0.03, 0.2, 0.3, [1, 0.3, 0.2], 0.3]);
       md.crew = [0, 0.76, 0.14];
+    } else if (type === 'atv') {
+      wheels(B, 0.58, -0.68, 0.38, 0.3); wheels(B, 0.58, 0.68, 0.38, 0.3);
+      B.push([0, 0.72, 0, 0.56, 0.34, 1.6, P, 0], [0, 0.94, 0.3, 0.44, 0.12, 0.7, K, 0], [0, 0.5, 0, 0.4, 0.16, 1.5, D2, 0]);
+      S2(B, 0.58, 0.82, -0.68, 0.36, 0.06, 0.74, P); S2(B, 0.58, 0.82, 0.68, 0.36, 0.06, 0.74, P); S1(B, 0, 0.9, -0.5, 0.5, 0.3, 0.8, P, 3);
+      S1(B, 0, 1.1, -0.46, 0.06, 0.4, 0.06, K, 4); S1(B, 0, 1.3, -0.46, 0.95, 0.06, 0.06, K, 5); S1(B, 0, 0.98, -0.95, 0.2, 0.2, 0.1, LAMP, 2, 1);
+      B.push([0, 0.92, 0.95, 0.7, 0.04, 0.5, GY, 0], [0, 0.98, -0.95, 0.6, 0.04, 0.3, GY, 0]);
+      md.crew = [0, 0.78, 0.2];
     } else if (type === 'jeep') {
-      two(B, 0.95, 0.46, -1.25, 0.4, 0.92, 0.92, K); two(B, 0.95, 0.46, 1.25, 0.4, 0.92, 0.92, K); two(B, 1.16, 0.46, -1.25, 0.04, 0.4, 0.4, GY); two(B, 1.16, 0.46, 1.25, 0.04, 0.4, 0.4, GY);
-      B.push([0, 0.95, 0, 1.8, 0.6, 3.6, P, 0], [0, 1.33, -1.25, 1.7, 0.2, 1.1, dk(P, 0.85), 0], [0, 1.0, -1.83, 1.3, 0.5, 0.06, K, 0], [0, 0.62, -1.9, 1.9, 0.16, 0.14, GY, 0]);
-      two(B, 0.6, 1.1, -1.85, 0.24, 0.24, 0.05, LAMP, 1);
-      B.push([0, 1.75, -0.66, 1.7, 0.66, 0.06, GLASS, 0.2], [0, 2.1, -0.66, 1.76, 0.07, 0.09, K, 0], [0, 1.44, -1.25, 0.3, 0.02, 1.1, WHITE, 0]);
-      two(B, 0.45, 1.45, 0.12, 0.6, 0.5, 0.18, K); two(B, 0.87, 1.45, 1.0, 0.07, 0.4, 1.5, P);
-      B.push([0, 1.45, 1.78, 1.8, 0.4, 0.07, P, 0], [0, 1.3, 1.93, 0.8, 0.8, 0.22, K, 0]);
-      md.tp = [0, 1.25, 0.95]; md.turret = [[0, 0.5, 0, 0.14, 1.0, 0.14, K, 0]];
-      md.bp = [0, 1.08, 0]; md.barrel = [[0, 0, -0.2, 0.2, 0.22, 0.8, K, 0], [0, 0.02, -0.98, 0.08, 0.08, 0.8, GY, 0], [0.2, -0.02, 0, 0.2, 0.24, 0.3, dk(P, 0.8), 0], [0, 0, 0.3, 0.4, 0.06, 0.06, K, 0], [0, 0.1, -0.52, 0.7, 0.5, 0.05, P, 0]];
+      // the classic open army jeep: flat wings, round lamps, a slatted grille, a spare wheel and a gun on a post
+      wheels(B, 0.95, -1.25, 0.47, 0.36); wheels(B, 0.95, 1.25, 0.47, 0.36);
+      B.push([0, 0.98, 0.25, 1.8, 0.6, 3.0, P, 0], [0, 1.22, -1.25, 1.2, 0.42, 1.2, P, 0], [0, 1.08, -1.87, 1.1, 0.56, 0.05, D2, 0], [0, 0.62, -1.98, 1.9, 0.16, 0.14, GY, 0]);
+      for (let i = -3; i <= 3; i++) B.push([i * 0.13, 1.08, -1.9, 0.04, 0.46, 0.03, K, 0]);
+      S2(B, 0.42, 1.16, -1.9, 0.24, 0.24, 0.1, LAMP, 2, 1); S2(B, 0.92, 1.04, -1.3, 0.5, 0.07, 1.15, P); S2(B, 0.92, 1.04, 1.25, 0.5, 0.07, 1.1, P);
+      S1(B, 0, 1.44, -1.25, 0.5, 0.02, 0.5, WHITE, 4); S1(B, 0, 1.75, -0.6, 1.7, 0.62, 0.05, GLASS, 0, 0.2, 0.14); S1(B, 0, 2.08, -0.56, 1.76, 0.07, 0.07, K, 5);
+      two(B, 0.45, 1.45, 0.12, 0.6, 0.5, 0.18, K); two(B, 0.87, 1.42, 1.0, 0.07, 0.34, 1.5, P);
+      B.push([0, 1.42, 1.76, 1.8, 0.34, 0.07, P, 0], [0.62, 1.2, 1.86, 0.3, 0.5, 0.16, D, 0]); S1(B, -0.2, 1.3, 1.88, 0.84, 0.84, 0.26, K, 2); S1(B, -0.2, 1.3, 2.02, 0.4, 0.4, 0.05, GY, 2);
+      S1(B, -0.45, 1.62, -0.34, 0.34, 0.34, 0.05, K, 2);
+      md.tp = [0, 1.25, 0.95]; md.turret = []; S1(md.turret, 0, 0.5, 0, 0.14, 1.0, 0.14, K, 4);
+      md.bp = [0, 1.08, 0]; md.barrel = mgGun(P, true);
       md.crew = [-0.45, 1.25, -0.05];
     } else if (type === 'flak') {
-      // a gun on a round base: the top turns and the two barrels tip up to the sky
-      B.push([0, 0.16, 0, 2.7, 0.32, 2.7, dk(P, 0.75), 0], [0, 0.44, 0, 1.9, 0.26, 1.9, P, 0], [0, 0.6, 0, 1.3, 0.1, 1.3, K, 0]);
-      two(B, 1.5, 0.1, 1.5, 0.6, 0.2, 0.6, K); two(B, 1.5, 0.1, -1.5, 0.6, 0.2, 0.6, K);
-      two(B, 1.2, 0.36, 0, 0.14, 0.14, 3.0, GY); B.push([0, 0.36, 1.2, 3.0, 0.14, 0.14, GY, 0], [0, 0.36, -1.2, 3.0, 0.14, 0.14, GY, 0]);
+      // a real anti-aircraft gun: a cross of four legs with jacks, a turning mount, and one very long barrel
+      B.push([0, 0.24, 0, 0.34, 0.22, 4.6, P, 0], [0, 0.24, 0, 4.6, 0.22, 0.34, P, 0]);
+      for (const q of [[0, 2.3], [0, -2.3], [2.3, 0], [-2.3, 0]]) { S1(B, q[0], 0.05, q[1], 0.7, 0.1, 0.7, K, 4); S1(B, q[0], 0.4, q[1], 0.1, 0.7, 0.1, GY, 4); S1(B, q[0], 0.76, q[1], 0.3, 0.05, 0.3, GY, 4); }
+      S1(B, 0, 0.42, 0, 1.2, 0.5, 1.2, D, 4);
       md.tp = [0, 0.65, 0];
-      md.turret = [[0, 0.3, 0.1, 1.2, 0.6, 1.5, P, 0], [0, 0.34, 1.05, 0.7, 0.5, 0.5, K, 0], [0, 0.84, 1.3, 0.7, 0.6, 0.1, K, 0]];
-      two(md.turret, 0.72, 0.85, -0.25, 0.1, 1.3, 1.1, dk(P, 0.85)); two(md.turret, 0.72, 1.56, -0.25, 0.14, 0.12, 1.14, accent);
+      md.turret = []; S1(md.turret, 0, 0.06, 0, 1.6, 0.12, 1.6, K, 4); S2(md.turret, 0.52, 0.62, -0.05, 0.14, 1.1, 1.1, P); S2(md.turret, 0.52, 1.1, -0.05, 0.16, 0.5, 0.5, D, 5);
+      md.turret.push([0, 0.34, 1.05, 0.7, 0.5, 0.5, K, 0], [0, 0.84, 1.3, 0.7, 0.6, 0.1, K, 0], [0, 0.14, 0.5, 1.5, 0.06, 1.6, D2, 0]);
+      S1(md.turret, 0.85, 0.75, 0.3, 0.06, 0.4, 0.4, GY, 5); S1(md.turret, 0.68, 0.75, 0.3, 0.3, 0.06, 0.06, K, 5); S1(md.turret, -0.78, 0.9, -0.3, 0.1, 0.5, 0.3, accent, 0);
       md.bp = [0, 0.95, -0.1];
-      md.barrel = [[0, 0, 0, 1.1, 0.5, 0.9, dk(P, 0.7), 0], [0, 0.34, -0.2, 0.3, 0.2, 0.06, GY, 0], [0, 0.34, -0.2, 0.2, 0.12, 0.08, [0.4, 1, 0.6], 1]];
-      two(md.barrel, 0.3, 0, -1.6, 0.16, 0.16, 2.6, K); two(md.barrel, 0.3, 0, -2.95, 0.24, 0.24, 0.34, GY); two(md.barrel, 0.3, 0, -0.9, 0.24, 0.24, 0.5, GY);
+      md.barrel = [[0, 0, 0.35, 0.56, 0.6, 1.3, D, 0], [0, 0.02, 1.1, 0.4, 0.44, 0.3, K, 0]];
+      S1(md.barrel, 0, 0.02, -2.3, 0.22, 0.22, 4.4, D, 2); S1(md.barrel, 0, 0.02, -0.9, 0.32, 0.32, 1.2, D2, 2); S1(md.barrel, 0, 0.02, -4.55, 0.34, 0.34, 0.5, K, 2);
+      S1(md.barrel, 0, 0.36, -0.6, 0.18, 0.18, 1.9, GY, 2); S1(md.barrel, 0, -0.32, -0.4, 0.18, 0.18, 1.5, GY, 2); S2(md.barrel, 0.36, 0, -0.1, 0.14, 0.14, 1.3, GY, 2);
+      md.barrel.push([0, 0.38, 0.5, 0.2, 0.12, 0.08, [0.4, 1, 0.6], 1]);
       md.crew = [0, 0.3, 1.0]; md.crewT = true;
     } else if (type === 'tank') {
-      two(B, 1.35, 0.5, 0, 0.7, 1.0, 5.2, K); two(B, 1.35, 1.03, 0, 0.78, 0.07, 5.3, P);
-      for (let z = -2; z <= 2; z++) two(B, 1.72, 0.45, z * 1.05, 0.05, 0.62, 0.62, GY);
-      B.push([0, 1.0, 0, 2.1, 0.8, 5.0, P, 0], [0, 0.9, -2.72, 2.1, 0.5, 0.5, dk(P, 0.85), 0], [0, 1.1, 2.62, 2.0, 0.5, 0.3, dk(P, 0.85), 0], [0, 1.42, 1.7, 1.6, 0.05, 1.2, K, 0]);
-      two(B, 0.8, 1.2, -2.52, 0.2, 0.16, 0.08, LAMP, 1);
-      B.push([0.6, 1.44, -1.6, 0.5, 0.06, 0.5, dk(P, 0.8), 0]);
+      tracks(B, 1.35, 5.2, 0.7, P);
+      B.push([0, 0.98, 0.25, 2.0, 0.72, 4.5, P, 0], [0, 0.74, -2.35, 2.0, 0.5, 0.5, D, 0], [0, 1.1, 2.62, 2.0, 0.5, 0.3, D, 0], [0, 1.37, 1.7, 1.6, 0.05, 1.3, K, 0]);
+      S1(B, 0, 1.08, -2.38, 2.0, 0.12, 1.25, P, 0, 0, -0.42); S2(B, 0.8, 1.18, -2.6, 0.2, 0.2, 0.12, LAMP, 2, 1); S2(B, 0.55, 1.2, 2.82, 0.22, 0.22, 0.3, K, 2);
+      B.push([0.6, 1.38, -1.5, 0.5, 0.06, 0.5, D, 0]); S2(B, 1.0, 1.3, 2.2, 0.3, 0.3, 0.9, D2, 2);
       md.tp = [0, 1.4, -0.1];
-      md.turret = [[0, 0.4, 0, 2.0, 0.8, 2.4, P, 0], [0, 0.4, 1.5, 1.6, 0.6, 0.7, dk(P, 0.85), 0], [0.45, 0.85, 0.3, 0.7, 0.12, 0.7, dk(P, 0.8), 0], [-0.5, 0.84, 0.5, 0.5, 0.1, 0.5, dk(P, 0.8), 0], [-0.85, 1.6, 1.0, 0.04, 1.8, 0.04, K, 0], [0.9, 0.6, -0.6, 0.2, 0.3, 0.5, K, 0]];
-      md.bp = [0, 0.42, -1.2]; md.barrel = [[0, 0, -0.1, 0.7, 0.5, 0.4, dk(P, 0.8), 0], [0, 0, -1.9, 0.22, 0.22, 3.4, dk(P, 0.85), 0], [0, 0, -3.7, 0.32, 0.32, 0.4, K, 0]];
+      md.turret = []; S1(md.turret, 0, 0.42, 0.15, 2.3, 0.8, 3.0, P, 4); md.turret.push([0, 0.42, 1.55, 1.7, 0.62, 0.9, D, 0], [0, 0.42, -1.1, 1.0, 0.62, 0.7, D, 0]);
+      S1(md.turret, 0.5, 0.9, 0.3, 0.74, 0.22, 0.74, D, 4); S1(md.turret, -0.5, 0.86, 0.5, 0.6, 0.1, 0.6, D, 4); S1(md.turret, 0.5, 1.12, -0.15, 0.08, 0.08, 1.0, K, 2);
+      S1(md.turret, -0.85, 1.6, 1.0, 0.04, 1.8, 0.04, K, 4); S2(md.turret, 1.12, 0.5, -0.5, 0.2, 0.2, 0.4, K, 2); md.turret.push([0.9, 0.6, -0.9, 0.2, 0.3, 0.5, K, 0]);
+      md.bp = [0, 0.42, -1.2]; md.barrel = []; S1(md.barrel, 0, 0, -0.15, 0.7, 0.6, 0.6, D, 3); S1(md.barrel, 0, 0, -2.0, 0.22, 0.22, 3.6, D, 2); S1(md.barrel, 0, 0, -2.3, 0.34, 0.34, 0.8, D, 2); S1(md.barrel, 0, 0, -3.8, 0.3, 0.3, 0.4, K, 2);
+    } else if (type === 'apc') {
+      // a tracked steel box with a sloped front: it carries soldiers
+      tracks(B, 1.3, 5.0, 0.6, P);
+      B.push([0, 1.3, 0.4, 2.5, 1.2, 4.2, P, 0], [0, 0.95, -2.1, 2.5, 0.5, 0.8, D, 0], [0, 1.3, 2.52, 1.5, 0.9, 0.05, D2, 0], [0.5, 1.3, 2.55, 0.1, 0.1, 0.05, K, 0]);
+      S1(B, 0, 1.5, -2.05, 2.5, 0.12, 1.5, P, 0, 0, -0.62); S2(B, 0.9, 1.35, -2.42, 0.22, 0.22, 0.12, LAMP, 2, 1); B.push([0, 1.1, -2.52, 1.2, 0.1, 0.5, D2, 0]);
+      S1(B, -0.6, 1.93, -0.9, 0.7, 0.08, 0.7, D, 4); B.push([0.3, 1.93, 1.2, 1.3, 0.05, 1.4, D, 0]); S1(B, -1.0, 2.6, 1.9, 0.04, 1.4, 0.04, K, 4); S2(B, 1.26, 1.5, 0.6, 0.04, 0.2, 0.5, K);
+      roofGun(md, 0.45, 1.9, -0.5, P);
+    } else if (type === 'ifv') {
+      // tracked, with a turret: a fast-firing cannon and two guided missiles
+      tracks(B, 1.3, 5.2, 0.62, P);
+      B.push([0, 1.15, 0.4, 2.5, 0.9, 4.4, P, 0], [0, 0.9, -2.2, 2.5, 0.45, 0.8, D, 0], [0, 1.2, 2.62, 1.5, 0.7, 0.05, D2, 0]);
+      S1(B, 0, 1.32, -2.2, 2.5, 0.12, 1.6, P, 0, 0, -0.5); S2(B, 0.95, 1.18, -2.6, 0.2, 0.2, 0.12, LAMP, 2, 1); S2(B, 1.27, 1.0, 0.2, 0.06, 0.5, 4.4, D); B.push([-0.6, 1.62, -1.3, 0.6, 0.05, 0.6, D, 0]);
+      md.tp = [0, 1.6, 0.2];
+      md.turret = []; S1(md.turret, 0, 0.32, 0, 1.8, 0.62, 2.0, P, 4); md.turret.push([0, 0.34, -0.9, 0.8, 0.5, 0.5, D, 0], [0.98, 0.45, 0, 0.3, 0.44, 1.1, D2, 0]);
+      S1(md.turret, 0.98, 0.45, -0.58, 0.2, 0.2, 0.06, WHITE, 2); S1(md.turret, -0.4, 0.7, 0.3, 0.6, 0.16, 0.6, D, 4); S1(md.turret, 0.5, 0.78, 0.4, 0.3, 0.3, 0.3, K, 3); S1(md.turret, -0.7, 1.3, 0.8, 0.04, 1.3, 0.04, K, 4);
+      md.bp = [0, 0.34, -0.9]; md.barrel = []; S1(md.barrel, 0, 0, -1.3, 0.14, 0.14, 2.4, K, 2); S1(md.barrel, 0, 0, -0.5, 0.24, 0.24, 0.9, D, 2); S1(md.barrel, 0, 0, -2.5, 0.2, 0.2, 0.3, K, 2);
+      md.mzK = 3.6;
+    } else if (type === 'spg') {
+      // a howitzer on tracks: a big boxy turret at the back and a very long gun
+      tracks(B, 1.35, 5.6, 0.66, P);
+      B.push([0, 1.05, 0.2, 2.5, 0.8, 5.0, P, 0], [0, 0.85, -2.5, 2.5, 0.45, 0.7, D, 0]);
+      S1(B, 0, 1.2, -2.45, 2.5, 0.12, 1.4, P, 0, 0, -0.45); S2(B, 0.95, 1.1, -2.85, 0.2, 0.2, 0.12, LAMP, 2, 1); B.push([-0.6, 1.47, -1.6, 0.6, 0.05, 0.6, D, 0], [0.6, 1.47, -1.5, 0.9, 0.04, 0.9, K, 0]);
+      md.tp = [0, 1.45, 1.0];
+      md.turret = [[0, 0.6, 0.2, 2.4, 1.2, 2.8, P, 0], [0, 0.6, 1.7, 2.0, 0.9, 0.5, D, 0], [0, 0.55, -1.3, 1.1, 0.8, 0.4, D, 0]];
+      S1(md.turret, 0, 1.0, -1.1, 2.4, 0.1, 0.9, P, 0, 0, -0.5); S1(md.turret, 0.6, 1.28, 0.4, 0.7, 0.16, 0.7, D, 4); S1(md.turret, 0.6, 1.5, 0.0, 0.08, 0.08, 0.9, K, 2); S1(md.turret, -0.9, 1.9, 1.2, 0.04, 1.6, 0.04, K, 4);
+      md.bp = [0, 0.55, -1.3]; md.barrel = []; S1(md.barrel, 0, 0, -0.1, 0.8, 0.7, 0.7, D, 3); S1(md.barrel, 0, 0, -2.7, 0.26, 0.26, 5.0, D, 2); S1(md.barrel, 0, 0, -1.6, 0.4, 0.4, 1.6, D2, 2); S1(md.barrel, 0, 0, -5.3, 0.44, 0.4, 0.7, K, 0); S1(md.barrel, 0, 0, -3.4, 0.36, 0.36, 0.5, D2, 2);
+      md.mzK = 5.8;
+    } else if (type === 'aav') {
+      // anti-aircraft tank: a round turret with a radar dish and two long guns
+      tracks(B, 1.3, 5.0, 0.62, P);
+      B.push([0, 1.1, 0.2, 2.5, 0.85, 4.4, P, 0], [0, 0.88, -2.2, 2.5, 0.45, 0.8, D, 0]);
+      S1(B, 0, 1.28, -2.15, 2.5, 0.12, 1.5, P, 0, 0, -0.5); S2(B, 0.95, 1.15, -2.55, 0.2, 0.2, 0.12, LAMP, 2, 1); B.push([0, 1.55, 1.7, 1.6, 0.05, 1.2, K, 0]);
+      md.tp = [0, 1.55, 0];
+      md.turret = []; S1(md.turret, 0, 0.45, 0, 2.2, 0.9, 2.4, P, 4); md.turret.push([0, 0.45, 1.1, 1.6, 0.7, 0.6, D, 0]); S2(md.turret, 1.12, 0.5, -0.1, 0.3, 0.6, 1.2, D);
+      S1(md.turret, 0, 1.1, 0.8, 0.12, 0.5, 0.12, K, 4); S1(md.turret, 0, 1.55, 0.72, 1.3, 0.9, 0.24, GY, 3); S1(md.turret, 0, 1.55, 0.6, 0.16, 0.16, 0.3, K, 2); S1(md.turret, 0, 0.98, -0.4, 0.5, 0.2, 0.5, K, 3);
+      md.bp = [0, 0.5, -0.4]; md.barrel = []; S2(md.barrel, 1.12, 0, -1.6, 0.14, 0.14, 2.8, K, 2); S2(md.barrel, 1.12, 0, -0.9, 0.24, 0.24, 0.9, GY, 2); S2(md.barrel, 1.12, 0, -3.0, 0.22, 0.22, 0.34, GY, 2);
+      md.mzK = 3.4;
+    } else if (type === 'bridge') {
+      // bridge layer: a tank body carrying a folded steel bridge
+      tracks(B, 1.4, 5.8, 0.7, P);
+      B.push([0, 1.0, 0.2, 2.1, 0.75, 5.2, P, 0], [0, 0.8, -2.7, 2.1, 0.45, 0.6, D, 0], [-0.5, 1.5, -1.6, 0.8, 0.3, 0.9, D, 0]);
+      S1(B, 0, 1.12, -2.6, 2.1, 0.12, 1.3, P, 0, 0, -0.45); S2(B, 0.8, 1.15, -2.95, 0.2, 0.2, 0.12, LAMP, 2, 1);
+      const ST = [0.42, 0.44, 0.47];
+      S2(B, 0.85, 2.0, 0.3, 0.9, 0.16, 8.4, ST); S2(B, 0.85, 2.42, 0.3, 0.9, 0.16, 7.6, GY); S2(B, 1.32, 2.2, 0.3, 0.08, 0.6, 8.4, D2); S2(B, 0.38, 2.2, 0.3, 0.08, 0.6, 7.6, D2);
+      for (let z = -3.4; z <= 4.1; z += 1.5) B.push([0, 2.0, z, 0.8, 0.1, 0.16, ST, 0]);
+      S2(B, 0.85, 1.65, -1.9, 0.16, 0.7, 0.16, K, 4); S2(B, 0.85, 1.65, 2.3, 0.16, 0.7, 0.16, K, 4); S1(B, 0, 1.9, -3.6, 1.9, 0.2, 0.2, K, 5); S2(B, 0.9, 1.5, -3.2, 0.14, 0.14, 1.4, GY, 2, 0, -0.5);
+    } else if (type === 'amph') {
+      // amphibious carrier: a boat-shaped hull on tracks; it swims across water
+      tracks(B, 1.35, 5.4, 0.6, P);
+      B.push([0, 1.35, 0.5, 2.7, 1.3, 4.6, P, 0], [0, 1.35, 2.82, 1.6, 1.0, 0.05, D2, 0]); S1(B, 0, 1.3, -1.8, 2.7, 1.3, 3.6, P, 3); S1(B, 0, 1.6, -2.3, 2.3, 0.08, 1.6, D, 0, 0, -0.3);
+      S2(B, 0.95, 1.5, -2.95, 0.2, 0.2, 0.12, LAMP, 2, 1); S2(B, 0.8, 0.75, 2.85, 0.44, 0.44, 0.3, K, 2); S2(B, 1.36, 1.7, 0.6, 0.04, 0.22, 0.5, K);
+      S1(B, -0.7, 2.03, -0.8, 0.7, 0.08, 0.7, D, 4); B.push([0.2, 2.03, 1.4, 1.5, 0.05, 1.5, D, 0]); S1(B, -1.1, 2.7, 2.2, 0.04, 1.4, 0.04, K, 4);
+      roofGun(md, 0.55, 2.0, -0.4, P);
+    } else if (truckKinds[type]) {
+      truck(type, md, P, accent);
     } else if (type === 'heli') {
-      two(B, 0.9, 0.08, -0.2, 0.12, 0.12, 3.2, K); two(B, 0.9, 0.42, -1.0, 0.08, 0.6, 0.08, K); two(B, 0.9, 0.42, 0.6, 0.08, 0.6, 0.08, K);
-      B.push([0, 1.4, -0.3, 1.7, 1.5, 3.0, P, 0], [0, 1.42, -2.05, 1.5, 1.1, 0.7, GLASS, 0.25], [0, 0.82, -2.0, 1.3, 0.36, 0.6, dk(P, 0.8), 0]);
-      two(B, 0.86, 1.65, -0.9, 0.04, 0.6, 1.2, GLASS, 0.2);
-      B.push([0, 2.35, 0.1, 1.0, 0.45, 1.8, dk(P, 0.8), 0], [0, 2.75, 0, 0.16, 0.4, 0.16, K, 0], [0, 1.65, 2.8, 0.45, 0.45, 3.4, P, 0], [0, 2.3, 4.3, 0.12, 1.5, 0.8, P, 0], [0, 1.65, 4.0, 1.6, 0.08, 0.5, dk(P, 0.8), 0], [0, 1.65, 2.0, 0.47, 0.14, 0.5, accent, 0]);
-      two(B, 1.08, 0.95, -0.5, 0.34, 0.34, 1.4, K); two(B, 0.95, 1.05, -0.4, 0.5, 0.08, 0.6, dk(P, 0.8));
-      B.push([0, 0.56, -2.0, 0.14, 0.14, 0.9, K, 0]);
-      md.rp = [0, 2.98, 0]; md.rotor = [[0, 0, 0, 9.4, 0.06, 0.42, K, 0], [0, 0, 0, 0.42, 0.06, 9.4, K, 0], [0, 0, 0, 0.5, 0.16, 0.5, GY, 0]];
-      md.xp = [0.3, 2.4, 4.45]; md.tail = [[0, 0, 0, 0.05, 1.8, 0.2, K, 0], [0, 0, 0, 0.05, 0.2, 1.8, K, 0]];
+      // a long round cabin, two engines on top, wheels, a tail boom
+      S1(B, 0, 1.45, -0.2, 1.85, 1.65, 2.8, P, 2); S1(B, 0, 1.42, -1.7, 1.83, 1.62, 2.9, P, 3); S1(B, 0, 1.5, 1.3, 1.8, 1.55, 3.2, P, 3);
+      S1(B, 0, 1.62, -2.05, 1.5, 1.1, 1.9, GLASS, 3, 0.25); S2(B, 0.93, 1.72, -0.5, 0.04, 0.45, 1.1, GLASS, 0, 0.2); B.push([0, 0.7, -0.2, 1.3, 0.2, 2.6, D, 0]);
+      S1(B, 0, 2.42, 0.2, 1.1, 0.6, 2.3, D, 2); S2(B, 0.3, 2.46, -0.98, 0.36, 0.36, 0.16, K, 2); S2(B, 0.32, 2.46, 1.38, 0.3, 0.3, 0.2, K, 2); S1(B, 0, 2.8, 0, 0.2, 0.44, 0.2, K, 4);
+      S1(B, 0, 1.72, 3.2, 0.5, 0.5, 3.6, P, 2); S1(B, 0, 1.72, 2.1, 0.54, 0.54, 0.4, accent, 2); S1(B, 0, 2.35, 4.75, 0.12, 1.5, 0.8, P, 0, 0, 0.35); S1(B, 0, 1.72, 4.3, 1.8, 0.08, 0.5, D, 0);
+      S2(B, 0.98, 0.32, 0.5, 0.22, 0.64, 0.64, K, 5); S2(B, 0.95, 0.7, 0.5, 0.08, 0.6, 0.08, GY, 4); S1(B, 0.95, 0.95, 0.4, 0.5, 0.36, 1.6, D, 3); S1(B, -0.95, 0.95, 0.4, 0.5, 0.36, 1.6, D, 3);
+      S1(B, 0, 0.27, -1.9, 0.18, 0.54, 0.54, K, 5); S1(B, 0, 0.55, -1.9, 0.07, 0.4, 0.07, GY, 4);
+      S2(B, 1.2, 1.1, -0.45, 0.7, 0.08, 0.6, D); S2(B, 1.45, 0.95, -0.5, 0.38, 0.38, 1.5, K, 2); S1(B, 0, 0.6, -2.25, 0.14, 0.14, 0.9, K, 2); S1(B, 0, 0.7, -1.95, 0.3, 0.3, 0.4, K, 3);
+      md.rp = [0, 3.02, 0]; md.rotor = [[0, 0, 0, 9.6, 0.05, 0.4, K, 0], [0, 0, 0, 0.4, 0.05, 9.6, K, 0]]; S1(md.rotor, 0, 0, 0, 0.6, 0.24, 0.6, GY, 3);
+      md.xp = [0.16, 2.5, 4.85]; md.tail = [[0, 0, 0, 0.05, 1.8, 0.2, K, 0], [0, 0, 0, 0.05, 0.2, 1.8, K, 0]]; S1(md.tail, 0, 0, 0, 0.1, 0.26, 0.26, GY, 5);
     } else {
-      B.push([0, 1.3, 0, 1.1, 1.0, 5.6, P, 0], [0, 1.25, -3.3, 0.85, 0.75, 1.2, P, 0], [0, 1.2, -4.2, 0.5, 0.45, 0.9, dk(P, 0.8), 0], [0, 1.18, -4.8, 0.2, 0.2, 0.5, K, 0]);
-      B.push([0, 1.95, -1.6, 0.7, 0.5, 1.8, GLASS, 0.3], [0, 1.72, -1.6, 0.78, 0.08, 1.9, K, 0]);
-      two(B, 0.75, 1.2, -0.9, 0.45, 0.6, 1.6, dk(P, 0.8)); two(B, 1.6, 1.15, 0.5, 2.2, 0.12, 2.6, P); two(B, 3.2, 1.15, 1.1, 1.4, 0.1, 1.6, P); two(B, 4.1, 1.15, 1.5, 0.5, 0.1, 1.0, dk(P, 0.8));
-      two(B, 2.4, 1.22, 0.6, 0.5, 0.02, 2.0, accent); two(B, 1.3, 1.3, 3.0, 1.7, 0.1, 1.1, P); two(B, 0.45, 2.3, 2.7, 0.1, 1.5, 1.2, P); two(B, 0.45, 3.0, 2.8, 0.12, 0.2, 1.0, accent);
-      two(B, 0.32, 1.3, 3.0, 0.5, 0.55, 0.5, K); two(B, 2.2, 0.95, 0.3, 0.16, 0.16, 1.6, WHITE); two(B, 3.0, 0.97, 0.9, 0.14, 0.14, 1.3, WHITE);
-      md.gear = [[0, 0.38, -2.4, 0.1, 0.76, 0.1, GY, 0], [0, 0.18, -2.4, 0.16, 0.36, 0.36, K, 0]];
-      two(md.gear, 0.8, 0.42, 0.8, 0.1, 0.8, 0.1, GY); two(md.gear, 0.8, 0.2, 0.8, 0.2, 0.4, 0.4, K);
-      md.flame = [0.32, -0.32];
+      // a twin-tailed fighter jet: pointed nose, bubble canopy, air intakes at the sides, swept wings, two engines
+      S1(B, 0, 1.3, 0.3, 1.1, 0.95, 5.4, P, 2); S1(B, 0, 1.28, -3.3, 1.0, 0.86, 4.6, P, 3); S1(B, 0, 1.26, -5.1, 0.36, 0.32, 1.1, D2, 3);
+      S1(B, 0, 1.86, -1.9, 0.72, 0.74, 2.5, GLASS, 3, 0.3); S1(B, 0, 1.7, 0.3, 0.62, 0.5, 3.4, P, 3); B.push([0, 1.58, -1.9, 0.76, 0.1, 2.3, K, 0]);
+      S2(B, 0.8, 1.2, -0.6, 0.52, 0.64, 2.4, D); S2(B, 0.8, 1.2, -1.82, 0.42, 0.52, 0.06, K); S2(B, 0.8, 1.2, 1.2, 0.5, 0.6, 1.6, D, 3);
+      S2(B, 0.38, 1.3, 2.3, 0.7, 0.7, 2.0, D2, 2); S2(B, 0.38, 1.3, 3.28, 0.6, 0.6, 0.3, K, 2);
+      S2(B, 2.35, 1.2, 0.75, 3.5, 0.1, 2.1, P, 0, 0, 0, -0.45); S2(B, 1.25, 1.2, 0.2, 1.3, 0.12, 2.8, P); S2(B, 2.6, 1.26, 0.95, 2.4, 0.02, 0.5, accent, 0, 0, 0, -0.45);
+      S2(B, 1.55, 1.3, 3.15, 1.9, 0.08, 1.1, P, 0, 0, 0, -0.38); S2(B, 0.66, 2.2, 2.75, 0.1, 1.6, 1.3, P, 0, 0, 0.36); S2(B, 0.66, 2.98, 3.02, 0.12, 0.2, 0.9, accent, 0, 0, 0.36);
+      S2(B, 2.2, 0.98, 0.5, 0.16, 0.16, 1.7, WHITE, 2); S2(B, 3.1, 1.0, 1.0, 0.14, 0.14, 1.4, WHITE, 2); S2(B, 2.2, 0.98, -0.42, 0.16, 0.16, 0.3, [0.8, 0.2, 0.15], 3);
+      md.gear = []; S1(md.gear, 0, 0.38, -2.4, 0.1, 0.76, 0.1, GY, 4); S1(md.gear, 0, 0.18, -2.4, 0.16, 0.36, 0.36, K, 5);
+      S2(md.gear, 0.8, 0.42, 0.8, 0.1, 0.8, 0.1, GY, 4); S2(md.gear, 0.8, 0.2, 0.8, 0.2, 0.4, 0.4, K, 5);
+      md.flame = [0.38, -0.38];
     }
     // the cockpit view: the parts around your head are left out, and a dashboard and window frame are added
     const e = md.eye = EYES[type], pit = md.pit = [], GRN = [0.3, 1, 0.5], CYAN = [0.4, 0.85, 1], AMB = [1, 0.7, 0.25];
@@ -182,7 +394,7 @@
   function make(def, i) {
     const T = TYPES[def.type], id = World.def.id;
     const army = id === 'ridge' ? SNOW : id === 'dunes' ? TAN : OLIVE;
-    const paint = def.type === 'buggy' || def.type === 'boat' ? BUGGY_COLS[i % BUGGY_COLS.length] : def.type === 'jet' ? [0.62, 0.66, 0.72] : def.type === 'sub' ? [0.3, 0.36, 0.4] : def.type === 'nsub' ? [0.13, 0.14, 0.17] : army;
+    const paint = def.type === 'buggy' || def.type === 'boat' || def.type === 'atv' ? BUGGY_COLS[i % BUGGY_COLS.length] : def.type === 'jet' ? [0.62, 0.66, 0.72] : def.type === 'sub' ? [0.3, 0.36, 0.4] : def.type === 'nsub' ? [0.13, 0.14, 0.17] : army;
     const v = { id: i, type: def.type, T, home: def, radius: T.r, height: T.h, model: model(def.type, paint, BUGGY_COLS[(i >> 1) % BUGGY_COLS.length]), in: {} };
     reset(v);
     return v;
@@ -361,8 +573,10 @@
   }
   const mz = [0, 0, 0];
   function muzzle(v, kind, dx, dy, dz) {
-    if (v.type === 'jeep') { const p = world(v, 0, 2.33, 0.95); mz[0] = p[0] + dx * 1.4; mz[1] = p[1] + dy * 1.4; mz[2] = p[2] + dz * 1.4; }
-    else if (v.type === 'flak') { const p = world(v, 0, 1.6, 0), k = 2.6; mz[0] = p[0] + dx * k; mz[1] = p[1] + dy * k; mz[2] = p[2] + dz * k; }
+    const md = v.model;
+    if (md.mzK) { const a = v.aimYaw - v.yaw, ca = Math.cos(a), sa = Math.sin(a), bx = md.bp[0], bz = md.bp[2], p = world(v, md.tp[0] + bx * ca + bz * sa, md.tp[1] + md.bp[1], md.tp[2] - bx * sa + bz * ca), k = md.mzK; mz[0] = p[0] + dx * k; mz[1] = p[1] + dy * k; mz[2] = p[2] + dz * k; }
+    else if (v.type === 'jeep') { const p = world(v, 0, 2.33, 0.95); mz[0] = p[0] + dx * 1.4; mz[1] = p[1] + dy * 1.4; mz[2] = p[2] + dz * 1.4; }
+    else if (v.type === 'flak') { const p = world(v, 0, 1.6, 0), k = 4.7; mz[0] = p[0] + dx * k; mz[1] = p[1] + dy * k; mz[2] = p[2] + dz * k; }
     else if (v.type === 'tank') { const k = kind === 'cannon' ? 4.4 : 2.2, p = world(v, kind === 'cannon' ? 0 : 0.9, 1.85, -0.1); mz[0] = p[0] + dx * k; mz[1] = p[1] + dy * k; mz[2] = p[2] + dz * k; }
     else if (v.T.sub) { const p = kind === 'bigmsl' ? world(v, 0, v.T.h + 0.8, 3) : world(v, 0.7 * (v.side = -v.side), 0.55, -(v.type === 'nsub' ? 11.6 : 7.6)); mz[0] = p[0]; mz[1] = p[1]; mz[2] = p[2]; }
     else if (v.type === 'heli') { const p = kind === 'mg' ? world(v, 0, 0.56, -2.6) : world(v, 1.08 * (v.side = -v.side), 0.95, -1.4); mz[0] = p[0]; mz[1] = p[1]; mz[2] = p[2]; }
@@ -554,13 +768,13 @@
     const T = v.T, q = v.in;
     if (T.sub) { driveSub(v, dt); return; }
     if (T.water) { driveBoat(v, dt); return; }
-    if (World.water && World.floor(v.x, v.z) < -0.3) v.spd = clamp(v.spd, -3, 3);   // wheels bog down in the sea
+    if (World.water && !T.amph && World.floor(v.x, v.z) < -0.3) v.spd = clamp(v.spd, -3, 3);   // wheels bog down in the sea
     const target = q.thr > 0 ? T.max * q.thr : q.thr < 0 ? T.rev * q.thr : 0;
     const braking = q.thr !== 0 && target * v.spd < 0;
     const acc = q.thr === 0 ? 7 : braking ? T.acc * 2.2 : T.acc;
     v.spd += clamp(target - v.spd, -acc * dt, acc * dt);
     // a wheeled thing only turns while it rolls (and the other way when it backs up); a tank turns on the spot
-    const grip = v.type === 'tank' ? 1 : clamp(Math.abs(v.spd) / 5, 0, 1) * (v.spd < 0 ? -1 : 1);
+    const grip = T.track ? 1 : clamp(Math.abs(v.spd) / 5, 0, 1) * (v.spd < 0 ? -1 : 1);
     v.yaw += q.steer * T.turn * grip * dt;
     v.vx = -Math.sin(v.yaw) * v.spd; v.vz = -Math.cos(v.yaw) * v.spd;
     const px = v.x, pz = v.z;
@@ -738,7 +952,7 @@
       if (ahead < 9.5) { const l = feel(v.yaw + 0.7), r = feel(v.yaw - 0.7); goal = v.yaw + (l > r ? 1 : -1) * (ahead < 4.5 ? 1.4 : 0.8); }
       const d = angDiff(goal, v.yaw);
       const hold = !!T.gun && !!t && b.vSee && dist < 34;   // it has a gun: stop and shoot
-      q.steer = hold && v.type === 'tank' ? 0 : clamp(d * 2.5, -1, 1);
+      q.steer = hold && v.T.track ? 0 : clamp(d * 2.5, -1, 1);
       q.thr = hold ? 0 : Math.abs(d) > 1.2 ? 0.5 : 1;
       if (q.thr > 0 && Math.abs(v.spd) < 1.2) { b.stuckV = (b.stuckV || 0) + dt; if (b.stuckV > 1.1) { b.revT = 1.3; b.revS = Math.random() < 0.5 ? 1 : -1; b.stuckV = 0; } } else b.stuckV = 0;
     }
@@ -774,7 +988,7 @@
   function parts(mat, list, k, pt) {
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
-      M.trs(m1, p[0], p[1], p[2], 0, 0, p[3], p[4], p[5]); M.mul(m2, mat, m1);
+      M.trs(m1, p[0], p[1], p[2], p[9] || 0, p[10] || 0, p[3], p[4], p[5]); M.mul(m2, mat, m1);
       let c = p[6], e = p[7];
       if (pt && !e && FIXED.indexOf(c) < 0) {
         // painted: keep how light or dark the part was, so the shape still reads
@@ -789,7 +1003,7 @@
     list: [], mines: [], mineDef: [], hitT: 0, scanT: 0, TYPES,
     // (the owner's admin panel: the kinds there are, and one more parked where it is asked for)
     typeList() { return Object.keys(TYPES).map((k) => [k, TYPES[k].name]); },
-    add(type, x, z, yaw) { if (!TYPES[type] || this.list.length >= 40) return null; const v = make({ type, x, z, yaw: yaw || 0 }, this.list.length); this.list.push(v); return v; },
+    add(type, x, z, yaw) { if (!TYPES[type] || this.list.length >= 90) return null; const v = make({ type, x, z, yaw: yaw || 0 }, this.list.length); this.list.push(v); return v; },
 
     // called whenever a map is loaded: park a vehicle on every spot the map names (most maps have none)
     load(def) {
@@ -926,6 +1140,8 @@
         v.cd -= dt; v.cd2 -= dt; v.cd3 -= dt;
         const T = v.T;
         if (T.bomb) { v.bombs = Math.min(T.bombMax, v.bombs + dt / T.bombFill); v.msl = Math.min(T.mslMax, v.msl + dt / MSL_FILL); }
+        if (T.mslMax && !T.bomb && !T.mine) v.msl = Math.min(T.mslMax, v.msl + dt / MSL_FILL);
+        if (v.driver && v.driver.alive) { const d = v.driver; if (T.heal && d.hp < d.maxHp) d.hp = Math.min(d.maxHp, d.hp + T.heal * dt); if (T.radar && d === p) d.radarT = Math.max(d.radarT || 0, TR.G.time + 0.5); }
         if (T.mine) { v.mines = Math.min(T.mineMax, v.mines + dt / 7); if (T.mslMax) v.msl = Math.min(T.mslMax, v.msl + dt / 9); }
         if (T.air) { v.flares = Math.min(FLARE_MAX, v.flares + dt / FLARE_FILL); const d = v.driver; if (d && d.bot && d !== p && v.flares >= 1 && Math.random() < dt * 0.9 && chasing(d).length) flare(v, d); }   // (a bot pilot drops one when a missile is after it)
         const own = mine(v);
@@ -1156,9 +1372,9 @@
       const g1n = T.gun ? 'Click ' + GUNS[T.gun].name : '', g2n = T.bomb ? kE + ' drop bombs \u00b7 ' + kR + ' missile' : T.mine ? kE + ' lay a mine' + (T.gun2 ? ' \u00b7 ' + kR + ' giant missile' : '') : T.gun2 ? kE + ' ' + GUNS[T.gun2].name : '';
       const move = touch ? (T.jet ? 'Stick up faster, down slower \u00b7 Look to steer' : T.sub ? 'Stick drive \u00b7 JUMP up \u00b7 SLIDE dive' : T.air ? 'Stick fly \u00b7 JUMP up \u00b7 SLIDE down' : T.fixed ? 'Look to aim' : 'Stick drive') + ' \u00b7 FIRE ' + (T.gun ? GUNS[T.gun].name : '') + (T.bomb ? ' \u00b7 BOMB drop bombs \u00b7 MISSILE missile' : T.mine ? ' \u00b7 BOMB lay a mine' + (T.gun2 ? ' \u00b7 MISSILE giant missile' : '') : T.gun2 ? ' \u00b7 AIM ' + GUNS[T.gun2].name : '') + ' \u00b7 VIEW cockpit \u00b7 EXIT get out'
         : (T.jet ? 'W faster \u00b7 S slower \u00b7 Mouse steers \u00b7 it lifts off by itself' : T.sub ? 'WASD drive \u00b7 Space up \u00b7 Shift dive \u00b7 Mouse aims' : T.air ? 'WASD fly \u00b7 Space up \u00b7 Shift down \u00b7 Mouse turns' : T.fixed ? 'Mouse aims \u00b7 it does not move' : 'WASD drive \u00b7 Mouse aims') + (g1n ? ' \u00b7 ' + g1n : '') + (g2n ? ' \u00b7 ' + g2n : '') + (T.air ? ' \u00b7 G flare' : '') + ' \u00b7 ' + kC + ' cockpit view \u00b7 ' + key + ' get out';
-      const info = (T.jet ? Math.round(v.spd * 9) + ' km/h \u00b7 ' + Math.round(v.y) + ' m up' : T.sub ? Math.round(Math.abs(v.spd) * 3.6) + ' km/h \u00b7 ' + (v.dep > T.surf - 0.3 ? 'on the surface' : Math.round(-v.dep) + ' m deep') : T.air ? Math.round(v.y) + ' m up' : T.fixed ? 'Double damage to anything that flies' : Math.round(Math.abs(v.spd) * 3.6) + ' km/h')
+      const info = (T.jet ? Math.round(v.spd * 9) + ' km/h \u00b7 ' + Math.round(v.y) + ' m up' : T.sub ? Math.round(Math.abs(v.spd) * 3.6) + ' km/h \u00b7 ' + (v.dep > T.surf - 0.3 ? 'on the surface' : Math.round(-v.dep) + ' m deep') : T.air ? Math.round(v.y) + ' m up' : T.fixed ? 'Double damage to anything that flies' : T.heal ? 'Healing you \u00b7 ' + Math.round(Math.abs(v.spd) * 3.6) + ' km/h' : T.radar ? 'Radar on \u00b7 ' + Math.round(Math.abs(v.spd) * 3.6) + ' km/h' : Math.round(Math.abs(v.spd) * 3.6) + ' km/h')
         + (v.lock && v.lock.alive ? ' \u00b7 MISSILE LOCKED ON' : T.bomb && v.y < BOMB_MIN_Y ? ' \u00b7 take off to drop bombs' : '');
-      const ammo = (T.mine ? 'MINES ' + Math.floor(v.mines) + '/' + T.mineMax + (T.mslMax ? ' \u00b7 GIANT MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') : '') + (T.bomb ? 'BOMBS ' + Math.floor(v.bombs) + '/' + T.bombMax + ' \u00b7 MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') + (T.air ? (T.bomb ? ' \u00b7 ' : '') + 'FLARES ' + Math.floor(v.flares) + '/' + FLARE_MAX : '');
+      const ammo = (T.mslMax && !T.bomb && !T.mine ? 'MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') + (T.mine ? 'MINES ' + Math.floor(v.mines) + '/' + T.mineMax + (T.mslMax ? ' \u00b7 GIANT MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') : '') + (T.bomb ? 'BOMBS ' + Math.floor(v.bombs) + '/' + T.bombMax + ' \u00b7 MISSILES ' + Math.floor(v.msl) + '/' + T.mslMax : '') + (T.air ? (T.bomb ? ' \u00b7 ' : '') + 'FLARES ' + Math.floor(v.flares) + '/' + FLARE_MAX : '');
       const txt = T.name + '|' + hp + '|' + info + '|' + move + '|' + ammo;
       if (txt === this.hudTxt) return;
       this.hudTxt = txt;

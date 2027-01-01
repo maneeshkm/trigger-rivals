@@ -1111,6 +1111,19 @@
       park('buggy', x + 2, z + 10, -Math.PI / 2);
     }
 
+    // ---- the army depot (build 59): two rows of army vehicles on a concrete yard ----
+    {
+      const x = -176, z = -100, row1 = ['apc', 'ifv', 'spg', 'aav', 'amph', 'bridge', 'mlv', 'rart'], row2 = ['atv', 'hmv', 'mrap', 'recon', 'atruck', 'truck', 'ambo', 'cmd'];
+      hold(x, z, 70, 34); D(x, z, 66, 30, 0.06, T.tarmac);
+      for (let i = 0; i < 8; i++) {
+        const px = x - 28 + i * 8;
+        D(px - 4, z, 0.2, 26, 0.09, yellow);
+        park(row1[i], px, z - 8, Math.PI); park(row2[i], px, z + 8, 0);
+      }
+      D(x + 32, z, 0.2, 26, 0.09, yellow); D(x, z, 66, 0.3, 0.09, white);
+      for (const q of [-1, 1]) { D(x + q * 33.6, z - 15, 0.25, 0.25, 6, dark, 0); D(x + q * 33.6, z - 15, 0.6, 0.6, 0.3, [1, 0.95, 0.75], 5.8, 1); }
+    }
+
     // ---- trees, rocks, bushes and tufts all over the open ground ----
     const tree = (x, z, q) => {
       if (T.tree === 'pine') { b.sym(x, z, 0.6, 0.6, 2.2 * q, [0.36, 0.25, 0.16], { flat: true }); pine(b, x, z, q); pine(b, -x, -z, q); return; }
@@ -1259,7 +1272,7 @@
           S(-160, -70, 1, 15, 6, metal); S(-166, -77, 13, 1, 6, metal); S(-166, -63, 13, 1, 6, metal); S(-166, -70, 14.4, 15.6, 0.5, dk(metal, 0.8), 6); D(-166, -70, 12, 13, 0.08, [0.36, 0.38, 0.42]); hold(-166, -70, 16, 18);
           ctower(P, -162, -24, 12, [0.84, 0.84, 0.82]); D(-162, -24, 0.4, 0.4, 0.4, red, 18.7, 1); D(-162, -24, 0.2, 0.2, 3.6, dark, 15.1); hold(-162, -24, 9, 9);
           pad(-164, -98); park('heli', -164, -98, Math.PI / 2);
-          park('flak', -160, -44, Math.PI / 2); park('jeep', -152, -86, 0);
+          park('flak', -160, -44, Math.PI / 2); park('jeep', -152, -86, 0); park('amph', -144, -86, 0);
           for (const z of [-50, -56]) { S(-170, z, 6, 3.4, 3, white); D(-170, z, 6.2, 0.8, 3.06, red, 0); } hold(-170, -53, 8, 12);
         }
         // the village on the same island: huts round a square, a market and a pier with two boats
