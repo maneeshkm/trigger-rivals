@@ -1433,33 +1433,51 @@
 
   // ---------- drawing ----------
   const base = M.create(), m1 = M.create(), m2 = M.create(), m3 = M.create(), m4 = M.create();
+  let RD = 1;   // the shape of the next parts: 1 a box, 3 a ball, 4 a cylinder standing up, 2 a cylinder along its length
   function part(lx, ly, lz, rx, ox, oy, oz, sx, sy, sz, r, g, b, e) {
     M.trs(m1, lx, ly, lz, rx, 0, 1, 1, 1);
     M.trs(m2, ox, oy, oz, 0, 0, sx, sy, sz);
     M.mul(m3, base, m1); M.mul(m4, m3, m2);
-    R.box(m4, r, g, b, e);
+    R.box(m4, r, g, b, e, RD);
   }
-  const SKIN = [0.96, 0.8, 0.64];
-  // A box that runs from one point to another (in the body's own space): an upper arm or a forearm.
-  function limb(ax, ay, az, bx, by, bz, w, r, g, b, e) {
+  const SKIN = [0.96, 0.8, 0.64], GLOVE = [0.13, 0.13, 0.15];
+  // A round limb that runs from one point to another (in the body's own space): a thigh, a shin, an upper arm or a forearm.
+  function limb(ax, ay, az, bx, by, bz, w, r, g, b, e, w2) {
     const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz) || 0.01;
     M.trs(m1, ax, ay, az, Math.acos(TR.clamp(-dy / L, -1, 1)), Math.atan2(-dx, -dz), 1, 1, 1);
-    M.trs(m2, 0, -L / 2, 0, 0, 0, w, L, w);
-    M.mul(m3, base, m1); M.mul(m4, m3, m2); R.box(m4, r, g, b, e);
+    M.trs(m2, 0, -L / 2, 0, 0, 0, w, L, w2 || w);
+    M.mul(m3, base, m1); M.mul(m4, m3, m2); R.box(m4, r, g, b, e, 4);
   }
-  function blob(x, y, z, sx, sy, sz, r, g, b, e) { M.trs(m1, x, y, z, 0, 0, sx, sy, sz); M.mul(m4, base, m1); R.box(m4, r, g, b, e); }
-  // An arm with an elbow: from the shoulder to wherever the hand holds the gun. (ex, ey) = which way the elbow sticks out.
-  function arm(sx, sy, sz, tx, ty, tz, ex, ey, tc, e) {
-    const A = 0.33, far = A * 2 - 0.02;
+  function blob(x, y, z, sx, sy, sz, r, g, b, e, rd) { M.trs(m1, x, y, z, 0, 0, sx, sy, sz); M.mul(m4, base, m1); R.box(m4, r, g, b, e, rd || 3); }
+  // One arm, drawn from its three joints: sleeve, shoulder pad, elbow pad, cuff and a hand (hc = a glove or bare skin).
+  function armDraw(sx, sy, sz, mx, my, mz, tx, ty, tz, tc, hc, e) {
+    const r = tc[0] * 0.8, g = tc[1] * 0.8, b = tc[2] * 0.8;
+    limb(sx, sy, sz, mx, my, mz, 0.165, r, g, b, e);
+    limb(mx, my, mz, tx, ty, tz, 0.14, r * 0.94, g * 0.94, b * 0.94, e);
+    blob(sx, sy + 0.01, sz, 0.22, 0.2, 0.23, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e);          // shoulder pad
+    blob(mx, my, mz, 0.17, 0.17, 0.17, 0.2, 0.2, 0.24, e);                                          // elbow pad
+    const k = 0.82; blob(mx + (tx - mx) * k, my + (ty - my) * k, mz + (tz - mz) * k, 0.16, 0.16, 0.16, 0.1, 0.1, 0.12, e);   // cuff
+    blob(tx, ty, tz, 0.14, 0.15, 0.16, hc[0], hc[1], hc[2], e);                                     // hand
+  }
+  // An arm that reaches for a point: from the shoulder to wherever the hand holds the gun. (ex, ey) = which way the elbow sticks out.
+  function arm(sx, sy, sz, tx, ty, tz, ex, ey, tc, e, hc) {
+    const A = 0.36, far = A * 2 - 0.02;
     let dx = tx - sx, dy = ty - sy, dz = tz - sz, L = Math.hypot(dx, dy, dz);
     if (L > far) { const f = far / L; tx = sx + dx * f; ty = sy + dy * f; tz = sz + dz * f; L = far; }
     const h = Math.sqrt(Math.max(0, A * A - L * L / 4));
-    const mx = (sx + tx) / 2 + ex * h, my = (sy + ty) / 2 + ey * h, mz = (sz + tz) / 2;
-    limb(sx, sy, sz, mx, my, mz, 0.16, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, e);
-    limb(mx, my, mz, tx, ty, tz, 0.145, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, e);
-    blob(sx, sy, sz, 0.21, 0.17, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e);   // shoulder pad
-    blob(mx, my, mz, 0.17, 0.12, 0.17, 0.2, 0.2, 0.24, e);                             // elbow pad
-    blob(tx, ty, tz, 0.15, 0.12, 0.16, 0.12, 0.12, 0.15, e);                           // glove
+    armDraw(sx, sy, sz, (sx + tx) / 2 + ex * h, (sy + ty) / 2 + ey * h, (sz + tz) / 2, tx, ty, tz, tc, hc || GLOVE, e);
+  }
+  // A leg with a knee (build 64): a is how far the thigh swings forward. The shin folds back as the leg trails or the player jumps.
+  function leg(hx, a, air, lg, e) {
+    const bend = 0.07 + Math.max(0, -a) * 0.9 + Math.max(0, a) * 0.45 + air * 0.5, b = a - bend;
+    const ky = 0.84 - 0.41 * Math.cos(a), kz = -0.41 * Math.sin(a), fy = ky - 0.4 * Math.cos(b), fz = kz - 0.4 * Math.sin(b);
+    limb(hx, 0.88, 0, hx, ky, kz, 0.245, lg[0], lg[1], lg[2], e, 0.27);                               // thigh
+    limb(hx, ky, kz, hx, fy + 0.1, fz + 0.1 * Math.sin(b), 0.19, lg[0] * 0.92, lg[1] * 0.92, lg[2] * 0.92, e, 0.21);   // shin
+    blob(hx, ky, kz - 0.03, 0.2, 0.19, 0.2, 0.2, 0.2, 0.24, e);                                      // knee pad
+    limb(hx, fy + 0.24, fz + 0.24 * Math.sin(b), hx, fy + 0.04, fz, 0.21, 0.12, 0.12, 0.15, e, 0.23);   // the top of the boot
+    blob(hx, fy + 0.055, fz - 0.05, 0.23, 0.11, 0.35, 0.12, 0.12, 0.15, e, 1);                      // the boot
+    blob(hx, fy + 0.008, fz - 0.05, 0.24, 0.025, 0.36, 0.05, 0.05, 0.06, e, 1);                     // its sole
+    blob(hx, fy + 0.075, fz - 0.2, 0.22, 0.13, 0.12, 0.12, 0.12, 0.15, e);                          // a round toe
   }
 
   // ---------- looks: wraps, skins and outfits, bought with money ----------
@@ -1542,35 +1560,36 @@
   }
   // what sits on the head instead of the helmet (hp = head pitch)
   function hat(kind, x, z, hp, tc, e) {
-    const P = (ox, oy, oz, sx, sy, sz, c, em) => part(x, 1.46, z, hp, ox, oy, oz, sx, sy, sz, c[0], c[1], c[2], em === undefined ? e : em);
+    const P = (ox, oy, oz, sx, sy, sz, c, em, rd) => { RD = rd || 1; part(x, 1.46, z, hp, ox, oy, oz, sx, sy, sz, c[0], c[1], c[2], em === undefined ? e : em); RD = 1; };
     if (kind === 'ninja') {
-      P(0, 0.42, 0, 0.42, 0.05, 0.42, DARK); P(0, 0.12, -0.2, 0.42, 0.17, 0.05, DARK); P(0, 0.2, 0.19, 0.42, 0.4, 0.05, DARK);
-      P(0, 0.33, 0, 0.44, 0.07, 0.44, tc, 0.4); P(0.1, 0.3, 0.26, 0.06, 0.05, 0.14, tc, 0.4);                  // headband with a tail
+      P(0, 0.22, 0.02, 0.41, 0.45, 0.43, DARK, e, 3); P(0, 0.1, -0.1, 0.34, 0.2, 0.24, DARK, e, 3);                    // hood and mask
+      P(0, 0.245, -0.188, 0.27, 0.06, 0.03, SKIN); P(-0.07, 0.245, -0.2, 0.03, 0.03, 0.02, DARK, 0); P(0.07, 0.245, -0.2, 0.03, 0.03, 0.02, DARK, 0);   // the gap for the eyes
+      P(0, 0.33, 0.02, 0.425, 0.06, 0.445, tc, 0.4, 4); P(0.1, 0.3, 0.26, 0.06, 0.05, 0.14, tc, 0.4);                  // headband with a tail
     } else if (kind === 'tophat') {
-      P(0, 0.42, 0, 0.58, 0.04, 0.58, DARK); P(0, 0.58, 0, 0.36, 0.3, 0.36, DARK); P(0, 0.47, 0, 0.375, 0.06, 0.375, tc, 0.4);
+      P(0, 0.37, 0, 0.58, 0.035, 0.58, DARK, e, 4); P(0, 0.53, 0, 0.36, 0.3, 0.36, DARK, e, 4); P(0, 0.42, 0, 0.372, 0.06, 0.372, tc, 0.4, 4);
     } else if (kind === 'santa') {
-      P(0, 0.41, 0, 0.47, 0.08, 0.47, WHITEC); P(0, 0.51, 0.02, 0.36, 0.14, 0.36, [0.82, 0.12, 0.14]); P(0, 0.6, 0.1, 0.22, 0.12, 0.24, [0.82, 0.12, 0.14]);
-      P(0, 0.62, 0.24, 0.13, 0.13, 0.13, WHITEC); P(0, 0.07, -0.2, 0.34, 0.14, 0.06, WHITEC);                    // pom-pom and beard
+      P(0, 0.35, 0, 0.44, 0.09, 0.46, WHITEC, e, 4); P(0, 0.45, 0.02, 0.38, 0.22, 0.4, [0.82, 0.12, 0.14], e, 3); P(0, 0.56, 0.1, 0.22, 0.16, 0.24, [0.82, 0.12, 0.14], e, 3);
+      P(0, 0.58, 0.24, 0.13, 0.13, 0.13, WHITEC, e, 3); P(0, 0.05, -0.15, 0.3, 0.2, 0.14, WHITEC, e, 3);                    // pom-pom and beard
     } else if (kind === 'horns') {
-      P(0, 0.42, 0, 0.45, 0.1, 0.45, [0.55, 0.57, 0.62]); P(0, 0.3, -0.2, 0.08, 0.18, 0.05, [0.55, 0.57, 0.62]);
+      P(0, 0.33, 0.01, 0.43, 0.28, 0.45, [0.55, 0.57, 0.62], e, 3); P(0, 0.29, 0.01, 0.44, 0.04, 0.46, [0.4, 0.42, 0.46], e, 4); P(0, 0.22, -0.2, 0.06, 0.16, 0.04, [0.55, 0.57, 0.62]);
       P(-0.27, 0.46, 0, 0.12, 0.1, 0.1, WHITEC); P(0.27, 0.46, 0, 0.12, 0.1, 0.1, WHITEC); P(-0.33, 0.56, 0, 0.08, 0.16, 0.08, WHITEC); P(0.33, 0.56, 0, 0.08, 0.16, 0.08, WHITEC);
     } else if (kind === 'antenna') {
-      P(0, 0.25, -0.2, 0.36, 0.1, 0.05, tc, 0.9); P(0, 0.43, 0, 0.44, 0.06, 0.44, [0.42, 0.44, 0.5]);
+      P(0, 0.25, -0.2, 0.36, 0.1, 0.05, tc, 0.9); P(0, 0.4, 0, 0.36, 0.06, 0.38, [0.42, 0.44, 0.5], e, 4);
       P(0.1, 0.53, 0, 0.04, 0.16, 0.04, DARK); P(0.1, 0.63, 0, 0.09, 0.09, 0.09, tc, 0.9);
     } else if (kind === 'crown') {
-      P(0, 0.42, 0, 0.4, 0.04, 0.4, [0.3, 0.2, 0.12]); P(0, 0.46, 0, 0.44, 0.09, 0.44, GOLDC, 0.35);
-      for (let i = 0; i < 4; i++) P(i < 2 ? -0.17 : 0.17, 0.55, i % 2 ? -0.17 : 0.17, 0.09, 0.11, 0.09, GOLDC, 0.35);
-      P(0, 0.47, -0.225, 0.08, 0.07, 0.02, [0.9, 0.15, 0.2], 0.5);
+      P(0, 0.34, 0, 0.36, 0.14, 0.38, [0.3, 0.2, 0.12], e, 3); P(0, 0.37, 0, 0.4, 0.09, 0.42, GOLDC, 0.35, 4);
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; P(Math.sin(a) * 0.17, 0.46, Math.cos(a) * 0.18, 0.07, 0.11, 0.07, GOLDC, 0.35); }
+      P(0, 0.38, -0.21, 0.07, 0.06, 0.02, [0.9, 0.15, 0.2], 0.5);
     } else if (kind === 'founder') {
-      P(0, 0.42, 0.02, 0.46, 0.06, 0.44, DARK); P(0, 0.3, 0.14, 0.46, 0.24, 0.18, DARK);                              // black helmet
-      P(0, 0.24, -0.205, 0.36, 0.08, 0.02, GOLDC, 1);                                                                   // glowing gold visor
-      P(0, 0.49, 0, 0.48, 0.1, 0.48, GOLDC, 0.6);                                                                      // crown band
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, tall = i % 2 === 0; P(Math.sin(a) * 0.21, tall ? 0.64 : 0.6, Math.cos(a) * 0.21, 0.08, tall ? 0.2 : 0.12, 0.08, GOLDC, 0.6); }   // eight points
-      P(0, 0.5, -0.245, 0.09, 0.08, 0.02, [0.3, 0.9, 1], 1); P(-0.245, 0.5, 0, 0.02, 0.08, 0.09, [0.3, 0.9, 1], 1); P(0.245, 0.5, 0, 0.02, 0.08, 0.09, [0.3, 0.9, 1], 1); P(0, 0.5, 0.245, 0.09, 0.08, 0.02, [1, 0.3, 0.4], 1);   // gems
+      P(0, 0.31, 0.015, 0.45, 0.32, 0.48, DARK, e, 3);                                                                  // black helmet
+      P(0, 0.23, -0.21, 0.32, 0.08, 0.04, GOLDC, 1);                                                                   // glowing gold visor
+      P(0, 0.45, 0.015, 0.4, 0.09, 0.42, GOLDC, 0.6, 4);                                                                      // crown band
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, tall = i % 2 === 0; P(Math.sin(a) * 0.17, tall ? 0.58 : 0.54, 0.015 + Math.cos(a) * 0.18, 0.08, tall ? 0.2 : 0.12, 0.08, GOLDC, 0.6); }   // eight points
+      P(0, 0.45, -0.2, 0.08, 0.07, 0.02, [0.3, 0.9, 1], 1); P(-0.205, 0.45, 0.015, 0.02, 0.07, 0.08, [0.3, 0.9, 1], 1); P(0.205, 0.45, 0.015, 0.02, 0.07, 0.08, [0.3, 0.9, 1], 1); P(0, 0.45, 0.23, 0.08, 0.07, 0.02, [1, 0.3, 0.4], 1);   // gems
       const hy = 0.95 + Math.sin(G.time * 2) * 0.03, HALO = [1, 0.95, 0.6];                                             // a halo floats above
       P(0, hy, -0.2, 0.46, 0.035, 0.05, HALO, 1); P(0, hy, 0.2, 0.46, 0.035, 0.05, HALO, 1); P(-0.205, hy, 0, 0.05, 0.035, 0.35, HALO, 1); P(0.205, hy, 0, 0.05, 0.035, 0.35, HALO, 1);
     } else if (kind === 'none') {
-      P(0, 0.42, 0.02, 0.41, 0.05, 0.38, [0.2, 0.26, 0.16]); P(-0.09, 0.24, -0.205, 0.07, 0.06, 0.02, [0.95, 0.9, 0.3], 0.7); P(0.09, 0.24, -0.205, 0.07, 0.06, 0.02, [0.95, 0.9, 0.3], 0.7);   // a zombie: bare head, yellow eyes
+      P(0, 0.33, 0.03, 0.35, 0.2, 0.36, [0.2, 0.26, 0.16], e, 3); P(-0.08, 0.24, -0.185, 0.06, 0.05, 0.02, [0.95, 0.9, 0.3], 0.7); P(0.08, 0.24, -0.185, 0.06, 0.05, 0.02, [0.95, 0.9, 0.3], 0.7);   // a zombie: bare head, yellow eyes
     }
   }
   // Players who carry one of these stand like a marksman: side-on, feet apart, the rifle up in the shoulder
@@ -1614,18 +1633,26 @@
     const sz = c.sz || 1;
     M.trs(base, c.x, by, c.z, mk ? 0 : -0.11 * an.lean, c.yaw + turn + bt, sz, sz, sz);   // a runner leans into it
     const hp = em ? 0 : c.pitch * 0.5;
-    part(-0.15, 0.8, 0, legL, 0, -0.4, 0, 0.24, 0.8, 0.26, lg[0], lg[1], lg[2], e);
-    part(0.15, 0.8, 0, legR, 0, -0.4, 0, 0.24, 0.8, 0.26, lg[0], lg[1], lg[2], e);
-    part(0, 1.12, 0, 0, 0, 0, 0, 0.6, 0.66, 0.32, tc[0], tc[1], tc[2], e);
-    part(-0.15, 0.8, 0, legL, 0, -0.75, -0.04, 0.26, 0.11, 0.36, 0.12, 0.12, 0.15, e);                         // shoes
-    part(0.15, 0.8, 0, legR, 0, -0.75, -0.04, 0.26, 0.11, 0.36, 0.12, 0.12, 0.15, e);
-    part(-0.15, 0.8, 0, legL, 0, -0.42, -0.135, 0.2, 0.14, 0.03, 0.2, 0.2, 0.24, e); part(0.15, 0.8, 0, legR, 0, -0.42, -0.135, 0.2, 0.14, 0.03, 0.2, 0.2, 0.24, e); // knee pads
-    part(0, 1.12, 0, 0, 0, -0.3, 0, 0.63, 0.09, 0.35, 0.12, 0.12, 0.15, e);                                    // belt
-    part(0, 1.12, 0, 0, 0, -0.3, -0.17, 0.12, 0.1, 0.03, 0.85, 0.72, 0.25, 0.3);                               // buckle
-    part(0, 1.12, 0, 0, 0, 0.08, -0.165, 0.4, 0.32, 0.03, tc[0] * 0.6, tc[1] * 0.6, tc[2] * 0.6, e);           // chest plate
-    part(0, 1.12, 0, 0, 0, 0.12, -0.185, 0.2, 0.06, 0.02, Math.min(1, tc[0] + 0.5), Math.min(1, tc[1] + 0.5), Math.min(1, tc[2] + 0.5), 0.6); // team light
-    part(0, 1.12, 0, 0, 0, 0.04, 0.23, 0.42, 0.46, 0.16, tc[0] * 0.5, tc[1] * 0.5, tc[2] * 0.5, e);            // backpack
-    part(0, 1.12, 0, 0, 0, 0.3, 0.23, 0.3, 0.08, 0.12, 0.2, 0.2, 0.24, e);
+    leg(-0.15, legL, an.air, lg, e); leg(0.15, legR, an.air, lg, e);
+    const v1 = [tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55], v2 = [tc[0] * 0.4, tc[1] * 0.4, tc[2] * 0.4];
+    RD = 4;
+    part(0, 1.12, 0, 0, 0, -0.2, 0, 0.5, 0.22, 0.3, lg[0], lg[1], lg[2], e);                                    // hips
+    part(0, 1.12, 0, 0, 0, -0.03, 0, 0.47, 0.26, 0.27, tc[0] * 0.88, tc[1] * 0.88, tc[2] * 0.88, e);            // waist
+    part(0, 1.12, 0, 0, 0, 0.2, 0, 0.58, 0.32, 0.32, tc[0], tc[1], tc[2], e);                                   // chest
+    part(0, 1.12, 0, 0, 0, -0.27, 0, 0.53, 0.08, 0.33, 0.12, 0.12, 0.15, e);                                    // belt
+    RD = 3; part(0, 1.12, 0, 0, 0, 0.345, 0, 0.6, 0.17, 0.3, tc[0], tc[1], tc[2], e);                           // the slope of the shoulders
+    RD = 1;
+    part(0, 1.12, 0, 0, 0, -0.27, -0.17, 0.1, 0.085, 0.03, 0.85, 0.72, 0.25, 0.3);                              // buckle
+    part(0, 1.12, 0, 0, 0, 0.14, -0.165, 0.42, 0.36, 0.05, v1[0], v1[1], v1[2], e);                             // vest: front plate
+    part(0, 1.12, 0, 0, 0, 0.14, 0.165, 0.42, 0.36, 0.05, v1[0], v1[1], v1[2], e);                              // back plate
+    part(-0.17, 1.12, 0, 0, 0, 0.32, 0, 0.09, 0.05, 0.36, v2[0], v2[1], v2[2], e); part(0.17, 1.12, 0, 0, 0, 0.32, 0, 0.09, 0.05, 0.36, v2[0], v2[1], v2[2], e);   // shoulder straps
+    part(0, 1.12, 0, 0, 0, 0.0, 0, 0.6, 0.06, 0.34, v2[0], v2[1], v2[2], e);                                    // the strap round the ribs
+    for (let i = -1; i <= 1; i++) part(0, 1.12, 0, 0, i * 0.125, 0.03, -0.2, 0.1, 0.15, 0.05, v2[0], v2[1], v2[2], e);   // three magazine pouches
+    part(0, 1.12, 0, 0, 0, 0.24, -0.195, 0.2, 0.06, 0.02, Math.min(1, tc[0] + 0.5), Math.min(1, tc[1] + 0.5), Math.min(1, tc[2] + 0.5), 0.6); // team light
+    part(0.19, 1.12, 0, 0, 0, 0.26, -0.18, 0.07, 0.11, 0.05, 0.1, 0.1, 0.12, e); part(0.19, 1.12, 0, 0, 0, 0.35, -0.18, 0.015, 0.09, 0.015, 0.1, 0.1, 0.12, e);   // radio with its aerial
+    part(-0.27, 1.12, 0, 0, 0, -0.29, -0.02, 0.07, 0.13, 0.14, 0.16, 0.16, 0.19, e); part(0.28, 1.12, 0, 0, 0, -0.34, 0.0, 0.06, 0.2, 0.13, 0.14, 0.14, 0.17, e);   // belt pouch and holster
+    part(0, 1.12, 0, 0, 0, 0.06, 0.26, 0.4, 0.44, 0.15, tc[0] * 0.45, tc[1] * 0.45, tc[2] * 0.45, e);           // backpack
+    part(0, 1.12, 0, 0, 0, 0.31, 0.25, 0.3, 0.08, 0.12, 0.2, 0.2, 0.24, e); part(0, 1.12, 0, 0, 0, -0.05, 0.345, 0.26, 0.16, 0.04, tc[0] * 0.32, tc[1] * 0.32, tc[2] * 0.32, e);   // its roll and pocket
     if (fit.owner) {   // the owner: a gold collar and belt, and a black cape with a gold hem and crown mark that lifts as they run
       part(0, 1.12, 0, 0, 0, 0.32, 0, 0.64, 0.05, 0.36, GOLDC[0], GOLDC[1], GOLDC[2], 0.5); part(0, 1.12, 0, 0, 0, -0.3, 0, 0.65, 0.04, 0.37, GOLDC[0], GOLDC[1], GOLDC[2], 0.5);
       const cr = -(0.14 + c.walkAmt * 0.45 + Math.sin(G.time * 3 + c.x) * 0.03);   // negative: the hem swings out behind
@@ -1636,14 +1663,27 @@
     // ---- everything that follows the aim: head, arms and the gun ----
     if (mk) M.trs(base, c.x, by, c.z, 0, c.yaw + turn, sz, sz, sz);
     const hx0 = mk ? 0.05 : 0, hz0 = mk ? -0.05 : 0, hd = hp - (mk ? 0.07 : 0);   // a marksman leans the head onto the stock
-    part(hx0, 1.46, hz0, hd, 0, 0.21, 0, 0.4, 0.4, 0.4, sk[0], sk[1], sk[2], e);
-    if (fit.hat) hat(fit.hat, hx0, hz0, hd, tc, e);
-    else {
-    part(hx0, 1.46, hz0, hd, 0, 0.25, -0.2, 0.42, 0.12, 0.06, tc[0], tc[1], tc[2], 0.7);
-    part(hx0, 1.46, hz0, hd, 0, 0.43, 0, 0.44, 0.08, 0.44, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);
-    part(hx0, 1.46, hz0, hd, 0, 0.3, 0.13, 0.44, 0.22, 0.18, tc[0] * 0.7, tc[1] * 0.7, tc[2] * 0.7, e);        // helmet back
+    RD = 4; part(hx0, 1.46, hz0, hd * 0.4, 0, 0.02, 0.01, 0.17, 0.12, 0.17, sk[0] * 0.92, sk[1] * 0.92, sk[2] * 0.92, e);   // neck
+    RD = 3; part(hx0, 1.46, hz0, hd, 0, 0.21, 0, 0.37, 0.41, 0.39, sk[0], sk[1], sk[2], e);                                  // head
+    RD = 1; part(hx0, 1.46, hz0, hd, 0, 0.16, -0.2, 0.05, 0.07, 0.05, sk[0] * 0.94, sk[1] * 0.9, sk[2] * 0.88, e);          // nose
+    part(hx0, 1.46, hz0, hd, 0, 0.085, -0.185, 0.11, 0.018, 0.02, sk[0] * 0.62, sk[1] * 0.5, sk[2] * 0.48, e);             // mouth
+    if (fit.hat) {
+      hat(fit.hat, hx0, hz0, hd, tc, e);
+      if (fit.hat === 'tophat' || fit.hat === 'santa' || fit.hat === 'horns' || fit.hat === 'crown') for (let s = -1; s <= 1; s += 2) {   // eyes and brows
+        part(hx0, 1.46, hz0, hd, s * 0.075, 0.245, -0.18, 0.055, 0.04, 0.03, 0.96, 0.96, 0.96, 0); part(hx0, 1.46, hz0, hd, s * 0.075, 0.245, -0.19, 0.028, 0.032, 0.02, 0.12, 0.1, 0.1, 0);
+        part(hx0, 1.46, hz0, hd, s * 0.075, 0.285, -0.18, 0.075, 0.016, 0.03, sk[0] * 0.45, sk[1] * 0.38, sk[2] * 0.32, e);
+      }
+    } else {
+      const hc2 = [tc[0] * 0.55 + 0.05, tc[1] * 0.55 + 0.05, tc[2] * 0.55 + 0.05];
+      RD = 3; part(hx0, 1.46, hz0, hd, 0, 0.31, 0.015, 0.45, 0.31, 0.48, hc2[0], hc2[1], hc2[2], e);                          // helmet shell
+      RD = 4; part(hx0, 1.46, hz0, hd, 0, 0.27, 0.015, 0.462, 0.05, 0.492, hc2[0] * 0.7, hc2[1] * 0.7, hc2[2] * 0.7, e);      // rim
+      RD = 1; part(hx0, 1.46, hz0, hd, 0, 0.23, -0.2, 0.33, 0.095, 0.07, 0.1, 0.1, 0.12, e);                                  // goggles: frame
+      part(hx0, 1.46, hz0, hd, 0, 0.23, -0.226, 0.29, 0.065, 0.03, tc[0], tc[1], tc[2], 0.7);                               // and a lens in the team colour
+      RD = 4; part(hx0, 1.46, hz0, hd, 0, 0.235, 0.015, 0.458, 0.04, 0.488, 0.1, 0.1, 0.12, e); RD = 1;                     // goggle strap
+      part(hx0, 1.46, hz0, hd, -0.2, 0.12, -0.02, 0.02, 0.22, 0.04, 0.1, 0.1, 0.12, e); part(hx0, 1.46, hz0, hd, 0.2, 0.12, -0.02, 0.02, 0.22, 0.04, 0.1, 0.1, 0.12, e);   // chin strap
+      part(hx0, 1.46, hz0, hd, 0.12, 0.4, 0.2, 0.1, 0.07, 0.06, 0.16, 0.16, 0.19, e);                                        // a small box on the back of the helmet
     }
-    part(hx0, 1.46, hz0, hd, -0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); part(hx0, 1.46, hz0, hd, 0.215, 0.2, 0.02, 0.03, 0.2, 0.2, 0.12, 0.12, 0.15, 0); // ear pieces
+    RD = 1;
     const gun = TR.gunOf(c, c.wep.id), gs = 1.1, fin = gun === TR.GUNS[c.wep.id] ? c.loadout.skin : '', cb3 = c.wep.def && c.wep.def.throw ? null : TR.charmOn(gun, c.loadout.charm);
     if (fit.owner && G.time - (c.sparkT || 0) > 0.16) { c.sparkT = G.time; FX.puff(c.x + (Math.random() - 0.5) * 0.8, c.y + 0.2 + Math.random() * 1.7, c.z + (Math.random() - 0.5) * 0.8, 0, 0.5, 0, 0.9, 0.07, GOLDC, 1, -0.5); }   // gold sparkles around the owner
     if (mk) {
@@ -1663,11 +1703,15 @@
       }
       return;
     }
-    const ax = em || bare ? 0 : 0.08;
-    part(-0.36, 1.34, 0, armL, ax, -0.26, 0, 0.16, 0.52, 0.16, ar[0], ar[1], ar[2], e);
-    part(0.36, 1.34, 0, armR, 0, -0.26, 0, 0.16, 0.52, 0.16, ar[0], ar[1], ar[2], e);
-    part(-0.36, 1.34, 0, armL, ax, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); part(0.36, 1.34, 0, armR, 0, -0.56, 0, 0.17, 0.12, 0.17, sk[0], sk[1], sk[2], e); // hands
-    part(-0.36, 1.34, 0, armL, ax, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); part(0.36, 1.34, 0, armR, 0, -0.03, 0, 0.21, 0.16, 0.21, tc[0] * 0.55, tc[1] * 0.55, tc[2] * 0.55, e); // shoulder pads
+    // Arms (build 64): round, with an elbow. Holding a gun, each hand goes to where it grips; otherwise the arm follows its angle.
+    const hc = bare || em ? sk : GLOVE, armed3 = !em && !bare, ca = Math.cos(gp), sa = Math.sin(gp);
+    const at = (s, a) => { const k = a + 0.32 * Math.cos(a), ey2 = 1.34 - 0.3 * Math.cos(a), ez = -0.3 * Math.sin(a); armDraw(s * 0.36, 1.34, 0, s * 0.37, ey2, ez, s * 0.36, ey2 - 0.3 * Math.cos(k), ez - 0.3 * Math.sin(k), atc, hc, e); };
+    if (armed3) {
+      const oneHand = c.wep.def.melee || c.wep.def.throw, ry = -0.1 * gs, rz = -0.47;
+      arm(0.36, 1.34, 0, 0.23, 1.3 + ry * ca - rz * sa, ry * sa + rz * ca, 0.5, -0.87, atc, e, hc);
+      if (oneHand || an.rel > 0.3) at(-1, oneHand ? 0.45 + c.pitch * 0.3 - sw * 0.4 : armL);
+      else { const ly = -0.05 * gs, lz = -0.74; arm(-0.36, 1.34, 0, 0.15, 1.3 + ly * ca - lz * sa, ly * sa + lz * ca, -0.3, -0.95, atc, e, hc); }
+    } else { at(-1, armL); at(1, armR); }
     const gz = -0.5 - gun.hand * gs;
     if (!em && !bare) for (const b of gun.boxes) pieces(fin, b, (a) => { const q = finish3(fin, a[6], a); part(0.2, 1.3, 0, gp, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, q[0], q[1], q[2], a[7] || 0); });
     if (!em && !bare && cb3) for (const a of cb3) part(0.2, 1.3, 0, gp, a[0] * gs, a[1] * gs, gz + a[2] * gs, a[3] * gs, a[4] * gs, a[5] * gs, a[6][0], a[6][1], a[6][2], a[7] || 0);
@@ -1761,6 +1805,8 @@
       const lo = Math.min(a[3], a[4]), hi = Math.max(a[3], a[4]), tube = a[5] >= hi * 1.7 && hi <= lo * 1.4 && hi <= 0.14 && !(e > 0.5), k = tube ? 1.1 : 1;
       M.trs(m1, a[0], a[1], a[2], 0, 0, a[3] * k, a[4] * k, a[5]); M.mul(m2, base, m1); R.vm(m2, r, g, b, e, tube);
     };
+    // a round part of the hands and arms that can point any way (rx tips it up or down, ry turns it)
+    const rvm = (x, y, z, rx, ry, sx, sy, sz, r, g, b, e) => { M.trs(m1, x, y, z, rx, ry, sx, sy, sz); M.mul(m2, base, m1); R.vm(m2, r, g, b, e, true); };
     const fin = remote || gun !== TR.GUNS[w.id] ? '' : p.loadout.skin;
     const still = (a) => { const q = finish3(fin, a[6], a); vbox(a, q[0], q[1], q[2], a[7] || 0); };
     const moved = (b) => pieces(fin, b, (a) => { const q = finish3(fin, a[6], a); vbox([a[0] + ox, a[1] + oy, a[2] + oz, a[3], a[4], a[5]], q[0], q[1], q[2], a[7] || 0); });
@@ -1774,12 +1820,34 @@
     if (t >= 0 && rl.x && oy < -0.01) moved(rl.x);
     if (shell) { vbox([shell[0], shell[1], shell[2], 0.032, 0.032, 0.07], SHELL[0], SHELL[1], SHELL[2], 0); vbox([shell[0], shell[1], shell[2] + 0.04, 0.034, 0.034, 0.016], BRASS[0], BRASS[1], BRASS[2], 0); }
     if (hand2) {
-      vbox([hand2[0], hand2[1], hand2[2], 0.075, 0.07, 0.1], SKIN[0], SKIN[1], SKIN[2], 0);
-      vbox([hand2[0] - 0.03, hand2[1] - 0.24, hand2[2] + 0.06, 0.1, 0.42, 0.11], tc[0], tc[1], tc[2], 0);
+      vbox([hand2[0], hand2[1], hand2[2], 0.078, 0.072, 0.1], 0.13, 0.13, 0.15, 0);
+      vbox([hand2[0], hand2[1] + 0.03, hand2[2] - 0.03, 0.082, 0.03, 0.04], 0.2, 0.2, 0.23, 0);
+      rvm(hand2[0] - 0.02, hand2[1] - 0.08, hand2[2] + 0.04, 1.25, 0.1, 0.095, 0.095, 0.07, 0.1, 0.1, 0.12, 0);
+      rvm(hand2[0] - 0.045, hand2[1] - 0.3, hand2[2] + 0.1, 1.25, 0.1, 0.11, 0.11, 0.42, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, 0);
     }
     if (!gun.noHand) {
-      vbox([0.012, -0.11, gun.hand + 0.02, 0.07, 0.1, 0.095], SKIN[0], SKIN[1], SKIN[2], 0);
-      vbox([0.07, -0.19, gun.hand + 0.3, 0.11, 0.11, 0.5], tc[0], tc[1], tc[2], 0);
+      // your right hand: a dark glove with four fingers wrapped round the grip and a thumb, a cuff, and a sleeve in your team colour
+      const hz = gun.hand + 0.02, GL = [0.13, 0.13, 0.15], GL2 = [0.2, 0.2, 0.23];
+      vbox([0.012, -0.11, hz + 0.012, 0.074, 0.1, 0.07], GL[0], GL[1], GL[2], 0);                                  // palm
+      for (let i = 0; i < 4; i++) vbox([-0.03, -0.075 - i * 0.024, hz - 0.03, 0.05, 0.021, 0.05], i % 2 ? GL[0] : GL2[0], i % 2 ? GL[1] : GL2[1], i % 2 ? GL[2] : GL2[2], 0);   // fingers
+      vbox([0.046, -0.07, hz - 0.018, 0.024, 0.03, 0.07], GL2[0], GL2[1], GL2[2], 0);                               // thumb
+      vbox([0.012, -0.072, hz + 0.05, 0.06, 0.02, 0.03], 0.3, 0.3, 0.34, 0);                                       // knuckle guard
+      rvm(0.04, -0.15, hz + 0.09, 0.3, 0.16, 0.1, 0.1, 0.07, 0.1, 0.1, 0.12, 0);                                // cuff
+      rvm(0.085, -0.24, hz + 0.32, 0.3, 0.16, 0.115, 0.115, 0.5, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, 0);     // sleeve
+      // your left hand holds a long gun under the barrel (it lets go while you reload)
+      if (armed && !hand2 && !(t >= 0) && !(w.reloadT > 0) && !w.def.melee && !w.def.throw && gun.muzzle !== undefined && gun.hand - gun.muzzle > 0.42) {
+        if (gun.foreY === undefined) {
+          const fz = gun.hand - 0.27; let lo = 0.05;
+          for (const a of gun.boxes) if (Math.abs(a[0]) < 0.05 && Math.abs(a[2] - fz) < a[5] / 2 + 0.03 && a[1] > -0.09 && a[4] < 0.14) lo = Math.min(lo, a[1] - a[4] / 2);
+          gun.foreY = lo > 0.04 ? -0.03 : lo;
+        }
+        const fz = gun.hand - 0.27, fy = gun.foreY - 0.028;
+        vbox([0, fy, fz, 0.085, 0.05, 0.1], GL[0], GL[1], GL[2], 0);
+        for (let i = 0; i < 4; i++) vbox([0.04, fy + 0.03, fz - 0.036 + i * 0.024, 0.022, 0.06, 0.021], i % 2 ? GL[0] : GL2[0], i % 2 ? GL[1] : GL2[1], i % 2 ? GL[2] : GL2[2], 0);
+        vbox([-0.042, fy + 0.03, fz - 0.01, 0.022, 0.055, 0.03], GL2[0], GL2[1], GL2[2], 0);
+        rvm(-0.05, fy - 0.045, fz + 0.075, 0.47, -0.59, 0.095, 0.095, 0.08, 0.1, 0.1, 0.12, 0);
+        rvm(-0.17, fy - 0.16, fz + 0.27, 0.47, -0.59, 0.11, 0.11, 0.46, tc[0] * 0.8, tc[1] * 0.8, tc[2] * 0.8, 0);
+      }
     }
     if (gk > 0.3) {
       // a soft glint runs along the guarding blade; a white star flashes where a shot is turned back
