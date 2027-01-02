@@ -337,6 +337,20 @@
       if (wet && this.wet) { const w = c.createGain(); w.gain.value = wet; g.connect(w); w.connect(this.wet); }
       s.start(t, Math.random() * 1.2); s.stop(t + d + 0.02);
     },
+    // A big open-mouthed shout: two buzzing notes that rise and then fall, pushed through the three bands a voice has on "ah".
+    shout(v) {
+      const c = this.ctx; if (!c) return;
+      const t = c.currentTime + 0.07, d = 1.15, out = c.createGain();
+      out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(v, t + 0.05); out.gain.setValueAtTime(v, t + d * 0.5); out.gain.exponentialRampToValueAtTime(0.0002, t + d);
+      out.connect(this.sfx); if (this.wet) { const w = c.createGain(); w.gain.value = 0.5; out.connect(w); w.connect(this.wet); }
+      const bands = [[760, 1], [1180, 0.7], [2650, 0.25]].map(([f, g]) => { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 7; bg.gain.value = g * 2.2; b.connect(bg); bg.connect(out); return b; });
+      for (const det of [0, 9]) {
+        const o = c.createOscillator(); o.type = 'sawtooth'; o.detune.value = det;
+        o.frequency.setValueAtTime(235, t); o.frequency.linearRampToValueAtTime(325, t + 0.12); o.frequency.exponentialRampToValueAtTime(150, t + d);
+        for (const b of bands) o.connect(b);
+        o.start(t); o.stop(t + d + 0.05);
+      }
+    },
     // A gun shot in layers: a sharp crack, the body of the bang, a low thump you feel, and a tail that rings out.
     gun(v, body, dur, low, tail) {
       this.noise(0.025, 0.9 * v, 3200, 'highpass');
@@ -373,6 +387,7 @@
         case 'rack': this.noise(0.04, 0.4 * v, 2800, 'bandpass'); this.noise(0.05, 0.4 * v, 1700, 'bandpass', 0, 0.09); break;
         case 'shell': this.noise(0.03, 0.35 * v, 2200, 'bandpass'); this.tone(240, 180, 0.03, 'sine', 0.08 * v); break;
         case 'slide': this.noise(0.28, 0.3 * v, 2000); this.tone(300, 120, 0.2, 'triangle', 0.08 * v); break;
+        case 'fahh': this.noise(0.09, 0.5 * v, 4500, 'highpass'); this.shout(0.55 * v); break;
         case 'emote': [523, 659, 784].forEach((f, i) => this.tone(f, f, 0.09, 'square', 0.13 * v, i * 0.08)); break;
         case 'laser': this.tone(1500, 620, 0.06, 'square', 0.07 * v); break;
         case 'bolt': this.tone(330, 110, 0.09, 'triangle', 0.22 * v); this.tone(900, 500, 0.03, 'square', 0.05 * v); break;

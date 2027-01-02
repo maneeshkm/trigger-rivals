@@ -636,7 +636,7 @@
   };
   G.tryEmote = function (c) {
     myLoadout();
-    c.emote = { id: S().emote, t: 0 }; A.play('emote');
+    c.emote = { id: S().emote, t: 0 }; if (S().emote !== 'fahh') A.play('emote');
   };
   // ---------- the emote wheel: tap B for your usual emote, hold B and move the mouse to pick another ----------
   const EW_R = 110;
@@ -717,7 +717,7 @@
   const PRICES = { smg: 8000, shotgun: 8000, burst: 9000, sniper: 10000, lmg: 10000, launcher: 11000, rpg: 12000, revolver: 6000, uzi: 7000, bat: 5000, katana: 10000, balisong: 10500,
     heavyrifle: 9000, carbine: 9000, minigun: 14000, dbarrel: 9000, autoshot: 11000, dmr: 10000, heavysniper: 12000, crossbow: 9000, laser: 12000, minirockets: 12000, handcannon: 8000, dualies: 8000, hammer: 8000, spear: 8000,
     tommy: 9000, scout: 10000, flamer: 12000, railgun: 13000, bouncer: 11000, plasma: 12000, sawedoff: 7000, zapper: 8000, flare: 7000, axe: 8000, chainsaw: 11000, bow: 10000, daggers: 9000,
-    impact: 6000, sticky: 7000, satchel: 9000, dynamite: 8000, cluster: 10000, molotov: 7000, mine: 8000, flash: 6000, smoke: 5000, freeze: 8000, vortex: 11000, warhorn: 9000, e_cheer: 2000, e_spin: 4000, e_dance: 6000, e_salute: 2000, e_flex: 3000, e_jacks: 4000, e_robot: 5000,
+    impact: 6000, sticky: 7000, satchel: 9000, dynamite: 8000, cluster: 10000, molotov: 7000, mine: 8000, flash: 6000, smoke: 5000, freeze: 8000, vortex: 11000, warhorn: 9000, e_cheer: 2000, e_spin: 4000, e_dance: 6000, e_salute: 2000, e_flex: 3000, e_jacks: 4000, e_robot: 5000, e_fahh: 3000,
     s_jungle: 10000, s_firework: 12000, s_stars: 9000, s_neon: 10000, s_dragon: 12000, s_blaster: 8000, s_bee: 9000, s_sheriff: 10000, s_ember: 12000, s_candy: 7000, s_mallet: 9000, s_gloves: 6000, s_frost: 11000, s_magma: 10000 }, WIN_MONEY = 2000, KO_MONEY = 1000, ZOMBIE_MONEY = 100, ACE_MONEY = 10000, SOLO_HP = 300000;
   // Every weapon is bought with the money you win. The starter kit (assault rifle, pistol, fists, grenade) is free.
   // How rare a skin is. A new skin's price comes from its rarity, and the Mystery Case picks by the same odds.
@@ -1604,6 +1604,12 @@
     let turn = 0, hop = 0, sw = Math.sin(c.walkPhase) * 0.75 * c.walkAmt, armL = Math.PI / 2 + c.pitch, armR = armL;
     if (em) {
       armL = 0.15; armR = 0.15;
+      if (em.id === 'fahh') {
+        // the shout: everyone near hears it, louder the closer they stand, and the word pops up over the head
+        if (!em.said && !G.paused) { em.said = 1; const p = G.player, d = p && c !== p ? Math.hypot(c.x - p.x, c.z - p.z) : 0; A.play('fahh', Math.max(0, 1 - d / 34)); c.sayTxt = 'FAHH!'; c.sayT = G.time + 1.6; }
+        const k = Math.min(1, t * 9), sh = Math.sin(t * 34) * 0.05 * (t < 1.3 ? 1 : 0);
+        armL = armR = 0.15 + k * (Math.PI * 0.6 - 0.15) + sh; turn = sh * 0.6; hop = Math.abs(sh) * 0.5;
+      } else
       if (em.id === 'wave') armR = Math.PI + Math.sin(t * 11) * 0.45;
       else if (em.id === 'cheer') { armL = armR = Math.PI + Math.sin(t * 16) * 0.15; hop = Math.abs(Math.sin(t * 7)) * 0.4; }
       else if (em.id === 'spin') { turn = t * 11; armL = armR = Math.PI * 0.55; hop = 0.08; }

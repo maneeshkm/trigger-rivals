@@ -996,7 +996,8 @@
     salute: { name: 'Salute', icon: '\u{1FAE1}', dur: 2.0, tip: 'A sharp salute' },
     flex: { name: 'Flex', icon: '\u{1F4AA}', dur: 2.4, tip: 'Show off those arms' },
     jacks: { name: 'Jumping Jacks', icon: '\u{1F938}', dur: 2.8, tip: 'Warm up between fights' },
-    robot: { name: 'Robot', icon: '\u{1F916}', dur: 3.0, tip: 'Beep boop' }
+    robot: { name: 'Robot', icon: '\u{1F916}', dur: 3.0, tip: 'Beep boop' },
+    fahh: { name: 'FAHH', icon: '\u{1F5E3}\uFE0F', dur: 1.7, tip: 'Throw your arms out and shout FAHH' }
   };
 
   // ---------- characters ----------

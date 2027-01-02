@@ -7,9 +7,10 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 64;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 65;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['FAHH!', 'A new emote: throw your arms out and shout FAHH. Everyone near you hears it. Buy it in WEAPONS, under EXTRAS, then play it with B or pick it on the emote wheel.'],
     ['Real soldiers', 'Every player has a new body: round arms and legs with knees and elbows that bend, a proper head, a helmet with goggles, a vest with pouches, a radio and boots. Hands now hold the gun where it is gripped. In first person you see your gloved fingers on the grip and your left arm under the barrel. Every outfit hat was reshaped to fit.'],
     ['A much more real look', 'The whole game is now finished like a photo. Corners and gaps are darker, the sun and flashes glow, floors and walls have real bumps and mirror a little sky, thin clouds drift overhead, and the colours have a film look. On at High and Auto graphics on a computer; Medium and Low keep the old look.'],
     ['Sub Battle on phones', 'Sub Battle now has its own touch buttons. At a station you get TAKE, then UP and DIVE at the helm, MISSILE at the missile desk and MINE at the mine panel. ZOOM looks closer and LEAVE steps away.'],
