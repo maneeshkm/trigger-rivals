@@ -213,7 +213,7 @@
       const d = clamp(-cam.y / 12, 0, 1), o = this.envO || (this.envO = {});
       Object.assign(o, e);
       o.fog = [0.04, 0.27 - d * 0.08, 0.4 - d * 0.1]; o.skyTop = [0.05, 0.3, 0.44]; o.fogD = 0.014 + d * 0.008;
-      o.amb = [e.amb[0] * 0.55, e.amb[1] * 0.85, e.amb[2] * 1.0]; o.sunCol = [e.sunCol[0] * 0.35, e.sunCol[1] * 0.6, e.sunCol[2] * 0.7]; o.sunDisc = 0; o.weather = '';
+      o.amb = [e.amb[0] * 0.55, e.amb[1] * 0.85, e.amb[2] * 1.0]; o.sunCol = [e.sunCol[0] * 0.35, e.sunCol[1] * 0.6, e.sunCol[2] * 0.7]; o.sunDisc = 0; o.clouds = 0; o.weather = '';
       return o;
     },
 

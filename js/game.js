@@ -3202,7 +3202,7 @@
   function applyGfx() {
     const q = S().gfx || 'auto';
     R.low = q === 'low' || q === 'medium' || (q === 'auto' && I.touch);
-    R.shadows = q !== 'low'; R.soft = q === 'high';
+    R.shadows = q !== 'low'; R.soft = q === 'high'; R.fx = S().fx !== 0;
     R.lights = q === 'low' ? 0 : R.low ? 2 : 4;   // how many flashes may light the world at once
     perf.t = perf.n = 0; perf.skip = 1;
   }

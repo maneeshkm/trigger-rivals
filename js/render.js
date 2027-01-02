@@ -4,7 +4,7 @@
   const TR = window.TR, M = TR.M;
   const STRIDE = 21; // 16 matrix + 4 colour (rgb + glow) + 1 alpha
   const MAX_OP = 6000, MAX_BL = 3000, MAX_VM = 420, MAX_SH = 160, MAX_GL = 800, MAX_LT = 4;
-  const R = TR.R = { ok: false, width: 1, height: 1, WEAPON_ROWS: 210, shadows: true, low: false, soft: false, shadowR: 48, shadowSize: 2048, shadowC: null, near: 0.08, far: 320, lights: 4 };   // lights: how many flashes (explosions, gun fire) may light the world at once   // low: lighter drawing for phones; shadowR: how wide the shadows reach // WEAPON_ROWS: how many chunky pixels tall the weapon layer is
+  const R = TR.R = { ok: false, width: 1, height: 1, WEAPON_ROWS: 210, shadows: true, low: false, soft: false, shadowR: 48, shadowSize: 2048, fx: true, shadowC: null, near: 0.08, far: 320, lights: 4 };   // lights: how many flashes (explosions, gun fire) may light the world at once   // low: lighter drawing for phones; shadowR: how wide the shadows reach // WEAPON_ROWS: how many chunky pixels tall the weapon layer is
 
   let gl, canvas, prog, U, skyProg, SU, cubeVBO, skyVAO;
   const stat = { vao: null, buf: null, n: 0 };
@@ -44,6 +44,7 @@ uniform highp sampler2DShadow uShadow;
 uniform lowp sampler3D uNoise;
 uniform mediump sampler2DArray uTex;
 uniform float uTexOn; uniform vec3 uTexAvg[6];
+uniform vec3 uSky; uniform float uFx;
 out vec4 o;
 // How much sun reaches a point: looked up in a picture of the world taken from the sun.
 float sunlight(vec3 w, vec3 n){
@@ -63,7 +64,7 @@ void main(){
   vec3 n = normalize(vN);
   vec3 base = vColor.rgb;
   float world = step(0.5, uGrid);
-  float metal = 0.0, wood = 0.0, rnd = 0.0;
+  float metal = 0.0, wood = 0.0, rnd = 0.0, bh = 0.5, bump = 0.0;
   if (uGun < 0.5 && vAlpha > 1.5) {
     // A round thing in the world: 2 = a cylinder lying along its length, 3 = a ball (or an egg), 4 = a cylinder standing up.
     // The box is only its outline: follow the line of sight from this spot on the box to where it meets the round shape inside.
@@ -148,6 +149,7 @@ void main(){
       vec2 uv = an.y > an.x && an.y > an.z ? tq.xz : an.x > an.z ? tq.zy : tq.xy;
       vec3 tx = texture(uTex, vec3(uv, layer)).rgb / uTexAvg[int(layer)];
       base *= mix(vec3(1.0), tx, (world > 0.5 ? 0.9 : 0.4) * (1.0 - vColor.a));
+      bh = dot(tx, vec3(0.333)); bump = (world > 0.5 ? 0.05 : 0.018) * (1.0 - vColor.a) * (1.0 - rnd);
     }
   }
   // surface texture: the world uses its place in the world, moving things their own shape so it travels with them
@@ -157,6 +159,14 @@ void main(){
     if (uQ > 0.5) t += noise(tp * 23.0) * 0.18; else t += 0.09;
     base *= mix(1.0, 0.84 + 0.3 * t, mix(0.45, 1.0, world) * (1.0 - vColor.a));
   }
+  // The photo's light and dark also stand for high and low: the surface is tipped a little so light catches every bump (build 63).
+  if (uQ > 0.5 && uFx > 0.5) {
+    vec3 dpx = dFdx(vW), dpy = dFdy(vW);
+    float hx = dFdx(bh), hy = dFdy(bh);
+    vec3 r1 = cross(dpy, n), r2 = cross(n, dpx);
+    float det = dot(dpx, r1);
+    if (bump > 0.0 && abs(det) > 1e-12) n = normalize(abs(det) * n - bump * sign(det) * (hx * r1 + hy * r2));
+  }
   // box edges and corners sit a little in the dark
   vec3 dE = (0.5 - abs(vLocal)) * vScale + abs(vLN) * 100.0;
   float m = min(dE.x, min(dE.y, dE.z));
@@ -165,12 +175,17 @@ void main(){
   // only sides that face the sun need to ask whether something is in the way
   float d = max(dot(n, uSun), 0.0), sh = 1.0;
   if (uShadowOn > 0.5 && d > 0.0) { sh = sunlight(vW, n); d *= sh; }
-  vec3 lit = base * (uAmb * (0.56 + 0.44 * hemi) + uSunCol * d * 1.25);
+  // light from the sky is a little blue from above and a little warm where it bounces up off the ground
+  vec3 skyT = mix(vec3(1.0), uSky / max(max(uSky.r, max(uSky.g, uSky.b)), 0.25), 0.28 * uFx);
+  vec3 ambC = uAmb * (0.56 + 0.44 * hemi) * mix(mix(vec3(1.0), vec3(1.04, 0.98, 0.9), uFx), skyT, hemi);
+  vec3 lit = base * (ambC + uSunCol * d * 1.25);
   // walls get darker where they meet the ground
   if (world > 0.5 && abs(n.y) < 0.5) lit *= mix(0.8, 1.0, smoothstep(0.0, 0.8, vW.y));
   lit *= mix(0.8, 1.0, max(edge, max(uGun, rnd)));
   // a soft shine where the sun bounces towards your eye
-  if (uNoFog < 0.5 && d > 0.0) { vec3 h = normalize(normalize(uCam - vW) + uSun); lit += uSunCol * pow(max(dot(n, h), 0.0), 40.0) * 0.16 * sh; }
+  if (uNoFog < 0.5 && d > 0.0) { vec3 h = normalize(normalize(uCam - vW) + uSun); lit += uSunCol * pow(max(dot(n, h), 0.0), 40.0) * mix(0.16, 0.3, uFx) * sh; }
+  // looked at from a low angle every surface mirrors a little of the sky, as real floors and walls do
+  if (uFx > 0.5 && uNoFog < 0.5 && uGun < 0.5) { float fr = pow(1.0 - max(dot(n, normalize(uCam - vW)), 0.0), 5.0); lit += uFog * fr * 0.2 * (1.0 - vColor.a); }
   // a flash close by (an explosion, gun fire) lights up what is around it for a moment
   for (int i = 0; i < 4; i++) {
     if (i >= uLN) break;
@@ -205,8 +220,11 @@ void main(){
 precision highp float;
 in vec2 v;
 uniform vec3 uTop, uHor, uF, uR, uU, uSun, uSunCol;
-uniform float uDisc;
+uniform float uDisc, uCloud, uT;
+uniform lowp sampler3D uNoise;
 out vec4 o;
+// smooth random blotches (the corners of each random square are blended with a soft curve, so no squares show)
+float sn(vec2 q, float z){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return texture(uNoise, vec3((i + f + 0.5) / 32.0, z)).r; }
 void main(){
   vec3 dir = normalize(uF + uR * v.x + uU * v.y);
   float y = dir.y;
@@ -214,6 +232,14 @@ void main(){
   c = mix(c, uHor * 0.75, smoothstep(0.0, 0.5, -y));
   // the sun: a bright disc with a soft glow around it
   float s = max(dot(dir, uSun), 0.0);
+  // thin high clouds that drift slowly (build 63)
+  if (uCloud > 0.0 && y > 0.02) {
+    vec2 p = dir.xz / (y + 0.14) + uT * vec2(0.008, 0.004);
+    float n1 = sn(p * 1.6, 0.37), n2 = sn(p * 4.1 + 9.7, 0.71), n3 = sn(p * 11.0, 0.13), n4 = sn(p * 27.0, 0.55);
+    float cv = smoothstep(0.5, 0.78, n1 * 0.5 + n2 * 0.27 + n3 * 0.15 + n4 * 0.08) * smoothstep(0.02, 0.22, y) * uCloud;
+    vec3 cc = uHor * 0.72 + vec3(0.5) * dot(uHor, vec3(0.333)) + uSunCol * pow(s, 5.0) * 0.25;
+    c = mix(c, cc, cv * 0.7);
+  }
   c += (uSunCol + 0.35) * uDisc * (smoothstep(0.9990, 0.9995, s) * 0.9 + pow(s, 180.0) * 0.45 + pow(s, 12.0) * 0.14);
   o = vec4(c, 1.0);
 }`;
@@ -326,6 +352,177 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
+  // ---------- camera effects (build 63): the picture is first drawn off screen, then finished like a photo ----------
+  // 1. corners and gaps are darkened (less sky light reaches them)  2. very bright things glow  3. colours get a film-like curve.
+  const AO_FS = `#version 300 es
+precision highp float;
+in vec2 v;
+uniform highp sampler2D uDepth;
+uniform vec4 uP;   // near, far, tan(half view) * aspect, tan(half view)
+uniform vec2 uPx;
+out vec4 o;
+float lin(float d){ float z = (d - 0.04) / 0.96 * 2.0 - 1.0; return 2.0 * uP.x * uP.y / (uP.y + uP.x - z * (uP.y - uP.x)); }
+vec3 pos(vec2 uv){ float l = lin(texture(uDepth, uv).r); return vec3((uv * 2.0 - 1.0) * uP.zw * l, -l); }
+void main(){
+  vec2 uv = v * 0.5 + 0.5;
+  float d = texture(uDepth, uv).r;
+  if (d >= 0.99999 || d < 0.04) { o = vec4(1.0); return; }
+  vec3 p = pos(uv);
+  // which way the surface faces, from its neighbours (the nearer neighbour on each side is used, so edges stay clean)
+  vec3 px1 = pos(uv + vec2(uPx.x, 0.0)) - p, px2 = p - pos(uv - vec2(uPx.x, 0.0));
+  vec3 py1 = pos(uv + vec2(0.0, uPx.y)) - p, py2 = p - pos(uv - vec2(0.0, uPx.y));
+  vec3 n = normalize(cross(abs(px1.z) < abs(px2.z) ? px1 : px2, abs(py1.z) < abs(py2.z) ? py1 : py2));
+  float rad = 0.55, rs = rad / (-p.z) / uP.w * 0.5;
+  float ang = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, sum = 0.0;
+  for (int i = 0; i < 10; i++) {
+    float t = (float(i) + 0.5) / 10.0, a = ang + float(i) * 2.399963;
+    vec2 off = vec2(cos(a), sin(a)) * t * rs; off.x *= uP.w / uP.z;
+    vec3 q = pos(uv + off) - p;
+    float dd = dot(q, q);
+    sum += max(dot(q, n) - 0.02 - 0.004 * (-p.z), 0.0) / (dd + 0.02) * step(dd, rad * rad * 4.0);
+  }
+  float ao = clamp(1.0 - sum * 0.2, 0.0, 1.0);
+  o = vec4(mix(ao, 1.0, smoothstep(45.0, 130.0, -p.z)));
+}`;
+  const BRIGHT_FS = `#version 300 es
+precision highp float;
+in vec2 v;
+uniform sampler2D uTex; uniform vec2 uPx;
+out vec4 o;
+void main(){
+  vec2 uv = v * 0.5 + 0.5;
+  vec3 c = (texture(uTex, uv + uPx * vec2(-1.0, -1.0)).rgb + texture(uTex, uv + uPx * vec2(1.0, -1.0)).rgb + texture(uTex, uv + uPx * vec2(-1.0, 1.0)).rgb + texture(uTex, uv + uPx * vec2(1.0, 1.0)).rgb) * 0.25;
+  float l = max(c.r, max(c.g, c.b));
+  o = vec4(min(c * max(l - 0.82, 0.0) / max(l, 0.001), vec3(4.0)), 1.0);
+}`;
+  const BLUR_FS = `#version 300 es
+precision highp float;
+in vec2 v;
+uniform sampler2D uTex; uniform vec2 uDir;
+out vec4 o;
+void main(){
+  vec2 uv = v * 0.5 + 0.5;
+  vec3 c = texture(uTex, uv).rgb * 0.227;
+  c += (texture(uTex, uv + uDir * 1.385).rgb + texture(uTex, uv - uDir * 1.385).rgb) * 0.316;
+  c += (texture(uTex, uv + uDir * 3.231).rgb + texture(uTex, uv - uDir * 3.231).rgb) * 0.0703;
+  o = vec4(c, 1.0);
+}`;
+  const POST_FS = `#version 300 es
+precision highp float;
+in vec2 v;
+uniform sampler2D uTex, uBloom, uAO;
+uniform vec2 uPx; uniform float uT;
+out vec4 o;
+void main(){
+  vec2 uv = v * 0.5 + 0.5;
+  vec3 c = texture(uTex, uv).rgb;
+  // a touch sharper, like a good lens
+  vec3 ar = (texture(uTex, uv + vec2(uPx.x, 0.0)).rgb + texture(uTex, uv - vec2(uPx.x, 0.0)).rgb + texture(uTex, uv + vec2(0.0, uPx.y)).rgb + texture(uTex, uv - vec2(0.0, uPx.y)).rgb) * 0.25;
+  c = max(c + clamp(c - ar, -0.08, 0.08) * 0.45, 0.0);
+  // darker corners and gaps (smoothed over a few neighbours)
+  vec2 a = uPx * 2.0;
+  float ao = (texture(uAO, uv + a * vec2(0.5, 1.5)).r + texture(uAO, uv + a * vec2(-1.5, 0.5)).r + texture(uAO, uv + a * vec2(1.5, -0.5)).r + texture(uAO, uv + a * vec2(-0.5, -1.5)).r) * 0.25;
+  c *= mix(vec3(0.34, 0.36, 0.42), vec3(1.0), ao);
+  // glow round the sun, flashes and anything brighter than white
+  c += texture(uBloom, uv).rgb * 0.55;
+  // film curve: very bright parts roll off softly instead of going flat white, and the middle gets a little more punch
+  vec3 hi = 0.8 + 0.2 * (1.0 - exp(-max(c - 0.8, 0.0) * 5.0));
+  c = mix(c, hi, step(0.8, c));
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.2);
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(l), c, 1.1);
+  c += vec3(-0.012, 0.0, 0.016) * (1.0 - l) + vec3(0.014, 0.006, -0.012) * l;
+  // the edges of the picture are a little darker, as through a real lens
+  vec2 q = uv - 0.5;
+  c *= 1.0 - 0.32 * pow(dot(q, q) * 2.0, 1.4);
+  // very fine grain hides colour steps in the sky
+  c += (fract(sin(dot(gl_FragCoord.xy + uT * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.014;
+  o = vec4(c, 1.0);
+}`;
+  let fxState = 0, fxW = 0, fxH = 0, fxFmt = 0, fxSamples = 0, aoProg, AU, brProg, BrU, blProg, BlU, poProg, PU;
+  let fxMs = null, fxMsC = null, fxMsD = null, fxRes = null, fxCol = null, fxDep = null, fxAoF = null, fxAoT = null, fxBA = null, fxBAT = null, fxBB = null, fxBBT = null;
+  function fxTex(t, ifmt, w, h, fmt, type, filter) {
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  // Makes (or resizes) the off-screen pictures. Returns false where the graphics card cannot do it; the game then draws as before.
+  function fxTarget(w, h) {
+    if (fxState < 0) return false;
+    if (fxState === 0) {
+      try {
+        aoProg = link(SKY_VS, AO_FS); AU = uniforms(aoProg, ['uDepth', 'uP', 'uPx']);
+        brProg = link(SKY_VS, BRIGHT_FS); BrU = uniforms(brProg, ['uTex', 'uPx']);
+        blProg = link(SKY_VS, BLUR_FS); BlU = uniforms(blProg, ['uTex', 'uDir']);
+        poProg = link(SKY_VS, POST_FS); PU = uniforms(poProg, ['uTex', 'uBloom', 'uAO', 'uPx', 'uT']);
+      } catch (e) { fxState = -1; return false; }
+      fxFmt = gl.getExtension('EXT_color_buffer_float') ? gl.R11F_G11F_B10F : gl.RGBA8;   // the float kind keeps "brighter than white", which the glow needs
+      fxSamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0);
+      fxMs = gl.createFramebuffer(); fxMsC = gl.createRenderbuffer(); fxMsD = gl.createRenderbuffer();
+      fxRes = gl.createFramebuffer(); fxCol = gl.createTexture(); fxDep = gl.createTexture();
+      fxAoF = gl.createFramebuffer(); fxAoT = gl.createTexture(); fxBA = gl.createFramebuffer(); fxBAT = gl.createTexture(); fxBB = gl.createFramebuffer(); fxBBT = gl.createTexture();
+      fxState = 1; fxW = 0;
+    }
+    if (w === fxW && h === fxH) return fxState === 2;
+    fxW = w; fxH = h;
+    const hdr = fxFmt !== gl.RGBA8, type = hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, cf = fxFmt === gl.R11F_G11F_B10F ? gl.RGB : gl.RGBA, hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
+    let ok = true;
+    const done = () => { if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) ok = false; };
+    gl.bindRenderbuffer(gl.RENDERBUFFER, fxMsC); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, fxSamples, fxFmt, w, h);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, fxMsD); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, fxSamples, gl.DEPTH_COMPONENT24, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fxMs);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, fxMsC); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fxMsD); done();
+    fxTex(fxCol, fxFmt, w, h, cf, type, gl.LINEAR); fxTex(fxDep, gl.DEPTH_COMPONENT24, w, h, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fxRes);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fxCol, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, fxDep, 0); done();
+    fxTex(fxAoT, gl.R8, hw, hh, gl.RED, gl.UNSIGNED_BYTE, gl.LINEAR);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fxAoF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fxAoT, 0); done();
+    for (const [f, t] of [[fxBA, fxBAT], [fxBB, fxBBT]]) {
+      fxTex(t, fxFmt, qw, qh, cf, type, gl.LINEAR);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); done();
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    if (!ok && hdr) { fxFmt = gl.RGBA8; fxW = 0; return fxTarget(w, h); }   // try again with ordinary colours
+    fxState = ok ? 2 : -1;
+    return ok;
+  }
+  // Finishes the off-screen picture and puts it on the screen.
+  function fxFinish(cam, aspect) {
+    const w = fxW, h = fxH, hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1), qw = Math.max(1, w >> 2), qh = Math.max(1, h >> 2);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fxMs); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fxRes);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
+    gl.bindVertexArray(skyVAO);
+    gl.activeTexture(gl.TEXTURE0);
+    // corners and gaps
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fxAoF); gl.viewport(0, 0, hw, hh);
+    gl.useProgram(aoProg); gl.bindTexture(gl.TEXTURE_2D, fxDep); gl.uniform1i(AU.uDepth, 0);
+    const th = Math.tan(cam.fov / 2);
+    gl.uniform4f(AU.uP, R.near, R.far, th * aspect, th); gl.uniform2f(AU.uPx, 1 / w, 1 / h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // glow
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fxBA); gl.viewport(0, 0, qw, qh);
+    gl.useProgram(brProg); gl.bindTexture(gl.TEXTURE_2D, fxCol); gl.uniform1i(BrU.uTex, 0); gl.uniform2f(BrU.uPx, 1 / w, 1 / h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(blProg); gl.uniform1i(BlU.uTex, 0);
+    for (const k of [1, 2.2]) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fxBB); gl.bindTexture(gl.TEXTURE_2D, fxBAT); gl.uniform2f(BlU.uDir, k / qw, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fxBA); gl.bindTexture(gl.TEXTURE_2D, fxBBT); gl.uniform2f(BlU.uDir, 0, k / qh); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    // onto the screen
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+    gl.useProgram(poProg);
+    gl.bindTexture(gl.TEXTURE_2D, fxCol); gl.uniform1i(PU.uTex, 0);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, fxBAT); gl.uniform1i(PU.uBloom, 4);
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, fxAoT); gl.uniform1i(PU.uAO, 5);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform2f(PU.uPx, 1 / w, 1 / h); gl.uniform1f(PU.uT, (performance.now() * 0.06) % 97);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.depthMask(true);
+  }
+  R.fxState = () => fxState + (fxFmt === gl.RGBA8 ? ':8bit' : ':hdr');
+
   function compile(type, src) {
     const s = gl.createShader(type);
     gl.shaderSource(s, src); gl.compileShader(s);
@@ -389,12 +586,12 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl) return false;
     prog = link(VS, FS);
-    U = uniforms(prog, ['uVP', 'uSun', 'uSunCol', 'uAmb', 'uFog', 'uCam', 'uFogD', 'uGrid', 'uNoFog', 'uGun', 'uShadowOn', 'uTexel', 'uQ', 'uLVP', 'uShadow', 'uNoise', 'uTex', 'uTexOn', 'uTexAvg', 'uLP', 'uLC', 'uLN']);
+    U = uniforms(prog, ['uVP', 'uSun', 'uSunCol', 'uAmb', 'uFog', 'uCam', 'uFogD', 'uGrid', 'uNoFog', 'uGun', 'uShadowOn', 'uTexel', 'uQ', 'uLVP', 'uShadow', 'uNoise', 'uTex', 'uTexOn', 'uTexAvg', 'uLP', 'uLC', 'uLN', 'uSky', 'uFx']);
     makeNoise();
     shProg = link(SHADOW_VS, SHADOW_FS);
     ShU = uniforms(shProg, ['uVP']);
     skyProg = link(SKY_VS, SKY_FS);
-    SU = uniforms(skyProg, ['uTop', 'uHor', 'uF', 'uR', 'uU', 'uSun', 'uSunCol', 'uDisc']);
+    SU = uniforms(skyProg, ['uTop', 'uHor', 'uF', 'uR', 'uU', 'uSun', 'uSunCol', 'uDisc', 'uCloud', 'uT', 'uNoise']);
     blitProg = link(SKY_VS, BLIT_FS);
     BU = uniforms(blitProg, ['uTex']);
     cubeVBO = gl.createBuffer();
@@ -478,7 +675,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
   R.vm = function (m, r, g, b, e, round) { if (vmN < MAX_VM) put(vm, vmN++, m, r, g, b, e || 0, round ? 2 : 1); };   // round: the part is drawn as a real cylinder along its length
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, R.low ? 1.5 : 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, R.low || (R.fx && fxState >= 0) ? 1.5 : 2);   // (the camera effects smooth and sharpen the picture themselves, so they need fewer dots)
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     R.width = canvas.clientWidth || 1; R.height = canvas.clientHeight || 1;
@@ -502,6 +699,9 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     if (!shTex) shadowTarget(R.low ? 1024 : R.shadowSize);
     upload(dynOp, op, opN); upload(dynBl, bl, blN); upload(dynVm, vm, vmN); upload(dynSh, sh, shN); upload(dynGl, gls, glN);
     const lit = shadowPass(env);
+    const fx = R.fx && !R.low && fxTarget(canvas.width, canvas.height);   // camera effects: draw off screen first
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fx ? fxMs : null);
+    gl.depthRange(fx ? 0.04 : 0, 1);   // (the front sliver of depth is kept for the weapon in your hands)
     gl.viewport(0, 0, canvas.width, canvas.height);
     M.perspective(proj, cam.fov, aspect, R.near, R.far);
     M.view(view, cam.x, cam.y, cam.z, cam.yaw, cam.pitch);
@@ -522,7 +722,10 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
       gl.uniform3f(SU.uR, cy * th * aspect, 0, -sy * th * aspect);
       gl.uniform3f(SU.uU, sy * sp * th, cp * th, cy * sp * th);
       gl.uniform3f(SU.uSun, env.sun[0] / sl, env.sun[1] / sl, env.sun[2] / sl); gl.uniform3fv(SU.uSunCol, env.sunCol);
-      gl.uniform1f(SU.uDisc, env.sunDisc === undefined ? 1 : env.sunDisc);
+      const disc = env.sunDisc === undefined ? 1 : env.sunDisc;
+      gl.uniform1f(SU.uDisc, disc);
+      gl.uniform1f(SU.uCloud, fx ? (env.clouds !== undefined ? env.clouds : disc ? 1 : 0.45) : 0); gl.uniform1f(SU.uT, (performance.now() / 1000) % 4000);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, noiseTex); gl.uniform1i(SU.uNoise, 2); gl.activeTexture(gl.TEXTURE0);
     }
     gl.bindVertexArray(skyVAO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -534,6 +737,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     gl.uniform3fv(U.uAmb, env.amb); gl.uniform3fv(U.uFog, env.fog);
     gl.uniform3f(U.uCam, cam.x, cam.y, cam.z);
     gl.uniform1f(U.uFogD, env.fogD); gl.uniform1f(U.uNoFog, 0);
+    gl.uniform3fv(U.uSky, env.skyTop); gl.uniform1f(U.uFx, fx ? 1 : 0);
     gl.uniform1f(U.uShadowOn, lit ? 1 : 0); gl.uniform1f(U.uQ, R.low ? 0 : R.soft ? 2 : 1); gl.uniform1f(U.uTexel, 1 / (shSize || 1));
     gl.uniformMatrix4fv(U.uLVP, false, lightVP);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.uniform1i(U.uShadow, 1);
@@ -572,7 +776,7 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
     if (vmN) {
       // drawn sharp, straight onto the screen, with its own depth so parts of the weapon hide each other properly
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
+      if (fx) gl.depthRange(0, 0.04); else gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(U.uVP, false, vmProj);
       gl.uniform1f(U.uNoFog, 0); gl.uniform1f(U.uShadowOn, 0);
       gl.uniform3f(U.uCam, 0, 0, 0);
@@ -583,6 +787,8 @@ void main(){ o = texture(uTex, v * 0.5 + 0.5); }`;
       gl.disable(gl.DEPTH_TEST);
       gl.disable(gl.BLEND);
     }
+    gl.depthRange(0, 1);
+    if (fx) fxFinish(cam, aspect);
     gl.bindVertexArray(null);
   };
 

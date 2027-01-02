@@ -7,9 +7,10 @@
   const show = (id, on) => { const el = $(id); if (el) el.classList.toggle('hidden', !on); };
   const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const BUILD = 62;   // the number of this release: a new number shows the WHAT'S NEW box once
+  const BUILD = 63;   // the number of this release: a new number shows the WHAT'S NEW box once
   const ITCH = 'https://maneeshkm.itch.io/trigger-rivals';
   const NEWS = [
+    ['A much more real look', 'The whole game is now finished like a photo. Corners and gaps are darker, the sun and flashes glow, floors and walls have real bumps and mirror a little sky, thin clouds drift overhead, and the colours have a film look. On at High and Auto graphics on a computer; Medium and Low keep the old look.'],
     ['Sub Battle on phones', 'Sub Battle now has its own touch buttons. At a station you get TAKE, then UP and DIVE at the helm, MISSILE at the missile desk and MINE at the mine panel. ZOOM looks closer and LEAVE steps away.'],
     ['Sub Battle: 15 v 15', 'A new mode on Deep Blue. Two fleets of submarines, and everybody is part of a crew of four: one drives, one fires the missiles, one lays the mines and one rides along. Pick it under Mode.'],
     ['Inside the submarine', 'In Sub Battle you are inside: a helm, a missile desk, a mine panel and a periscope. You only see out through the periscope. Walk to a station and press F to take that job.'],
